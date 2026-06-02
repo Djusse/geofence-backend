@@ -6,6 +6,7 @@ import com.yowyob.geofence.domain.exception.InvalidCredentialsException;
 import com.yowyob.geofence.domain.exception.SuperAdminLimitExceededException;
 import com.yowyob.geofence.domain.exception.UserAlreadyExistsException;
 import com.yowyob.geofence.domain.exception.UserNotFoundException;
+import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
@@ -48,6 +49,14 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(SubscriptionNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleSubscriptionNotFound(
+            SubscriptionNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "ACTIVE_SUBSCRIPTION_NOT_FOUND", exception.getMessage(), exchange);
     }
 
     @ExceptionHandler({InvalidCredentialsException.class, InactiveAccountException.class, SuspendedAccountException.class})

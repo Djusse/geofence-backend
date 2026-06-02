@@ -143,6 +143,18 @@ do_delete() {
     RESP_BODY=$(echo "$response" | sed '$d')
 }
 
+# Execute une requete GET et retourne le code HTTP et le body
+do_get() {
+    local url="$1"
+    local response
+
+    response=$(curl -s -w "\n%{http_code}" -X GET "$url" \
+        -H "Accept: application/json" 2>/dev/null)
+
+    RESP_CODE=$(echo "$response" | tail -n 1)
+    RESP_BODY=$(echo "$response" | sed '$d')
+}
+
 # Affiche le bilan final
 print_summary() {
     echo ""
@@ -496,6 +508,63 @@ do_post "${API_URL}/login" '{
 }'
 
 assert_http_code "$RESP_CODE" "200" "5.2 - Normalisation email" || true
+
+# ===========================================================================
+#                   6. GESTION DES ABONNEMENTS
+# ===========================================================================
+section "6. GESTION DES ABONNEMENTS"
+
+# --- 6.1 Verification de l'abonnement par defaut ---
+test_header "6.1 - Abonnement par defaut a l'inscription (Developer)" \
+    "Un compte developpeur doit avoir un abonnement gratuit par defaut (1 plateforme, 5 objets/plateforme)"
+
+do_get "${API_URL}/${USER_DEV_ID}/subscription"
+
+assert_http_code "$RESP_CODE" "200" "6.1 - GET abonnement par defaut" || true
+assert_json_field "$RESP_BODY" "type" "DEVELOPER" || true
+assert_json_field "$RESP_BODY" "name" "Default Developer" || true
+assert_json_field "$RESP_BODY" "max_platforms" "1" || true
+assert_json_field "$RESP_BODY" "max_objects_per_platform" "5" || true
+assert_json_field "$RESP_BODY" "price_per_month" "0.00" || true
+assert_json_field "$RESP_BODY" "active" "true" || true
+
+# --- 6.2 Echec récupération abonnement pour un Super Admin ---
+test_header "6.2 - Aucun abonnement pour un Super Administrateur" \
+    "Les Super Administrateurs ne disposent pas d'abonnement actif"
+
+do_get "${API_URL}/${USER_ADMIN_ID}/subscription"
+
+assert_http_code "$RESP_CODE" "404" "6.2 - GET admin subscription" || true
+assert_json_field "$RESP_BODY" "error_code" "ACTIVE_SUBSCRIPTION_NOT_FOUND" || true
+
+# --- 6.3 Achat / Mise a niveau d'abonnement ---
+test_header "6.3 - Achat / Mise a niveau d'abonnement developpeur" \
+    "Le developpeur souscrit a un plan payant avec des limites accrues"
+
+do_post "${API_URL}/${USER_DEV_ID}/subscription" '{
+    "name": "Developer Ultimate",
+    "price_per_month": 29.99,
+    "duration_days": 60,
+    "max_platforms": 10,
+    "max_objects_per_platform": 100
+}'
+
+assert_http_code "$RESP_CODE" "200" "6.3 - POST souscription payante" || true
+assert_json_field "$RESP_BODY" "type" "DEVELOPER" || true
+assert_json_field "$RESP_BODY" "name" "Developer Ultimate" || true
+assert_json_field "$RESP_BODY" "price_per_month" "29.99" || true
+assert_json_field "$RESP_BODY" "max_platforms" "10" || true
+assert_json_field "$RESP_BODY" "max_objects_per_platform" "100" || true
+assert_json_field "$RESP_BODY" "active" "true" || true
+
+# --- 6.4 Echec recuperation pour un utilisateur inexistant ---
+test_header "6.4 - Erreur abonnement utilisateur inexistant" \
+    "Recuperation de l'abonnement pour un UUID inexistant"
+
+do_get "${API_URL}/00000000-0000-0000-0000-000000000000/subscription"
+
+assert_http_code "$RESP_CODE" "404" "6.4 - GET user inexistant sub" || true
+assert_json_field "$RESP_BODY" "error_code" "USER_NOT_FOUND" || true
 
 # ===========================================================================
 #  NETTOYAGE DE LA BASE DE DONNEES

@@ -18,6 +18,9 @@ import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import com.yowyob.geofence.domain.port.in.SubscribeUserUseCase;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -33,15 +36,18 @@ public class UserManagementService implements RegisterUserUseCase, LoginUseCase,
     private final UserPersistencePort user_persistence_port;
     private final PasswordHasherPort password_hasher_port;
     private final SuperAdminProperties super_admin_properties;
+    private final SubscribeUserUseCase subscribe_user_use_case;
 
     public UserManagementService(
             UserPersistencePort user_persistence_port,
             PasswordHasherPort password_hasher_port,
-            SuperAdminProperties super_admin_properties
+            SuperAdminProperties super_admin_properties,
+            SubscribeUserUseCase subscribe_user_use_case
     ) {
         this.user_persistence_port = user_persistence_port;
         this.password_hasher_port = password_hasher_port;
         this.super_admin_properties = super_admin_properties;
+        this.subscribe_user_use_case = subscribe_user_use_case;
     }
 
     @Override
@@ -73,7 +79,29 @@ public class UserManagementService implements RegisterUserUseCase, LoginUseCase,
                 password_hash,
                 role
         );
-        return user_persistence_port.save(user_account);
+        UserAccount savedUser = user_persistence_port.save(user_account);
+
+        // Assign default subscription if not SUPER_ADMIN
+        if (role == UserRole.INDIVIDUAL) {
+            subscribe_user_use_case.subscribeIndividual(
+                    savedUser.id(),
+                    "Default Individual",
+                    BigDecimal.ZERO,
+                    Instant.now().plus(java.time.Duration.ofDays(30)),
+                    5 // max 5 objects
+            );
+        } else if (role == UserRole.DEVELOPER) {
+            subscribe_user_use_case.subscribeDeveloper(
+                    savedUser.id(),
+                    "Default Developer",
+                    BigDecimal.ZERO,
+                    Instant.now().plus(java.time.Duration.ofDays(30)),
+                    1, // max 1 platform
+                    5  // max 5 objects per platform
+            );
+        }
+
+        return savedUser;
     }
 
     @Override
