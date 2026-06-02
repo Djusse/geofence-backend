@@ -7,6 +7,9 @@ import com.yowyob.geofence.domain.exception.SuperAdminLimitExceededException;
 import com.yowyob.geofence.domain.exception.UserAlreadyExistsException;
 import com.yowyob.geofence.domain.exception.UserNotFoundException;
 import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
+import com.yowyob.geofence.domain.exception.PlatformLimitExceededException;
+import com.yowyob.geofence.domain.exception.PlatformAlreadyExistsException;
+import com.yowyob.geofence.domain.exception.PlatformNotFoundException;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
@@ -57,6 +60,30 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.NOT_FOUND, "ACTIVE_SUBSCRIPTION_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(PlatformLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handlePlatformLimitExceeded(
+            PlatformLimitExceededException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "PLATFORM_LIMIT_EXCEEDED", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(PlatformAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handlePlatformAlreadyExists(
+            PlatformAlreadyExistsException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "PLATFORM_ALREADY_EXISTS", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(PlatformNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handlePlatformNotFound(
+            PlatformNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "PLATFORM_NOT_FOUND", exception.getMessage(), exchange);
     }
 
     @ExceptionHandler({InvalidCredentialsException.class, InactiveAccountException.class, SuspendedAccountException.class})
