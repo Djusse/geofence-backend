@@ -1,0 +1,160 @@
+package com.yowyob.geofence.application.service;
+
+import com.yowyob.geofence.config.SuperAdminProperties;
+import com.yowyob.geofence.domain.exception.InactiveAccountException;
+import com.yowyob.geofence.domain.exception.SuspendedAccountException;
+import com.yowyob.geofence.domain.exception.InvalidCredentialsException;
+import com.yowyob.geofence.domain.exception.SuperAdminLimitExceededException;
+import com.yowyob.geofence.domain.exception.UserAlreadyExistsException;
+import com.yowyob.geofence.domain.exception.UserNotFoundException;
+import com.yowyob.geofence.domain.model.UserAccount;
+import com.yowyob.geofence.domain.model.UserRole;
+import com.yowyob.geofence.domain.port.in.DeleteUserUseCase;
+import com.yowyob.geofence.domain.port.in.LoginUseCase;
+import com.yowyob.geofence.domain.port.in.RegisterUserUseCase;
+import com.yowyob.geofence.domain.port.in.ResetPasswordUseCase;
+import com.yowyob.geofence.domain.port.out.PasswordHasherPort;
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * Application service implementing user management use cases.
+ *
+ * @author Yowyob Geofence Team
+ * @since 2026-06-02
+ */
+@Service
+public class UserManagementService implements RegisterUserUseCase, LoginUseCase, ResetPasswordUseCase, DeleteUserUseCase {
+
+    private final UserPersistencePort user_persistence_port;
+    private final PasswordHasherPort password_hasher_port;
+    private final SuperAdminProperties super_admin_properties;
+
+    public UserManagementService(
+            UserPersistencePort user_persistence_port,
+            PasswordHasherPort password_hasher_port,
+            SuperAdminProperties super_admin_properties
+    ) {
+        this.user_persistence_port = user_persistence_port;
+        this.password_hasher_port = password_hasher_port;
+        this.super_admin_properties = super_admin_properties;
+    }
+
+    @Override
+    public UserAccount register(
+            String first_name,
+            String last_name,
+            String email,
+            String username,
+            String raw_password,
+            UserRole role
+    ) {
+        validateRequired("first_name", first_name);
+        validateRequired("last_name", last_name);
+        validateRequired("email", email);
+        validateRequired("username", username);
+        validateRequired("raw_password", raw_password);
+
+        String normalized_email = normalizeEmail(email);
+        String normalized_username = username.trim().toLowerCase(Locale.ROOT);
+        ensureUniqueIdentifiers(normalized_email, normalized_username);
+        enforceSuperAdminLimit(role);
+
+        String password_hash = password_hasher_port.hash(raw_password);
+        UserAccount user_account = UserAccount.createAccount(
+                first_name.trim(),
+                last_name.trim(),
+                normalized_email,
+                normalized_username,
+                password_hash,
+                role
+        );
+        return user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public UserAccount login(String email, String raw_password) {
+        validateRequired("email", email);
+        validateRequired("raw_password", raw_password);
+
+        String normalized_email = normalizeEmail(email);
+        UserAccount user_account = user_persistence_port.findByEmail(normalized_email)
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password."));
+
+        if (!user_account.isActive()) {
+            throw new InactiveAccountException("Account is inactive.");
+        }
+
+        if (user_account.isSuspended()) {
+            throw new SuspendedAccountException("Account is suspended.");
+        }
+
+        boolean password_matches = password_hasher_port.matches(raw_password, user_account.passwordHash());
+        if (!password_matches) {
+            throw new InvalidCredentialsException("Invalid email or password.");
+        }
+
+        user_account.login();
+        return user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public void resetPassword(String username, String new_raw_password) {
+        validateRequired("username", username);
+        validateRequired("new_raw_password", new_raw_password);
+
+        String normalized_username = username.trim().toLowerCase(Locale.ROOT);
+        UserAccount user_account = user_persistence_port.findByUsername(normalized_username)
+                .orElseThrow(() -> new UserNotFoundException("User not found for username: " + normalized_username));
+
+        if (!user_account.isActive()) {
+            throw new InactiveAccountException("Cannot reset password for inactive account.");
+        }
+
+        user_account.resetPassword(password_hasher_port.hash(new_raw_password));
+        user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public void deleteAccount(UUID user_id) {
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        user_account.deleteAccount();
+        user_persistence_port.save(user_account);
+    }
+
+    private void ensureUniqueIdentifiers(String normalized_email, String normalized_username) {
+        if (user_persistence_port.existsByEmail(normalized_email)) {
+            throw new UserAlreadyExistsException("Email already used: " + normalized_email);
+        }
+        if (user_persistence_port.existsByUsername(normalized_username)) {
+            throw new UserAlreadyExistsException("Username already used: " + normalized_username);
+        }
+    }
+
+    private void enforceSuperAdminLimit(UserRole role) {
+        if (role != UserRole.SUPER_ADMIN) {
+            return;
+        }
+        long active_super_admin_count = user_persistence_port.countActiveByRole(UserRole.SUPER_ADMIN);
+        if (active_super_admin_count >= super_admin_properties.getMaxActive()) {
+            throw new SuperAdminLimitExceededException(
+                    "Super admin limit reached. Current max active: " + super_admin_properties.getMaxActive()
+            );
+        }
+    }
+
+    private static void validateRequired(String field_name, String value) {
+        if (!StringUtils.hasText(value)) {
+            throw new IllegalArgumentException(field_name + " is required.");
+        }
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+}

@@ -1,0 +1,95 @@
+package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
+
+import com.yowyob.geofence.domain.exception.InactiveAccountException;
+import com.yowyob.geofence.domain.exception.SuspendedAccountException;
+import com.yowyob.geofence.domain.exception.InvalidCredentialsException;
+import com.yowyob.geofence.domain.exception.SuperAdminLimitExceededException;
+import com.yowyob.geofence.domain.exception.UserAlreadyExistsException;
+import com.yowyob.geofence.domain.exception.UserNotFoundException;
+import com.yowyob.geofence.infrastructure.adapter.in.web.dto.ErrorResponse;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ServerWebExchange;
+
+import java.time.Instant;
+
+/**
+ * Centralized HTTP exception mapping.
+ *
+ * @author Yowyob Geofence Team
+ * @since 2026-06-02
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(UserAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handleUserAlreadyExists(
+            UserAlreadyExistsException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "USER_ALREADY_EXISTS", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(SuperAdminLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleSuperAdminLimit(
+            SuperAdminLimitExceededException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "SUPER_ADMIN_LIMIT_EXCEEDED", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleUserNotFound(
+            UserNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler({InvalidCredentialsException.class, InactiveAccountException.class, SuspendedAccountException.class})
+    public ResponseEntity<ErrorResponse> handleUnauthorized(
+            RuntimeException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_ERROR", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler({
+            IllegalArgumentException.class,
+            WebExchangeBindException.class,
+            ConstraintViolationException.class
+    })
+    public ResponseEntity<ErrorResponse> handleBadRequest(
+            Exception exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.BAD_REQUEST, "BAD_REQUEST", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleUnknown(
+            Exception exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", exception.getMessage(), exchange);
+    }
+
+    private static ResponseEntity<ErrorResponse> buildError(
+            HttpStatus status,
+            String error_code,
+            String message,
+            ServerWebExchange exchange
+    ) {
+        ErrorResponse response = new ErrorResponse(
+                error_code,
+                message,
+                Instant.now(),
+                exchange.getRequest().getPath().value()
+        );
+        return ResponseEntity.status(status).body(response);
+    }
+}
