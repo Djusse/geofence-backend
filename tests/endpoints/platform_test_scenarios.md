@@ -105,6 +105,10 @@ Ce document définit de manière exhaustive et rigoureuse tous les scénarios de
     }
     ```
 
+#### Scénario 1.5b : Création avec description vide ou absente
+* **Description** : Après upgrade, création d'une plateforme sans champ `description`.
+* **Attendu** : `200 OK`, `description` null ou chaîne vide.
+
 #### Scénario 1.5 : Mise à niveau de l'abonnement et création réussie d'une deuxième plateforme
 * **Description** : Après avoir augmenté la limite via l'achat d'un abonnement développeur supérieur, la création d'une seconde plateforme doit réussir.
 * **Requête de mise à niveau** :
@@ -217,10 +221,10 @@ Ce document définit de manière exhaustive et rigoureuse tous les scénarios de
   * Body :
     ```json
     {
-      "total_platforms": 2,
-      "active_platforms": 2,
+      "total_platforms": 3,
+      "active_platforms": 3,
       "inactive_platforms": 0,
-      "max_platforms_allowed": 3,
-      "remaining_slots": 1
+      "max_platforms_allowed": 5,
+      "remaining_slots": 2
     }
     ```

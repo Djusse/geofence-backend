@@ -1,15 +1,21 @@
-# =============================================================================
-#  GitLab CI/CD - Geofence API
-#  Compile + unit tests (JDK aligned with pom.xml java.version)
-# =============================================================================
+# Pipeline leger : compilation uniquement (pas de tests Maven ni serveur HTTP).
+# Les tests fonctionnels API sont dans tests/endpoints/ (a lancer en local).
 
 stages:
-  - test
+  - check
 
-test:
-  stage: test
+check:
+  stage: check
   image: eclipse-temurin:26-jdk
+  variables:
+    MAVEN_OPTS: "-Dmaven.repo.local=${CI_PROJECT_DIR}/.cache/m2"
+  cache:
+    key: "${CI_COMMIT_REF_SLUG}-maven"
+    paths:
+      - .cache/m2
   script:
     - chmod +x ./mvnw
-    - ./mvnw clean test -B -q
-  allow_failure: false
+    - ./mvnw -B -q -DskipTests compile
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"

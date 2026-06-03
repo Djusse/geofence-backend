@@ -134,8 +134,9 @@ Ce document définit de manière exhaustive et rigoureuse tous les scénarios de
 * **Attendu** : `400 Bad Request` (validation Jakarta).
 
 #### Scénario 1.9 : Échec — Abonnement développeur absent ou expiré
-* **Description** : Cas documenté ; en test manuel, désactiver l'abonnement ou utiliser un développeur sans abonnement actif si le modèle le permet.
+* **Description** : Souscription avec `duration_days: -1`, puis tentative d'enregistrement d'objet.
 * **Attendu** : `404 Not Found`, `error_code`: `ACTIVE_SUBSCRIPTION_NOT_FOUND`
+* **Automatisé** : `test_platform_object_management.sh` (test 1.9)
 
 ---
 
@@ -147,6 +148,7 @@ Ce document définit de manière exhaustive et rigoureuse tous les scénarios de
 #### Scénario 2.2 : Liste vide sur plateforme sans objet
 * **Description** : Nouvelle plateforme sans objet enregistré.
 * **Attendu** : `200 OK`, `[]`.
+* **Automatisé** : `test_platform_object_management.sh` (test 2.0)
 
 #### Scénario 2.3 : Échec liste — Plateforme inexistante
 * **Attendu** : `404`, `PLATFORM_NOT_FOUND`
@@ -401,6 +403,8 @@ Ce document définit de manière exhaustive et rigoureuse tous les scénarios de
 Tous les scénarios ci-dessus sont implémentés (ou documentés pour tests manuels) dans :
 
 ```bash
+bash tests/endpoints/run_all.sh [BASE_URL]
+# ou individuellement :
 bash tests/endpoints/test_platform_object_management.sh [BASE_URL]
 ```
 

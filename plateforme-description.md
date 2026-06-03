@@ -31,3 +31,5 @@ trois classes de parametre filles heritent de cette classe :
 chaque type de parametre dans sa propre table
 
 un objet peut avoir plusieus parametres de meme types
+
+

@@ -134,6 +134,24 @@ assert_json_array_min_length() {
     fi
 }
 
+assert_json_array_length() {
+    local body="$1"
+    local expected="$2"
+    local test_name="$3"
+    local len
+    len=$(echo "$body" | jq 'length' 2>/dev/null || echo "ERR")
+    if [ "$len" = "$expected" ]; then
+        echo -e "    ${GREEN}[PASS]${NC} Longueur tableau = ${len} (attendu : ${expected})"
+        PASSED=$((PASSED + 1))
+        return 0
+    else
+        echo -e "    ${RED}[FAIL]${NC} Longueur tableau = ${len} (attendu : ${expected})"
+        FAILED=$((FAILED + 1))
+        FAILED_NAMES+=("${test_name}")
+        return 1
+    fi
+}
+
 assert_all_array_field() {
     local body="$1"
     local field="$2"
@@ -306,9 +324,44 @@ test_header "1.7 - Echec nom vide" "POST name=\"\""
 do_post "${OBJ_API}" "{\"name\":\"\",\"external_identifier\":\"$(uuidgen 2>/dev/null || echo 11111111-1111-1111-1111-111111111107)\"}"
 assert_http_code "$RESP_CODE" "400" "1.7 empty name" || true
 
+test_header "1.7b - Echec champ name manquant" "POST sans name"
+do_post "${OBJ_API}" "{\"external_identifier\":\"$(uuidgen 2>/dev/null || echo 11111111-1111-1111-1111-111111111109)\"}"
+assert_http_code "$RESP_CODE" "400" "1.7b missing name" || true
+
 test_header "1.8 - Echec external_identifier manquant" "POST sans external_identifier"
 do_post "${OBJ_API}" "{\"name\":\"No Ext Id\"}"
 assert_http_code "$RESP_CODE" "400" "1.8 missing ext id" || true
+
+test_header "1.9 - Echec abonnement expire (ACTIVE_SUBSCRIPTION_NOT_FOUND)" "Developer avec souscription expiree"
+do_post "${API_USERS}/register" "{
+    \"first_name\": \"SubExpired\",
+    \"last_name\": \"Dev\",
+    \"email\": \"subexp_${SUFFIX}@test.com\",
+    \"username\": \"subexp_${SUFFIX}\",
+    \"password\": \"Password123!\",
+    \"role\": \"DEVELOPER\"
+}"
+SUB_EXPIRED_DEV=$(echo "$RESP_BODY" | jq -r ".id")
+CREATED_USER_IDS+=("$SUB_EXPIRED_DEV")
+do_post "${API_PLATFORMS}" "{
+    \"developer_id\": \"${SUB_EXPIRED_DEV}\",
+    \"name\": \"Expired Sub Platform\",
+    \"description\": \"For subscription test\"
+}"
+SUB_EXPIRED_PLATFORM=$(echo "$RESP_BODY" | jq -r ".id")
+do_post "${API_USERS}/${SUB_EXPIRED_DEV}/subscription" '{
+    "name": "Expired Plan",
+    "price_per_month": 0.00,
+    "duration_days": -1,
+    "max_platforms": 5,
+    "max_objects_per_platform": 10
+}'
+do_post "${API_PLATFORMS}/${SUB_EXPIRED_PLATFORM}/objects" "{
+    \"name\": \"Should Fail\",
+    \"external_identifier\": \"$(uuidgen 2>/dev/null || echo 11111111-1111-1111-1111-111111111120)\"
+}"
+assert_http_code "$RESP_CODE" "404" "1.9 HTTP" || true
+assert_json_field "$RESP_BODY" "error_code" "ACTIVE_SUBSCRIPTION_NOT_FOUND" || true
 
 # Upgrade pour liberer des slots et tests suivants
 do_post "${API_USERS}/${DEV_ID}/subscription" '{
@@ -320,11 +373,22 @@ do_post "${API_USERS}/${DEV_ID}/subscription" '{
 }'
 
 do_post "${OBJ_API}" "{\"name\":\"Post Upgrade Object\",\"external_identifier\":\"11111111-1111-1111-1111-111111111108\"}"
-assert_http_code "$RESP_CODE" "200" "1.9 post-upgrade object" || true
+assert_http_code "$RESP_CODE" "200" "1.10 post-upgrade object" || true
 OBJECT_MAIN_ID="$OBJECT_1_ID"
 
 # ===========================================================================
 section "2. CONSULTATION D'OBJETS"
+
+test_header "2.0 - Liste vide sur plateforme sans objet" "Nouvelle plateforme"
+do_post "${API_PLATFORMS}" "{
+    \"developer_id\": \"${DEV_ID}\",
+    \"name\": \"Empty Objects Platform ${SUFFIX}\",
+    \"description\": \"No objects yet\"
+}"
+EMPTY_PLATFORM_ID=$(echo "$RESP_BODY" | jq -r ".id")
+do_get "${API_PLATFORMS}/${EMPTY_PLATFORM_ID}/objects"
+assert_http_code "$RESP_CODE" "200" "2.0 HTTP" || true
+assert_json_array_length "$RESP_BODY" "0" "2.0 empty list" || true
 
 test_header "2.1 - Liste des objets" "GET .../objects"
 do_get "${OBJ_API}"
@@ -513,6 +577,10 @@ test_header "4.12 - Echec PUT dispositif inexistant" "PUT unknown device"
 do_put "${DEV_OBJ_API}/${NULL_UUID}" '{"name":"X"}'
 assert_http_code "$RESP_CODE" "404" "4.12 HTTP" || true
 assert_json_field "$RESP_BODY" "error_code" "DEVICE_NOT_FOUND" || true
+
+test_header "4.12b - Echec PUT dispositif nom vide" "PUT name=\"\""
+do_put "${DEV_OBJ_API}/${DEVICE_1_ID}" '{"name":""}'
+assert_http_code "$RESP_CODE" "400" "4.12b HTTP" || true
 
 test_header "4.13 - Desactivation dispositif" "PUT .../deactivate"
 do_put "${DEV_OBJ_API}/${DEVICE_2_ID}/deactivate"

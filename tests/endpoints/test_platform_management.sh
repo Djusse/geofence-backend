@@ -232,30 +232,32 @@ echo -e "${GREEN}Serveur accessible (code ${HEALTH_CODE}).${NC}"
 # ===========================================================================
 section "PREPARATION : Creation des comptes de test"
 
+SUFFIX=$(date +%s)
+
 echo -e "  ${YELLOW}Creation d'un compte DEVELOPER...${NC}"
-do_post "${API_USERS}/register" '{
-    "first_name": "PlatDev",
-    "last_name": "Tester",
-    "email": "platdev@test.com",
-    "username": "platdev",
-    "password": "Password123!",
-    "role": "DEVELOPER"
-}'
+do_post "${API_USERS}/register" "{
+    \"first_name\": \"PlatDev\",
+    \"last_name\": \"Tester\",
+    \"email\": \"platdev_${SUFFIX}@test.com\",
+    \"username\": \"platdev_${SUFFIX}\",
+    \"password\": \"Password123!\",
+    \"role\": \"DEVELOPER\"
+}"
 DEV_ID=$(echo "$RESP_BODY" | jq -r ".id" 2>/dev/null || echo "")
-[ -n "$DEV_ID" ] && CREATED_USER_IDS+=("$DEV_ID")
+[ -n "$DEV_ID" ] && [ "$DEV_ID" != "null" ] && CREATED_USER_IDS+=("$DEV_ID")
 echo -e "  ${GREEN}Developer cree : ${DEV_ID}${NC}"
 
 echo -e "  ${YELLOW}Creation d'un compte INDIVIDUAL...${NC}"
-do_post "${API_USERS}/register" '{
-    "first_name": "PlatInd",
-    "last_name": "Tester",
-    "email": "platind@test.com",
-    "username": "platind",
-    "password": "Password123!",
-    "role": "INDIVIDUAL"
-}'
+do_post "${API_USERS}/register" "{
+    \"first_name\": \"PlatInd\",
+    \"last_name\": \"Tester\",
+    \"email\": \"platind_${SUFFIX}@test.com\",
+    \"username\": \"platind_${SUFFIX}\",
+    \"password\": \"Password123!\",
+    \"role\": \"INDIVIDUAL\"
+}"
 IND_ID=$(echo "$RESP_BODY" | jq -r ".id" 2>/dev/null || echo "")
-[ -n "$IND_ID" ] && CREATED_USER_IDS+=("$IND_ID")
+[ -n "$IND_ID" ] && [ "$IND_ID" != "null" ] && CREATED_USER_IDS+=("$IND_ID")
 echo -e "  ${GREEN}Individual cree : ${IND_ID}${NC}"
 
 # ===========================================================================
@@ -346,6 +348,27 @@ assert_json_field "$RESP_BODY" "name" "Staging Platform" || true
 
 PLATFORM_2_ID=$(echo "$RESP_BODY" | jq -r ".id" 2>/dev/null || echo "")
 [ -n "$PLATFORM_2_ID" ] && CREATED_PLATFORM_IDS+=("$PLATFORM_2_ID")
+
+# --- 1.5b Creation avec description vide ou absente ---
+test_header "1.5b - Creation plateforme sans description" \
+    "La description peut etre vide ou omise"
+
+do_post "${API_PLATFORMS}" "{
+    \"developer_id\": \"${DEV_ID}\",
+    \"name\": \"Minimal Platform\"
+}"
+
+assert_http_code "$RESP_CODE" "200" "1.5b - Creation sans description" || true
+assert_json_field "$RESP_BODY" "name" "Minimal Platform" || true
+DESC_VALUE=$(echo "$RESP_BODY" | jq -r ".description" 2>/dev/null || echo "PARSE_ERROR")
+if [ "$DESC_VALUE" = "null" ] || [ "$DESC_VALUE" = "" ]; then
+    echo -e "    ${GREEN}[PASS]${NC} \$.description est vide ou null"
+    PASSED=$((PASSED + 1))
+else
+    echo -e "    ${RED}[FAIL]${NC} \$.description = \"${DESC_VALUE}\" (attendu vide ou null)"
+    FAILED=$((FAILED + 1))
+    FAILED_NAMES+=("1.5b - Description vide")
+fi
 
 # --- 1.6 Echec - Champs invalides ---
 test_header "1.6 - Echec creation plateforme (champs invalides)" \
@@ -524,11 +547,11 @@ test_header "5.1 - Recuperation du resume des plateformes" \
 do_get "${API_DEVELOPERS}/${DEV_ID}/platforms/summary"
 
 assert_http_code "$RESP_CODE" "200" "5.1 - GET summary" || true
-assert_json_field "$RESP_BODY" "total_platforms" "2" || true
-assert_json_field "$RESP_BODY" "active_platforms" "2" || true
+assert_json_field "$RESP_BODY" "total_platforms" "3" || true
+assert_json_field "$RESP_BODY" "active_platforms" "3" || true
 assert_json_field "$RESP_BODY" "inactive_platforms" "0" || true
 assert_json_field "$RESP_BODY" "max_platforms_allowed" "5" || true
-assert_json_field "$RESP_BODY" "remaining_slots" "3" || true
+assert_json_field "$RESP_BODY" "remaining_slots" "2" || true
 
 # --- 5.2 Echec summary pour un Individual ---
 test_header "5.2 - Echec summary pour un Individual" \
