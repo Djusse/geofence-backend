@@ -1,15 +1,15 @@
 # =============================================================================
 #  GitLab CI/CD - Geofence API
-#  Pipeline de build et test basique avec Maven
+#  Compile + unit tests (JDK aligned with pom.xml java.version)
 # =============================================================================
 
 stages:
-  - build
+  - test
 
-build:
-  stage: build
-  image: eclipse-temurin:21-jdk
+test:
+  stage: test
+  image: eclipse-temurin:26-jdk
   script:
     - chmod +x ./mvnw
-    - ./mvnw clean compile -q
+    - ./mvnw clean test -B -q
   allow_failure: false

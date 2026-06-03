@@ -10,6 +10,13 @@ import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
 import com.yowyob.geofence.domain.exception.PlatformLimitExceededException;
 import com.yowyob.geofence.domain.exception.PlatformAlreadyExistsException;
 import com.yowyob.geofence.domain.exception.PlatformNotFoundException;
+import com.yowyob.geofence.domain.exception.PlatformObjectNotFoundException;
+import com.yowyob.geofence.domain.exception.PlatformObjectLimitExceededException;
+import com.yowyob.geofence.domain.exception.PlatformObjectAlreadyExistsException;
+import com.yowyob.geofence.domain.exception.InactivePlatformException;
+import com.yowyob.geofence.domain.exception.InactivePlatformObjectException;
+import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
+import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
@@ -84,6 +91,54 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.NOT_FOUND, "PLATFORM_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(PlatformObjectLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handlePlatformObjectLimitExceeded(
+            PlatformObjectLimitExceededException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "OBJECT_LIMIT_EXCEEDED", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(PlatformObjectAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handlePlatformObjectAlreadyExists(
+            PlatformObjectAlreadyExistsException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "OBJECT_ALREADY_EXISTS", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(PlatformObjectNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handlePlatformObjectNotFound(
+            PlatformObjectNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "OBJECT_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(DeviceNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleDeviceNotFound(
+            DeviceNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "DEVICE_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(ParameterNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleParameterNotFound(
+            ParameterNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "PARAMETER_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler({InactivePlatformException.class, InactivePlatformObjectException.class})
+    public ResponseEntity<ErrorResponse> handleInactiveResource(
+            RuntimeException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "INACTIVE_RESOURCE", exception.getMessage(), exchange);
     }
 
     @ExceptionHandler({InvalidCredentialsException.class, InactiveAccountException.class, SuspendedAccountException.class})
