@@ -13,7 +13,7 @@ if [ "$HEALTH" = "000" ]; then
 fi
 
 FAILED=0
-for script in test_user_management.sh test_platform_management.sh test_platform_object_management.sh; do
+for script in test_user_management.sh test_platform_management.sh test_platform_object_management.sh test_parameter_rules.sh; do
     echo ""
     echo ">>> ${script}"
     if ! bash "${ROOT}/${script}" "${BASE_URL}"; then

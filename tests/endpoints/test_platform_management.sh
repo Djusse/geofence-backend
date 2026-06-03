@@ -402,10 +402,10 @@ do_get "${API_PLATFORMS}?developer_id=${DEV_ID}"
 
 assert_http_code "$RESP_CODE" "200" "2.2 - Liste plateformes developer" || true
 PLATFORM_COUNT=$(echo "$RESP_BODY" | jq 'length' 2>/dev/null || echo "0")
-if [ "$PLATFORM_COUNT" = "2" ]; then
+if [ "$PLATFORM_COUNT" = "3" ]; then
     echo -e "    ${GREEN}[PASS]${NC} Nombre de plateformes = ${PLATFORM_COUNT}"
 else
-    echo -e "    ${RED}[FAIL]${NC} Nombre de plateformes = ${PLATFORM_COUNT} (attendu : 2)"
+    echo -e "    ${RED}[FAIL]${NC} Nombre de plateformes = ${PLATFORM_COUNT} (attendu : 3)"
 fi
 
 # --- 2.3 Plateforme inexistante ---
