@@ -1,11 +1,15 @@
-# PostgreSQL + PostGIS for local development and functional endpoint tests.
-# Usage:
-#   docker-compose up -d
-#   ./mvnw spring-boot:run
-#   bash tests/endpoints/run_all.sh
+# Full geofence stack: PostgreSQL/PostGIS database + the Spring Boot API.
+#
+# Quick start (transparent, one command):
+#   ./start.sh
+#
+# Or manually:
+#   docker compose up -d --build
+#
+# The API is then available on http://localhost:8080 (Swagger UI at /swagger-ui.html).
 services:
   postgres:
-    image: postgis/postgis:16-3.4
+    image: postgis/postgis:17-3.5
     container_name: geofence-postgis
     environment:
       POSTGRES_DB: geofence
@@ -20,6 +24,24 @@ services:
       retries: 10
     volumes:
       - geofence_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: geofence-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Inside the compose network the database is reachable by its service name.
+      GEOFENCE_DB_URL: jdbc:postgresql://postgres:5432/geofence
+      GEOFENCE_DB_USERNAME: geofence
+      GEOFENCE_DB_PASSWORD: geofence
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
 
 volumes:
   geofence_pgdata:

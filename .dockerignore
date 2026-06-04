@@ -1,0 +1,15 @@
+target/
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+.cache/
+tests/
+*.md
+HELP.md
+.gitlab-ci.yml
+docker-compose.yml
+Dockerfile
+start.sh
+schema-hexagon.png
