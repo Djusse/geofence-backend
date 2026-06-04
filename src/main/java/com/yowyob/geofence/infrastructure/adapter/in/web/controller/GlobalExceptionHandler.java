@@ -1,5 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
 
+import com.yowyob.geofence.domain.exception.AlertNotFoundException;
 import com.yowyob.geofence.domain.exception.InactiveAccountException;
 import com.yowyob.geofence.domain.exception.SuspendedAccountException;
 import com.yowyob.geofence.domain.exception.InvalidCredentialsException;
@@ -17,6 +18,11 @@ import com.yowyob.geofence.domain.exception.InactivePlatformException;
 import com.yowyob.geofence.domain.exception.InactivePlatformObjectException;
 import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
 import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
+import com.yowyob.geofence.domain.exception.RuleNotFoundException;
+import com.yowyob.geofence.domain.exception.RuleTypeConflictException;
+import com.yowyob.geofence.domain.exception.DuplicatePossibleValueException;
+import com.yowyob.geofence.domain.exception.ParameterTypeMismatchException;
+import com.yowyob.geofence.domain.exception.InvalidRuleConfigurationException;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
@@ -139,6 +145,54 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.CONFLICT, "INACTIVE_RESOURCE", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(AlertNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleAlertNotFound(
+            AlertNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "ALERT_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(RuleNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleRuleNotFound(
+            RuleNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "RULE_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(RuleTypeConflictException.class)
+    public ResponseEntity<ErrorResponse> handleRuleTypeConflict(
+            RuleTypeConflictException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "RULE_TYPE_ALREADY_CONFIGURED", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(DuplicatePossibleValueException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicatePossibleValue(
+            DuplicatePossibleValueException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "POSSIBLE_VALUE_ALREADY_EXISTS", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(ParameterTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleParameterTypeMismatch(
+            ParameterTypeMismatchException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.BAD_REQUEST, "PARAMETER_TYPE_MISMATCH", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(InvalidRuleConfigurationException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidRuleConfiguration(
+            InvalidRuleConfigurationException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.BAD_REQUEST, "INVALID_RULE_CONFIGURATION", exception.getMessage(), exchange);
     }
 
     @ExceptionHandler({InvalidCredentialsException.class, InactiveAccountException.class, SuspendedAccountException.class})
