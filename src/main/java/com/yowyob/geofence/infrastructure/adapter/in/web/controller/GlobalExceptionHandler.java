@@ -1,5 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
 
+import com.yowyob.geofence.domain.exception.AlertNotFoundException;
 import com.yowyob.geofence.domain.exception.InactiveAccountException;
 import com.yowyob.geofence.domain.exception.SuspendedAccountException;
 import com.yowyob.geofence.domain.exception.InvalidCredentialsException;
@@ -144,6 +145,14 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.CONFLICT, "INACTIVE_RESOURCE", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(AlertNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleAlertNotFound(
+            AlertNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "ALERT_NOT_FOUND", exception.getMessage(), exchange);
     }
 
     @ExceptionHandler(RuleNotFoundException.class)
