@@ -1,0 +1,27 @@
+package com.yowyob.geofence.domain.port.out;
+
+import com.yowyob.geofence.domain.model.ParameterMeasurement;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Output port for the measurement time series.
+ *
+ * @author Yowyob Geofence Team
+ * @since 2026-06-04
+ */
+public interface ParameterMeasurementPersistencePort {
+
+    ParameterMeasurement save(ParameterMeasurement measurement);
+
+    Optional<ParameterMeasurement> findLatestByParameterId(UUID parameterId);
+
+    /** Measurements for a parameter recorded at or after {@code since}, oldest first. */
+    List<ParameterMeasurement> findByParameterIdSince(UUID parameterId, Instant since);
+
+    /** Measurements for a parameter within a time range, oldest first (history). */
+    List<ParameterMeasurement> findByParameterIdBetween(UUID parameterId, Instant from, Instant to);
+}

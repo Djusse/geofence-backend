@@ -1,0 +1,56 @@
+package com.yowyob.geofence.infrastructure.adapter.out.persistence.repository;
+
+import com.yowyob.geofence.domain.model.ParameterMeasurement;
+import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
+import com.yowyob.geofence.infrastructure.adapter.out.persistence.mapper.ParameterMeasurementPersistenceMapper;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Component;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Persistence adapter for the measurement time series.
+ *
+ * @author Yowyob Geofence Team
+ * @since 2026-06-04
+ */
+@Component
+public class ParameterMeasurementPersistenceAdapter implements ParameterMeasurementPersistencePort {
+
+    private final ParameterMeasurementJpaRepository repository;
+    private final ParameterMeasurementPersistenceMapper mapper;
+
+    public ParameterMeasurementPersistenceAdapter(
+            ParameterMeasurementJpaRepository repository,
+            ParameterMeasurementPersistenceMapper mapper
+    ) {
+        this.repository = repository;
+        this.mapper = mapper;
+    }
+
+    @Override
+    public ParameterMeasurement save(ParameterMeasurement measurement) {
+        return mapper.toDomain(repository.save(mapper.toEntity(measurement)));
+    }
+
+    @Override
+    public Optional<ParameterMeasurement> findLatestByParameterId(UUID parameterId) {
+        return repository.findByParameterIdOrderByRecordedAtDesc(parameterId, PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    public List<ParameterMeasurement> findByParameterIdSince(UUID parameterId, Instant since) {
+        return repository.findSince(parameterId, since).stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public List<ParameterMeasurement> findByParameterIdBetween(UUID parameterId, Instant from, Instant to) {
+        return repository.findBetween(parameterId, from, to).stream().map(mapper::toDomain).toList();
+    }
+}

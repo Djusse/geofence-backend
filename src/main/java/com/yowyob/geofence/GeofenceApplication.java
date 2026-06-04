@@ -2,6 +2,7 @@ package com.yowyob.geofence;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /**
  * Entry point for the Geofence Spring Boot application.
@@ -10,6 +11,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * @since 2026-05-31
  */
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class GeofenceApplication {
 
     public static void main(String[] args) {
