@@ -23,6 +23,10 @@ import com.yowyob.geofence.domain.exception.RuleTypeConflictException;
 import com.yowyob.geofence.domain.exception.DuplicatePossibleValueException;
 import com.yowyob.geofence.domain.exception.ParameterTypeMismatchException;
 import com.yowyob.geofence.domain.exception.InvalidRuleConfigurationException;
+import com.yowyob.geofence.domain.exception.ObjectImageNotFoundException;
+import com.yowyob.geofence.domain.exception.ImageLimitExceededException;
+import com.yowyob.geofence.domain.exception.ImageTooLargeException;
+import com.yowyob.geofence.domain.exception.UnsupportedImageTypeException;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
@@ -193,6 +197,38 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.BAD_REQUEST, "INVALID_RULE_CONFIGURATION", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(ObjectImageNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleObjectImageNotFound(
+            ObjectImageNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "IMAGE_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(ImageLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleImageLimitExceeded(
+            ImageLimitExceededException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "IMAGE_LIMIT_EXCEEDED", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(UnsupportedImageTypeException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedImageType(
+            UnsupportedImageTypeException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_IMAGE_TYPE", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(ImageTooLargeException.class)
+    public ResponseEntity<ErrorResponse> handleImageTooLarge(
+            ImageTooLargeException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.valueOf(413), "IMAGE_TOO_LARGE", exception.getMessage(), exchange);
     }
 
     @ExceptionHandler({InvalidCredentialsException.class, InactiveAccountException.class, SuspendedAccountException.class})

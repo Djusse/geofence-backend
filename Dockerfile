@@ -25,7 +25,8 @@ WORKDIR /app
 
 RUN groupadd --system geofence && useradd --system --gid geofence geofence
 COPY --from=build /workspace/app.jar app.jar
-RUN chown -R geofence:geofence /app
+# Pre-create the image storage directory so a mounted volume inherits the right owner.
+RUN mkdir -p /app/data/object-images && chown -R geofence:geofence /app
 USER geofence
 
 EXPOSE 8080

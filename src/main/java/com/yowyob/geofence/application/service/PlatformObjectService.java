@@ -12,6 +12,7 @@ import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.PlatformObjectSummary;
 import com.yowyob.geofence.domain.model.Subscription;
 import com.yowyob.geofence.domain.port.in.GetActiveSubscriptionUseCase;
+import com.yowyob.geofence.domain.port.in.ManageObjectImagesUseCase;
 import com.yowyob.geofence.domain.port.in.ManagePlatformObjectUseCase;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
@@ -33,15 +34,18 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
     private final PlatformPersistencePort platform_persistence_port;
     private final PlatformObjectPersistencePort object_persistence_port;
     private final GetActiveSubscriptionUseCase get_active_subscription_use_case;
+    private final ManageObjectImagesUseCase manage_object_images_use_case;
 
     public PlatformObjectService(
             PlatformPersistencePort platform_persistence_port,
             PlatformObjectPersistencePort object_persistence_port,
-            GetActiveSubscriptionUseCase get_active_subscription_use_case
+            GetActiveSubscriptionUseCase get_active_subscription_use_case,
+            ManageObjectImagesUseCase manage_object_images_use_case
     ) {
         this.platform_persistence_port = platform_persistence_port;
         this.object_persistence_port = object_persistence_port;
         this.get_active_subscription_use_case = get_active_subscription_use_case;
+        this.manage_object_images_use_case = manage_object_images_use_case;
     }
 
     @Override
@@ -95,6 +99,7 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
     @Override
     public void deleteObject(UUID platform_id, UUID object_id) {
         requireObjectOnPlatform(platform_id, object_id);
+        manage_object_images_use_case.deleteAllImages(object_id);
         object_persistence_port.deleteById(object_id);
     }
 

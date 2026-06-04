@@ -18,7 +18,22 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+  webflux:
+    multipart:
+      # Spill large uploads to disk; allow a bit more than the image cap so the
+      # app-level 10MB check produces a clean 413 rather than a framework error.
+      max-in-memory-size: 1MB
+      max-disk-usage-per-part: 15MB
+      max-parts: 8
 
 geofence:
   super-admin:
     max-active: 1
+  images:
+    storage-root: ${GEOFENCE_IMAGE_STORAGE_ROOT:./data/object-images}
+    url-path-prefix: /media/object-images
+    public-base-url: ${GEOFENCE_PUBLIC_BASE_URL:}
+    max-images-per-object: 10
+    max-file-size-bytes: 10485760
+    # Empty list => any image/* content type is accepted.
+    allowed-content-types: []

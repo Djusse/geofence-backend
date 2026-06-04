@@ -1,4 +1,3 @@
-HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
@@ -31,12 +30,12 @@ build/
 
 ### VS Code ###
 .vscode/
-Charte-Dev.md
 schema-hexagon.png
-user-description.md
-subscription-description.md
-plateforme-description.md
-requirements.md
-creation_objet_et_configuration.md
-description_complete.md
-.cache/ 
+.cache/
+data/
+
+### Markdown : ignorer tous les .md sauf le README et la documentation publiee ###
+*.md
+!README.md
+!DEPLOIEMENT_LOCAL.md
+!ENDPOINTS.md

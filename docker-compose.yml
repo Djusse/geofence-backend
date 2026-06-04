@@ -39,9 +39,15 @@ services:
       GEOFENCE_DB_URL: jdbc:postgresql://postgres:5432/geofence
       GEOFENCE_DB_USERNAME: geofence
       GEOFENCE_DB_PASSWORD: geofence
+      # Object images are stored on a persistent volume; URLs are built from this base.
+      GEOFENCE_IMAGE_STORAGE_ROOT: /app/data/object-images
+      GEOFENCE_PUBLIC_BASE_URL: http://localhost:8080
     ports:
       - "8080:8080"
+    volumes:
+      - geofence_images:/app/data/object-images
     restart: unless-stopped
 
 volumes:
   geofence_pgdata:
+  geofence_images:

@@ -12,6 +12,7 @@ import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.PlatformObjectSummary;
 import com.yowyob.geofence.domain.model.Subscription;
 import com.yowyob.geofence.domain.port.in.GetActiveSubscriptionUseCase;
+import com.yowyob.geofence.domain.port.in.ManageObjectImagesUseCase;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,7 @@ class PlatformObjectServiceTest {
     private PlatformPersistencePort platform_persistence;
     private PlatformObjectPersistencePort object_persistence;
     private GetActiveSubscriptionUseCase active_sub_use_case;
+    private ManageObjectImagesUseCase object_images_use_case;
     private PlatformObjectService service;
 
     private UUID platform_id;
@@ -52,7 +54,10 @@ class PlatformObjectServiceTest {
         platform_persistence = mock(PlatformPersistencePort.class);
         object_persistence = mock(PlatformObjectPersistencePort.class);
         active_sub_use_case = mock(GetActiveSubscriptionUseCase.class);
-        service = new PlatformObjectService(platform_persistence, object_persistence, active_sub_use_case);
+        object_images_use_case = mock(ManageObjectImagesUseCase.class);
+        service = new PlatformObjectService(
+                platform_persistence, object_persistence, active_sub_use_case, object_images_use_case
+        );
 
         platform_id = UUID.randomUUID();
         developer_id = UUID.randomUUID();
@@ -227,6 +232,7 @@ class PlatformObjectServiceTest {
 
         service.deleteObject(platform_id, object_id);
 
+        verify(object_images_use_case).deleteAllImages(object_id);
         verify(object_persistence).deleteById(object_id);
     }
 
