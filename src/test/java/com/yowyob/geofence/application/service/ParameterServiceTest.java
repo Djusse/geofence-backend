@@ -14,6 +14,7 @@ import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +33,7 @@ class ParameterServiceTest {
 
     private PlatformObjectPersistencePort object_persistence;
     private ParameterPersistencePort parameter_persistence;
+    private ParameterCacheService parameter_cache;
     private ParameterService service;
 
     private UUID platform_id;
@@ -42,7 +44,8 @@ class ParameterServiceTest {
     void setUp() {
         object_persistence = mock(PlatformObjectPersistencePort.class);
         parameter_persistence = mock(ParameterPersistencePort.class);
-        service = new ParameterService(object_persistence, parameter_persistence);
+        parameter_cache = mock(ParameterCacheService.class);
+        service = new ParameterService(object_persistence, parameter_persistence, parameter_cache);
 
         platform_id = UUID.randomUUID();
         object_id = UUID.randomUUID();
@@ -57,7 +60,7 @@ class ParameterServiceTest {
         when(parameter_persistence.save(any(ObjectParameter.class))).thenAnswer(inv -> inv.getArgument(0));
 
         ObjectParameter parameter = service.createNumericParameter(
-                platform_id, object_id, "temp", "{\"value\":20}"
+                platform_id, object_id, "temp", "{\"value\":20}", BigDecimal.ONE
         );
 
         assertThat(parameter.parameter_type()).isEqualTo(ParameterType.NUMERIC);
@@ -96,7 +99,7 @@ class ParameterServiceTest {
         inactive.deactivate();
         when(object_persistence.findById(object_id)).thenReturn(Optional.of(inactive));
 
-        assertThatThrownBy(() -> service.createNumericParameter(platform_id, object_id, "p", "{}"))
+        assertThatThrownBy(() -> service.createNumericParameter(platform_id, object_id, "p", "{}", BigDecimal.ONE))
                 .isInstanceOf(InactivePlatformObjectException.class);
     }
 
@@ -104,7 +107,7 @@ class ParameterServiceTest {
     void shouldThrowWhenObjectNotFoundOnCreate() {
         when(object_persistence.findById(object_id)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.createNumericParameter(platform_id, object_id, "p", "{}"))
+        assertThatThrownBy(() -> service.createNumericParameter(platform_id, object_id, "p", "{}", BigDecimal.ONE))
                 .isInstanceOf(PlatformObjectNotFoundException.class);
     }
 
@@ -113,14 +116,14 @@ class ParameterServiceTest {
         PlatformObject other = PlatformObject.create(UUID.randomUUID(), "Obj", UUID.randomUUID());
         when(object_persistence.findById(object_id)).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> service.createNumericParameter(platform_id, object_id, "p", "{}"))
+        assertThatThrownBy(() -> service.createNumericParameter(platform_id, object_id, "p", "{}", BigDecimal.ONE))
                 .isInstanceOf(PlatformObjectNotFoundException.class);
     }
 
     @Test
     void shouldUpdateParameterNameAndValue() {
         UUID parameter_id = UUID.randomUUID();
-        NumericParameter parameter = NumericParameter.create(object_id, "p", "{\"v\":1}");
+        NumericParameter parameter = NumericParameter.create(object_id, "p", "{\"v\":1}", BigDecimal.ONE);
         when(object_persistence.findById(object_id)).thenReturn(Optional.of(active_object));
         when(parameter_persistence.findById(parameter_id)).thenReturn(Optional.of(parameter));
         when(parameter_persistence.save(any(ObjectParameter.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -145,7 +148,7 @@ class ParameterServiceTest {
     @Test
     void shouldThrowWhenParameterBelongsToAnotherObject() {
         UUID parameter_id = UUID.randomUUID();
-        NumericParameter parameter = NumericParameter.create(UUID.randomUUID(), "p", "{}");
+        NumericParameter parameter = NumericParameter.create(UUID.randomUUID(), "p", "{}", java.math.BigDecimal.ONE);
         when(object_persistence.findById(object_id)).thenReturn(Optional.of(active_object));
         when(parameter_persistence.findById(parameter_id)).thenReturn(Optional.of(parameter));
 
@@ -180,8 +183,8 @@ class ParameterServiceTest {
     @Test
     void shouldListAllParametersWhenTypeIsNull() {
         when(object_persistence.findById(object_id)).thenReturn(Optional.of(active_object));
-        NumericParameter p1 = NumericParameter.create(object_id, "a", "{}");
-        NumericParameter p2 = NumericParameter.create(object_id, "b", "{}");
+        NumericParameter p1 = NumericParameter.create(object_id, "a", "{}", java.math.BigDecimal.ONE);
+        NumericParameter p2 = NumericParameter.create(object_id, "b", "{}", java.math.BigDecimal.ONE);
         when(parameter_persistence.findAllByObjectId(object_id)).thenReturn(List.of(p1, p2));
 
         List<ObjectParameter> result = service.listParameters(platform_id, object_id, null);
@@ -207,8 +210,8 @@ class ParameterServiceTest {
         when(object_persistence.findById(object_id)).thenReturn(Optional.of(active_object));
         when(parameter_persistence.save(any(ObjectParameter.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ObjectParameter first = service.createNumericParameter(platform_id, object_id, "t1", "{\"v\":1}");
-        ObjectParameter second = service.createNumericParameter(platform_id, object_id, "t2", "{\"v\":2}");
+        ObjectParameter first = service.createNumericParameter(platform_id, object_id, "t1", "{\"v\":1}", BigDecimal.ONE);
+        ObjectParameter second = service.createNumericParameter(platform_id, object_id, "t2", "{\"v\":2}", BigDecimal.ONE);
 
         assertThat(first.id()).isNotEqualTo(second.id());
     }

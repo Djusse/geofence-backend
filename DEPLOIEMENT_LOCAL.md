@@ -21,6 +21,7 @@ Ports utilisés :
 
 - `8080` : API HTTP (Swagger UI, OpenAPI)
 - `5432` : PostgreSQL/PostGIS
+- `6379` : Redis (cache des dernières valeurs de paramètres)
 
 ---
 
@@ -75,6 +76,7 @@ docker compose down -v
 | Service | Image | Rôle |
 |---------|-------|------|
 | `postgres` | `postgis/postgis:17-3.5` | Base de données + extension spatiale |
+| `redis` | `redis:7-alpine` | Cache des derniers paramètres / mesures stockées |
 | `api` | build local (`Dockerfile`) | L'API Spring Boot |
 
 ### Volumes persistants
@@ -91,8 +93,8 @@ docker compose down -v
 Pratique pour itérer rapidement : la base tourne en conteneur, l'API en local.
 
 ```bash
-# 1. Démarrer uniquement la base
-docker compose up -d postgres
+# 1. Démarrer la base et Redis
+docker compose up -d postgres redis
 
 # 2a. Lancer l'API via le plugin Spring Boot
 ./mvnw spring-boot:run
@@ -118,6 +120,9 @@ Toutes les valeurs ont un défaut adapté au local ; surchargez-les au besoin.
 | `GEOFENCE_DB_PASSWORD` | `geofence` | Mot de passe BD |
 | `GEOFENCE_IMAGE_STORAGE_ROOT` | `./data/object-images` | Dossier de stockage des images |
 | `GEOFENCE_PUBLIC_BASE_URL` | *(vide)* | Préfixe d'URL pour construire les liens d'images. Vide ⇒ URLs relatives |
+| `GEOFENCE_REDIS_HOST` | `localhost` | Hôte Redis |
+| `GEOFENCE_REDIS_PORT` | `6379` | Port Redis |
+| `GEOFENCE_REDIS_PASSWORD` | *(vide)* | Mot de passe Redis (optionnel) |
 
 Paramètres applicatifs notables (`src/main/resources/application.yaml`) :
 
@@ -125,6 +130,8 @@ Paramètres applicatifs notables (`src/main/resources/application.yaml`) :
 - `geofence.images.max-file-size-bytes` : `10485760` (10 Mo max par image)
 - `geofence.images.allowed-content-types` : `[]` (vide ⇒ tout `image/*` accepté)
 - `geofence.super-admin.max-active` : `1`
+- `geofence.cache.type` : `redis` (mettre `none` pour désactiver le cache et ne lire que la BD)
+- `geofence.cache.key-prefix` : `geofence` (préfixe des clés Redis)
 
 > En conteneur, l'API reçoit `GEOFENCE_DB_URL=jdbc:postgresql://postgres:5432/geofence`
 > (nom du service Compose) et `GEOFENCE_PUBLIC_BASE_URL=http://localhost:8080`.

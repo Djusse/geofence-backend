@@ -95,7 +95,7 @@ class GeospatialParameterRuleServiceTest {
 
     @Test
     void shouldRejectWhenParameterIsNotGeospatial() {
-        NumericParameter numeric = new NumericParameter(parameterId, objectId, "n", "{}", Instant.now(), Instant.now());
+        NumericParameter numeric = new NumericParameter(parameterId, objectId, "n", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());
         when(parameterPort.findById(parameterId)).thenReturn(Optional.of(numeric));
 
         assertThatThrownBy(() -> service.setCircleZone(platformId, objectId, parameterId, point(), 100, ZoneRuleType.INTERDITE_SORTIE))

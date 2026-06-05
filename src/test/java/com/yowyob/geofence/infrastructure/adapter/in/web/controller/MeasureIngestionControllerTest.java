@@ -32,7 +32,14 @@ class MeasureIngestionControllerTest {
     void acceptsMeasurementBatch() {
         UUID objectId = UUID.randomUUID();
         IngestionResult result = new IngestionResult(
-                objectId, List.of("temp", "status"), List.of(), 1, Instant.now()
+                objectId,
+                List.of("temp", "status"),
+                List.of("temp", "status"),
+                List.of(),
+                List.of(),
+                List.of(),
+                1,
+                Instant.now()
         );
         when(useCase.ingest(eq(objectId), any(), any())).thenReturn(result);
 
@@ -42,8 +49,9 @@ class MeasureIngestionControllerTest {
                 .exchange()
                 .expectStatus().isAccepted()
                 .expectBody()
-                .jsonPath("$.objectId").isEqualTo(objectId.toString())
-                .jsonPath("$.alertsRaised").isEqualTo(1)
-                .jsonPath("$.accepted.length()").isEqualTo(2);
+                .jsonPath("$.object_id").isEqualTo(objectId.toString())
+                .jsonPath("$.alerts_raised").isEqualTo(1)
+                .jsonPath("$.accepted.length()").isEqualTo(2)
+                .jsonPath("$.stored.length()").isEqualTo(2);
     }
 }

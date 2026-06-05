@@ -14,6 +14,7 @@ import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,13 +30,16 @@ public class ParameterService implements ManageParameterUseCase {
 
     private final PlatformObjectPersistencePort object_persistence_port;
     private final ParameterPersistencePort parameter_persistence_port;
+    private final ParameterCacheService parameter_cache_service;
 
     public ParameterService(
             PlatformObjectPersistencePort object_persistence_port,
-            ParameterPersistencePort parameter_persistence_port
+            ParameterPersistencePort parameter_persistence_port,
+            ParameterCacheService parameter_cache_service
     ) {
         this.object_persistence_port = object_persistence_port;
         this.parameter_persistence_port = parameter_persistence_port;
+        this.parameter_cache_service = parameter_cache_service;
     }
 
     @Override
@@ -43,11 +47,14 @@ public class ParameterService implements ManageParameterUseCase {
             UUID platform_id,
             UUID object_id,
             String name,
-            String last_value
+            String last_value,
+            BigDecimal storage_precision
     ) {
         requireActiveObjectOnPlatform(platform_id, object_id);
-        NumericParameter parameter = NumericParameter.create(object_id, name, last_value);
-        return parameter_persistence_port.save(parameter);
+        NumericParameter parameter = NumericParameter.create(object_id, name, last_value, storage_precision);
+        ObjectParameter saved = parameter_persistence_port.save(parameter);
+        parameter_cache_service.refreshObjectParameters(object_id);
+        return saved;
     }
 
     @Override
@@ -59,7 +66,9 @@ public class ParameterService implements ManageParameterUseCase {
     ) {
         requireActiveObjectOnPlatform(platform_id, object_id);
         StringParameter parameter = StringParameter.create(object_id, name, last_value);
-        return parameter_persistence_port.save(parameter);
+        ObjectParameter saved = parameter_persistence_port.save(parameter);
+        parameter_cache_service.refreshObjectParameters(object_id);
+        return saved;
     }
 
     @Override
@@ -71,7 +80,9 @@ public class ParameterService implements ManageParameterUseCase {
     ) {
         requireActiveObjectOnPlatform(platform_id, object_id);
         GeospatialParameter parameter = GeospatialParameter.create(object_id, name, last_value);
-        return parameter_persistence_port.save(parameter);
+        ObjectParameter saved = parameter_persistence_port.save(parameter);
+        parameter_cache_service.refreshObjectParameters(object_id);
+        return saved;
     }
 
     @Override
@@ -83,7 +94,9 @@ public class ParameterService implements ManageParameterUseCase {
     ) {
         ObjectParameter parameter = requireParameterOnObject(platform_id, object_id, parameter_id);
         parameter.updateName(name);
-        return parameter_persistence_port.save(parameter);
+        ObjectParameter saved = parameter_persistence_port.save(parameter);
+        parameter_cache_service.refreshObjectParameters(object_id);
+        return saved;
     }
 
     @Override
@@ -95,7 +108,9 @@ public class ParameterService implements ManageParameterUseCase {
     ) {
         ObjectParameter parameter = requireParameterOnObject(platform_id, object_id, parameter_id);
         parameter.updateLastValue(last_value);
-        return parameter_persistence_port.save(parameter);
+        ObjectParameter saved = parameter_persistence_port.save(parameter);
+        parameter_cache_service.refreshObjectParameters(object_id);
+        return saved;
     }
 
     @Override

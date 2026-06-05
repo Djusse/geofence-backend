@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * JPA entity for a stored parameter measurement (time series).
+ * JPA entity for parameter measurement history.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-04
@@ -24,7 +24,7 @@ import java.util.UUID;
 public class ParameterMeasurementEntity {
 
     @Id
-    @Column(name = "id", nullable = false, updatable = false)
+    @Column(name = "id", nullable = false)
     private UUID id;
 
     @Column(name = "parameter_id", nullable = false)
@@ -34,22 +34,25 @@ public class ParameterMeasurementEntity {
     @Column(name = "parameter_type", nullable = false, length = 20)
     private ParameterType parameterType;
 
-    @Column(name = "numeric_value")
+    @Column(name = "numeric_value", precision = 38, scale = 6)
     private BigDecimal numericValue;
 
-    @Column(name = "string_value", length = 255)
+    @Column(name = "string_value", length = 2000)
     private String stringValue;
 
-    @Column(name = "geo_point")
+    @Column(name = "geo_point", columnDefinition = "geometry(Point,4326)")
     private Point geoPoint;
 
-    @Column(name = "raw_json", columnDefinition = "text")
+    @Column(name = "raw_json", columnDefinition = "TEXT")
     private String rawJson;
 
     @Column(name = "recorded_at", nullable = false)
     private Instant recordedAt;
 
-    public ParameterMeasurementEntity() {
+    @Column(name = "occurrence_count", nullable = false)
+    private int occurrenceCount;
+
+    protected ParameterMeasurementEntity() {
     }
 
     public ParameterMeasurementEntity(
@@ -60,7 +63,8 @@ public class ParameterMeasurementEntity {
             String stringValue,
             Point geoPoint,
             String rawJson,
-            Instant recordedAt
+            Instant recordedAt,
+            int occurrenceCount
     ) {
         this.id = id;
         this.parameterId = parameterId;
@@ -70,22 +74,24 @@ public class ParameterMeasurementEntity {
         this.geoPoint = geoPoint;
         this.rawJson = rawJson;
         this.recordedAt = recordedAt;
+        this.occurrenceCount = occurrenceCount;
     }
 
     public UUID getId() { return id; }
-    public void setId(UUID id) { this.id = id; }
     public UUID getParameterId() { return parameterId; }
-    public void setParameterId(UUID parameterId) { this.parameterId = parameterId; }
     public ParameterType getParameterType() { return parameterType; }
-    public void setParameterType(ParameterType parameterType) { this.parameterType = parameterType; }
     public BigDecimal getNumericValue() { return numericValue; }
-    public void setNumericValue(BigDecimal numericValue) { this.numericValue = numericValue; }
     public String getStringValue() { return stringValue; }
-    public void setStringValue(String stringValue) { this.stringValue = stringValue; }
     public Point getGeoPoint() { return geoPoint; }
-    public void setGeoPoint(Point geoPoint) { this.geoPoint = geoPoint; }
     public String getRawJson() { return rawJson; }
-    public void setRawJson(String rawJson) { this.rawJson = rawJson; }
     public Instant getRecordedAt() { return recordedAt; }
-    public void setRecordedAt(Instant recordedAt) { this.recordedAt = recordedAt; }
+    public int getOccurrenceCount() { return occurrenceCount; }
+
+    public void setOccurrenceCount(int occurrenceCount) {
+        this.occurrenceCount = occurrenceCount;
+    }
+
+    public void setRecordedAt(Instant recordedAt) {
+        this.recordedAt = recordedAt;
+    }
 }

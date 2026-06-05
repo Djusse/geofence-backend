@@ -5,6 +5,7 @@ import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.mapper.ParameterMeasurementPersistenceMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -34,6 +35,18 @@ public class ParameterMeasurementPersistenceAdapter implements ParameterMeasurem
     @Override
     public ParameterMeasurement save(ParameterMeasurement measurement) {
         return mapper.toDomain(repository.save(mapper.toEntity(measurement)));
+    }
+
+    @Override
+    @Transactional
+    public ParameterMeasurement incrementOccurrence(UUID measurementId, Instant recordedAt) {
+        var entity = repository.findById(measurementId)
+                .orElseThrow(() -> new IllegalStateException("Measurement not found: " + measurementId));
+        entity.setOccurrenceCount(entity.getOccurrenceCount() + 1);
+        if (recordedAt != null) {
+            entity.setRecordedAt(recordedAt);
+        }
+        return mapper.toDomain(repository.save(entity));
     }
 
     @Override

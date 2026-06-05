@@ -16,14 +16,14 @@ public class ParameterMeasurementPersistenceMapper {
     public ParameterMeasurementEntity toEntity(ParameterMeasurement d) {
         return new ParameterMeasurementEntity(
                 d.id(), d.parameterId(), d.parameterType(), d.numericValue(),
-                d.stringValue(), d.geoPoint(), d.rawJson(), d.recordedAt()
+                d.stringValue(), d.geoPoint(), d.rawJson(), d.recordedAt(), d.occurrenceCount()
         );
     }
 
     public ParameterMeasurement toDomain(ParameterMeasurementEntity e) {
         return new ParameterMeasurement(
                 e.getId(), e.getParameterId(), e.getParameterType(), e.getNumericValue(),
-                e.getStringValue(), e.getGeoPoint(), e.getRawJson(), e.getRecordedAt()
+                e.getStringValue(), e.getGeoPoint(), e.getRawJson(), e.getRecordedAt(), e.getOccurrenceCount()
         );
     }
 }

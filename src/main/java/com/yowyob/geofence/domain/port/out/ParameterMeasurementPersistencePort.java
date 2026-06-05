@@ -17,6 +17,9 @@ public interface ParameterMeasurementPersistencePort {
 
     ParameterMeasurement save(ParameterMeasurement measurement);
 
+    /** Increments {@code occurrence_count} and updates {@code recorded_at} on an existing STRING row. */
+    ParameterMeasurement incrementOccurrence(UUID measurementId, Instant recordedAt);
+
     Optional<ParameterMeasurement> findLatestByParameterId(UUID parameterId);
 
     /** Measurements for a parameter recorded at or after {@code since}, oldest first. */

@@ -7,11 +7,15 @@ import com.yowyob.geofence.domain.exception.PlatformObjectNotFoundException;
 import com.yowyob.geofence.application.service.support.MeasurementValueParser;
 import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.IngestionResult;
+import com.yowyob.geofence.domain.model.MeasurementStorageResult;
+import com.yowyob.geofence.domain.model.NumericParameter;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ParameterMeasurement;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.ResolvedRecipient;
-import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
+import com.yowyob.geofence.domain.port.in.GeospatialMeasurementStorageAgent;
+import com.yowyob.geofence.domain.port.in.NumericMeasurementStorageAgent;
+import com.yowyob.geofence.domain.port.in.StringMeasurementStorageAgent;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import org.locationtech.jts.geom.Point;
@@ -27,8 +31,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Ingestion agent (transactional part): validates the object, stores each measurement
- * and the parameter's last value, then triggers rule evaluation. Runs in a single
+ * Ingestion agent (transactional part): validates the object, delegates storage to a
+ * type-specific agent, always updates last_value and evaluates rules. Runs in a single
  * transaction so that measurements, last values and raised alerts commit atomically;
  * notification dispatch happens afterwards (see {@link MeasurementIngestionService}).
  *
@@ -44,26 +48,35 @@ public class IngestionTransactionService {
 
     private final PlatformObjectPersistencePort objects;
     private final ParameterPersistencePort parameters;
-    private final ParameterMeasurementPersistencePort measurements;
+    private final ParameterCacheService parameterCache;
     private final RuleEvaluationService ruleEvaluation;
     private final RecipientResolver recipientResolver;
     private final MeasurementValueParser parser;
+    private final NumericMeasurementStorageAgent numericStorageAgent;
+    private final StringMeasurementStorageAgent stringStorageAgent;
+    private final GeospatialMeasurementStorageAgent geospatialStorageAgent;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public IngestionTransactionService(
             PlatformObjectPersistencePort objects,
             ParameterPersistencePort parameters,
-            ParameterMeasurementPersistencePort measurements,
+            ParameterCacheService parameterCache,
             RuleEvaluationService ruleEvaluation,
             RecipientResolver recipientResolver,
-            MeasurementValueParser parser
+            MeasurementValueParser parser,
+            NumericMeasurementStorageAgent numericStorageAgent,
+            StringMeasurementStorageAgent stringStorageAgent,
+            GeospatialMeasurementStorageAgent geospatialStorageAgent
     ) {
         this.objects = objects;
         this.parameters = parameters;
-        this.measurements = measurements;
+        this.parameterCache = parameterCache;
         this.ruleEvaluation = ruleEvaluation;
         this.recipientResolver = recipientResolver;
         this.parser = parser;
+        this.numericStorageAgent = numericStorageAgent;
+        this.stringStorageAgent = stringStorageAgent;
+        this.geospatialStorageAgent = geospatialStorageAgent;
     }
 
     @Transactional
@@ -81,11 +94,14 @@ public class IngestionTransactionService {
         Instant timestamp = recordedAt != null ? recordedAt : Instant.now();
 
         Map<String, ObjectParameter> byName = new HashMap<>();
-        for (ObjectParameter param : parameters.findAllByObjectId(objectId)) {
+        for (ObjectParameter param : parameterCache.getParametersForObject(objectId)) {
             byName.put(param.name(), param);
         }
 
         List<String> accepted = new ArrayList<>();
+        List<String> stored = new ArrayList<>();
+        List<String> aggregated = new ArrayList<>();
+        List<IngestionResult.SkippedStorage> skippedStorage = new ArrayList<>();
         List<IngestionResult.Ignored> ignored = new ArrayList<>();
         List<Alert> raised = new ArrayList<>();
 
@@ -97,19 +113,40 @@ public class IngestionTransactionService {
                 continue;
             }
             try {
-                ParameterMeasurement measurement = buildMeasurement(param, name, entry.getValue(), timestamp);
-                ParameterMeasurement saved = measurements.save(measurement);
-                param.updateLastValue(lastValue(param, saved));
+                ParameterMeasurement candidate = buildMeasurement(param, name, entry.getValue(), timestamp);
+                MeasurementStorageResult storage = delegateStorage(param, candidate);
+                ParameterMeasurement effective = storage.effectiveMeasurement();
+
+                param.updateLastValue(lastValue(param, effective));
                 parameters.save(param);
-                raised.addAll(ruleEvaluation.evaluate(object, param, saved, recipient));
+                parameterCache.updateCachedParameter(objectId, param);
+                raised.addAll(ruleEvaluation.evaluate(object, param, effective, recipient));
+
                 accepted.add(name);
+                switch (storage.outcome()) {
+                    case STORED -> stored.add(name);
+                    case AGGREGATED -> aggregated.add(name);
+                    case SKIPPED_STORAGE -> skippedStorage.add(
+                            new IngestionResult.SkippedStorage(name, storage.reason())
+                    );
+                }
             } catch (IllegalArgumentException | InvalidRuleConfigurationException e) {
                 ignored.add(new IngestionResult.Ignored(name, e.getMessage()));
             }
         }
 
-        IngestionResult result = new IngestionResult(objectId, accepted, ignored, raised.size(), timestamp);
+        IngestionResult result = new IngestionResult(
+                objectId, accepted, stored, aggregated, skippedStorage, ignored, raised.size(), timestamp
+        );
         return new IngestOutcome(result, raised, recipient);
+    }
+
+    private MeasurementStorageResult delegateStorage(ObjectParameter param, ParameterMeasurement candidate) {
+        return switch (param.parameter_type()) {
+            case NUMERIC -> numericStorageAgent.storeIfSignificant((NumericParameter) param, candidate);
+            case STRING -> stringStorageAgent.storeOrAggregate(param, candidate);
+            case GEOSPATIAL -> geospatialStorageAgent.storeIfSignificant(param, candidate);
+        };
     }
 
     private ParameterMeasurement buildMeasurement(

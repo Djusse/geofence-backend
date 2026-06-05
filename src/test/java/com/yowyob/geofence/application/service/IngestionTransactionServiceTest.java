@@ -2,6 +2,7 @@ package com.yowyob.geofence.application.service;
 
 import com.yowyob.geofence.application.service.IngestionTransactionService.IngestOutcome;
 import com.yowyob.geofence.application.service.support.MeasurementValueParser;
+import com.yowyob.geofence.config.IngestionProperties;
 import com.yowyob.geofence.domain.exception.InactivePlatformObjectException;
 import com.yowyob.geofence.domain.exception.PlatformObjectNotFoundException;
 import com.yowyob.geofence.domain.model.NumericParameter;
@@ -16,6 +17,7 @@ import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +28,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class IngestionTransactionServiceTest {
@@ -34,6 +38,7 @@ class IngestionTransactionServiceTest {
     private PlatformObjectPersistencePort objects;
     private ParameterPersistencePort parameters;
     private ParameterMeasurementPersistencePort measurements;
+    private ParameterCacheService parameterCache;
     private RuleEvaluationService ruleEvaluation;
     private RecipientResolver recipientResolver;
     private IngestionTransactionService service;
@@ -47,25 +52,32 @@ class IngestionTransactionServiceTest {
         objects = mock(PlatformObjectPersistencePort.class);
         parameters = mock(ParameterPersistencePort.class);
         measurements = mock(ParameterMeasurementPersistencePort.class);
+        parameterCache = mock(ParameterCacheService.class);
         ruleEvaluation = mock(RuleEvaluationService.class);
         recipientResolver = mock(RecipientResolver.class);
+
+        var numericAgent = new NumericMeasurementStorageAgentService(measurements, parameterCache);
+        var stringAgent = new StringMeasurementStorageAgentService(measurements, parameterCache);
+        var geospatialAgent = new GeospatialMeasurementStorageAgentService(
+                measurements, parameterCache, new IngestionProperties()
+        );
+
         service = new IngestionTransactionService(
-                objects, parameters, measurements, ruleEvaluation, recipientResolver,
-                new MeasurementValueParser()
+                objects, parameters, parameterCache, ruleEvaluation, recipientResolver,
+                new MeasurementValueParser(),
+                numericAgent, stringAgent, geospatialAgent
         );
 
         objectId = UUID.randomUUID();
         UUID platformId = UUID.randomUUID();
         PlatformObject object = new PlatformObject(objectId, platformId, "Obj", UUID.randomUUID(), true, Instant.now(), Instant.now());
         when(objects.findById(objectId)).thenReturn(Optional.of(object));
-        numeric = new NumericParameter(UUID.randomUUID(), objectId, "temp", "{}", Instant.now(), Instant.now());
+        numeric = new NumericParameter(UUID.randomUUID(), objectId, "temp", "{}", BigDecimal.ONE, Instant.now(), Instant.now());
         string = new StringParameter(UUID.randomUUID(), objectId, "status", "{}", Instant.now(), Instant.now());
-        when(parameters.findAllByObjectId(objectId)).thenReturn(List.of(numeric, string));
+        when(parameterCache.getParametersForObject(objectId)).thenReturn(List.of(numeric, string));
         when(parameters.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(measurements.save(any())).thenAnswer(inv -> {
-            ParameterMeasurement m = inv.getArgument(0);
-            return m;
-        });
+        when(measurements.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(parameterCache.getLastStoredMeasurement(any())).thenReturn(Optional.empty());
         when(recipientResolver.resolve(any())).thenReturn(ResolvedRecipient.none(platformId));
         when(ruleEvaluation.evaluate(any(), any(), any(), any())).thenReturn(List.of());
     }
@@ -80,14 +92,27 @@ class IngestionTransactionServiceTest {
         IngestOutcome outcome = service.ingest(objectId, values, null);
 
         assertThat(outcome.result().accepted()).containsExactlyInAnyOrder("temp", "status");
+        assertThat(outcome.result().stored()).containsExactlyInAnyOrder("temp", "status");
         assertThat(outcome.result().ignored()).hasSize(1);
-        assertThat(outcome.result().ignored().get(0).name()).isEqualTo("ghost");
+        verify(parameterCache, org.mockito.Mockito.times(2)).updateCachedParameter(eq(objectId), any());
+    }
+
+    @Test
+    void skipsNumericStorageWhenDeltaBelowPrecision() {
+        UUID paramId = numeric.id();
+        when(parameterCache.getLastStoredMeasurement(paramId)).thenReturn(Optional.of(
+                ParameterMeasurement.numeric(paramId, new BigDecimal("42"), null, Instant.now())
+        ));
+
+        IngestOutcome outcome = service.ingest(objectId, Map.of("temp", 42.5), null);
+
+        assertThat(outcome.result().skippedStorage()).hasSize(1);
+        assertThat(outcome.result().stored()).isEmpty();
     }
 
     @Test
     void invalidNumericValueIsIgnoredWithReason() {
-        Map<String, Object> values = Map.of("temp", "not-a-number");
-        IngestOutcome outcome = service.ingest(objectId, values, null);
+        IngestOutcome outcome = service.ingest(objectId, Map.of("temp", "not-a-number"), null);
         assertThat(outcome.result().accepted()).isEmpty();
         assertThat(outcome.result().ignored()).hasSize(1);
     }

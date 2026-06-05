@@ -3,6 +3,7 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ParameterType;
 import com.yowyob.geofence.domain.port.in.ManageParameterUseCase;
+import com.yowyob.geofence.infrastructure.adapter.in.web.dto.CreateNumericParameterRequest;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.CreateParameterRequest;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.ParameterResponse;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.UpdateParameterNameRequest;
@@ -42,10 +43,10 @@ public class ParameterController {
     public Mono<ResponseEntity<ParameterResponse>> createNumericParameter(
             @PathVariable("platformId") UUID platform_id,
             @PathVariable("objectId") UUID object_id,
-            @Valid @RequestBody CreateParameterRequest request
+            @Valid @RequestBody CreateNumericParameterRequest request
     ) {
         ObjectParameter parameter = manage_parameter_use_case.createNumericParameter(
-                platform_id, object_id, request.name(), request.lastValue()
+                platform_id, object_id, request.name(), request.lastValue(), request.storagePrecision()
         );
         return Mono.just(ResponseEntity.ok(ParameterResponse.fromDomain(parameter)));
     }

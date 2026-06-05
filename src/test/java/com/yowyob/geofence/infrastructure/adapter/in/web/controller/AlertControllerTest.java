@@ -37,7 +37,7 @@ class AlertControllerTest {
     private ManageAlertsUseCase useCase;
 
     private Alert sampleAlert() {
-        ObjectParameter param = new NumericParameter(UUID.randomUUID(), UUID.randomUUID(), "temp", "{}", Instant.now(), Instant.now());
+        ObjectParameter param = new NumericParameter(UUID.randomUUID(), UUID.randomUUID(), "temp", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());
         return Alert.raise(UUID.randomUUID(), UUID.randomUUID(), param, UUID.randomUUID(), UUID.randomUUID(), UserRole.DEVELOPER,
                 new RuleViolation(RuleType.SIMPLE_THRESHOLD, Severity.WARNING, "25", "above max"));
     }

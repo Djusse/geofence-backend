@@ -1,6 +1,10 @@
 spring:
   application:
     name: geofence
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
   datasource:
     url: jdbc:h2:mem:geofence;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
     driver-class-name: org.h2.Driver
@@ -17,6 +21,8 @@ spring:
       enabled: false
 
 geofence:
+  cache:
+    type: none
   super-admin:
     max-active: 1
   images:

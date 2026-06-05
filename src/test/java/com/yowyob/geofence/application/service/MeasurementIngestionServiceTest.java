@@ -33,13 +33,15 @@ class MeasurementIngestionServiceTest {
         MeasurementIngestionService service = new MeasurementIngestionService(transaction, notifications);
 
         UUID objectId = UUID.randomUUID();
-        ObjectParameter param = new NumericParameter(UUID.randomUUID(), objectId, "temp", "{}", Instant.now(), Instant.now());
+        ObjectParameter param = new NumericParameter(UUID.randomUUID(), objectId, "temp", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());
         Alert a1 = Alert.raise(objectId, UUID.randomUUID(), param, null, null, UserRole.DEVELOPER,
                 new RuleViolation(RuleType.SIMPLE_THRESHOLD, Severity.WARNING, "25", "above"));
         Alert a2 = Alert.raise(objectId, UUID.randomUUID(), param, null, null, UserRole.DEVELOPER,
                 new RuleViolation(RuleType.TREND, Severity.WARNING, "30", "trend"));
         ResolvedRecipient recipient = ResolvedRecipient.none(UUID.randomUUID());
-        IngestionResult result = new IngestionResult(objectId, List.of("temp"), List.of(), 2, Instant.now());
+        IngestionResult result = new IngestionResult(
+                objectId, List.of("temp"), List.of("temp"), List.of(), List.of(), List.of(), 2, Instant.now()
+        );
         when(transaction.ingest(any(), any(), any())).thenReturn(new IngestOutcome(result, List.of(a1, a2), recipient));
 
         IngestionResult out = service.ingest(objectId, Map.of("temp", 25), null);

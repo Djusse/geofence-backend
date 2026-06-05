@@ -3,6 +3,7 @@ package com.yowyob.geofence.domain.port.in;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ParameterType;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,7 +15,9 @@ import java.util.UUID;
  * @since 2026-06-02
  */
 public interface ManageParameterUseCase {
-    ObjectParameter createNumericParameter(UUID platform_id, UUID object_id, String name, String last_value);
+    ObjectParameter createNumericParameter(
+            UUID platform_id, UUID object_id, String name, String last_value, BigDecimal storage_precision
+    );
     ObjectParameter createStringParameter(UUID platform_id, UUID object_id, String name, String last_value);
     ObjectParameter createGeospatialParameter(UUID platform_id, UUID object_id, String name, String last_value);
     ObjectParameter updateParameterName(UUID platform_id, UUID object_id, UUID parameter_id, String name);

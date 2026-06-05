@@ -82,7 +82,7 @@ class StringParameterRuleServiceTest {
 
     @Test
     void shouldRejectWhenParameterIsNotString() {
-        NumericParameter numeric = new NumericParameter(parameterId, objectId, "temp", "{}", Instant.now(), Instant.now());
+        NumericParameter numeric = new NumericParameter(parameterId, objectId, "temp", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());
         when(parameterPort.findById(parameterId)).thenReturn(Optional.of(numeric));
 
         assertThatThrownBy(() -> service.addPossibleValue(platformId, objectId, parameterId, "x", false))

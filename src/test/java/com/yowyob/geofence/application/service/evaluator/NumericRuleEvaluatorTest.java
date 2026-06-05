@@ -43,7 +43,7 @@ class NumericRuleEvaluatorTest {
         measurements = mock(ParameterMeasurementPersistencePort.class);
         evaluator = new NumericRuleEvaluator(numericRules, measurements);
         parameterId = UUID.randomUUID();
-        param = new NumericParameter(parameterId, UUID.randomUUID(), "temp", "{}", Instant.now(), Instant.now());
+        param = new NumericParameter(parameterId, UUID.randomUUID(), "temp", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());
         when(numericRules.findSimpleByParameterId(parameterId)).thenReturn(Optional.empty());
         when(numericRules.findDynamicByParameterId(parameterId)).thenReturn(Optional.empty());
         when(numericRules.findTrendByParameterId(parameterId)).thenReturn(Optional.empty());

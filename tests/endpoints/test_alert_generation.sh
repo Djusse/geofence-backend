@@ -151,7 +151,7 @@ PARAM_API="${API_PLATFORMS}/${PLATFORM_ID}/objects/${OBJECT_ID}/parameters"
 
 do_post "${PARAM_API}/string" '{"name":"gear_status","last_value":"{\"value\":\"Marche\"}"}'
 PARAM_STR=$(echo "$RESP_BODY" | jq -r ".id")
-do_post "${PARAM_API}/numeric" '{"name":"temperature","last_value":"{\"value\":22.5}"}'
+do_post "${PARAM_API}/numeric" '{"name":"temperature","last_value":"{\"value\":22.5}","storage_precision":0.5}'
 PARAM_NUM=$(echo "$RESP_BODY" | jq -r ".id")
 do_post "${PARAM_API}/geospatial" '{"name":"position","last_value":"{\"type\":\"Point\",\"coordinates\":[2.35,48.85]}"}'
 PARAM_GEO=$(echo "$RESP_BODY" | jq -r ".id")

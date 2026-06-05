@@ -12,9 +12,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -33,17 +36,17 @@ class ParameterControllerTest {
     void shouldCreateNumericParameter() {
         UUID platform_id = UUID.randomUUID();
         UUID object_id = UUID.randomUUID();
-        NumericParameter parameter = NumericParameter.create(object_id, "temp", "{\"value\":1}");
+        NumericParameter parameter = NumericParameter.create(object_id, "temp", "{\"value\":1}", BigDecimal.ONE);
 
         when(manageParameterUseCase.createNumericParameter(
-                eq(platform_id), eq(object_id), eq("temp"), eq("{\"value\":1}")
+                eq(platform_id), eq(object_id), eq("temp"), eq("{\"value\":1}"), eq(BigDecimal.ONE)
         )).thenReturn(parameter);
 
         webTestClient.post()
                 .uri("/api/platforms/{platformId}/objects/{objectId}/parameters/numeric",
                         platform_id, object_id)
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"name\":\"temp\",\"last_value\":\"{\\\"value\\\":1}\"}")
+                .bodyValue("{\"name\":\"temp\",\"last_value\":\"{\\\"value\\\":1}\",\"storage_precision\":1}")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -102,7 +105,7 @@ class ParameterControllerTest {
         UUID platform_id = UUID.randomUUID();
         UUID object_id = UUID.randomUUID();
         UUID parameter_id = UUID.randomUUID();
-        NumericParameter parameter = NumericParameter.create(object_id, "temp", "{\"value\":2}");
+        NumericParameter parameter = NumericParameter.create(object_id, "temp", "{\"value\":2}", BigDecimal.ONE);
         when(manageParameterUseCase.updateParameterValue(
                 eq(platform_id), eq(object_id), eq(parameter_id), eq("{\"value\":2}")
         )).thenReturn(parameter);

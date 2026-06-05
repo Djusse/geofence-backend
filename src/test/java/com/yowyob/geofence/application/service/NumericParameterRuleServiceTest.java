@@ -59,7 +59,7 @@ class NumericParameterRuleServiceTest {
                 objectId, platformId, "Obj", UUID.randomUUID(), true, Instant.now(), Instant.now()
         );
         when(objectPort.findById(objectId)).thenReturn(Optional.of(object));
-        NumericParameter param = new NumericParameter(parameterId, objectId, "temp", "{}", Instant.now(), Instant.now());
+        NumericParameter param = new NumericParameter(parameterId, objectId, "temp", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());
         when(parameterPort.findById(parameterId)).thenReturn(Optional.of(param));
 
         when(rulePort.findSimpleByParameterId(parameterId)).thenReturn(Optional.empty());

@@ -18,6 +18,11 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+  data:
+    redis:
+      host: ${GEOFENCE_REDIS_HOST:localhost}
+      port: ${GEOFENCE_REDIS_PORT:6379}
+      password: ${GEOFENCE_REDIS_PASSWORD:}
   webflux:
     multipart:
       # Spill large uploads to disk; allow a bit more than the image cap so the
@@ -27,8 +32,13 @@ spring:
       max-parts: 8
 
 geofence:
+  cache:
+    type: redis
+    key-prefix: geofence
   super-admin:
     max-active: 1
+  ingestion:
+    geospatial-min-distance-meters: 10
   images:
     storage-root: ${GEOFENCE_IMAGE_STORAGE_ROOT:./data/object-images}
     url-path-prefix: /media/object-images

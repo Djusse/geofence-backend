@@ -13,9 +13,14 @@ import java.util.UUID;
 public record IngestionResult(
         UUID objectId,
         List<String> accepted,
+        List<String> stored,
+        List<String> aggregated,
+        List<SkippedStorage> skippedStorage,
         List<Ignored> ignored,
         int alertsRaised,
         Instant recordedAt
 ) {
     public record Ignored(String name, String reason) {}
+
+    public record SkippedStorage(String name, String reason) {}
 }

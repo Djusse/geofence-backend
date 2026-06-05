@@ -9,6 +9,7 @@ import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.Geospat
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.NumericParameterEntity;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.ParameterEntity;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.StringParameterEntity;
+
 import org.springframework.stereotype.Component;
 
 /**
@@ -26,14 +27,18 @@ public class ParameterPersistenceMapper {
         }
         ParameterType type = entity.getParameterType();
         return switch (type) {
-            case NUMERIC -> new NumericParameter(
-                    entity.getId(),
-                    entity.getObjectId(),
-                    entity.getName(),
-                    entity.getLastValue(),
-                    entity.getCreatedAt(),
-                    entity.getUpdatedAt()
-            );
+            case NUMERIC -> {
+                NumericParameterEntity numeric = (NumericParameterEntity) entity;
+                yield new NumericParameter(
+                        entity.getId(),
+                        entity.getObjectId(),
+                        entity.getName(),
+                        entity.getLastValue(),
+                        numeric.getStoragePrecision(),
+                        entity.getCreatedAt(),
+                        entity.getUpdatedAt()
+                );
+            }
             case STRING -> new StringParameter(
                     entity.getId(),
                     entity.getObjectId(),
@@ -58,14 +63,18 @@ public class ParameterPersistenceMapper {
             return null;
         }
         return switch (domain.parameter_type()) {
-            case NUMERIC -> new NumericParameterEntity(
-                    domain.id(),
-                    domain.object_id(),
-                    domain.name(),
-                    domain.last_value(),
-                    domain.created_at(),
-                    domain.updated_at()
-            );
+            case NUMERIC -> {
+                NumericParameter numeric = (NumericParameter) domain;
+                yield new NumericParameterEntity(
+                        domain.id(),
+                        domain.object_id(),
+                        domain.name(),
+                        domain.last_value(),
+                        numeric.storagePrecision(),
+                        domain.created_at(),
+                        domain.updated_at()
+                );
+            }
             case STRING -> new StringParameterEntity(
                     domain.id(),
                     domain.object_id(),

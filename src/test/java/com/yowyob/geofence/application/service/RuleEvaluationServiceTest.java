@@ -57,7 +57,7 @@ class RuleEvaluationServiceTest {
         UUID objectId = UUID.randomUUID();
         UUID parameterId = UUID.randomUUID();
         object = new PlatformObject(objectId, UUID.randomUUID(), "Obj", UUID.randomUUID(), true, Instant.now(), Instant.now());
-        param = new NumericParameter(parameterId, objectId, "temp", "{}", Instant.now(), Instant.now());
+        param = new NumericParameter(parameterId, objectId, "temp", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());
         measurement = ParameterMeasurement.numeric(parameterId, new BigDecimal("25"), null, Instant.now());
         recipient = ResolvedRecipient.none(UUID.randomUUID());
 

@@ -237,8 +237,10 @@ Préfixe : `/api/platforms/{platformId}/objects/{objectId}/parameters`
 
 ### `POST .../parameters/numeric` · `.../string` · `.../geospatial`
 - **Rôle** : créer un paramètre typé (objet actif requis).
-- **Entrée** : `{ "name", "last_value" }`.
-- **Sortie** : `200` `ParameterResponse` `{ id, object_id, name, last_value, parameter_type, created_at, updated_at }` où `parameter_type` ∈ `NUMERIC | STRING | GEOSPATIAL`.
+- **Entrée** :
+  - **numeric** : `{ "name", "last_value", "storage_precision" }` — `storage_precision` obligatoire (delta minimal pour persister une nouvelle mesure en historique).
+  - **string** / **geospatial** : `{ "name", "last_value" }`.
+- **Sortie** : `200` `ParameterResponse` `{ id, object_id, name, last_value, parameter_type, storage_precision?, created_at, updated_at }` où `parameter_type` ∈ `NUMERIC | STRING | GEOSPATIAL` (`storage_precision` présent uniquement pour `NUMERIC`).
 
 ### `GET .../parameters`
 - **Rôle** : lister les paramètres d'un objet, filtrable par type.
@@ -361,7 +363,7 @@ Géométries au format **GeoJSON**. `zone_rule_type` ∈ `NO_EXIT | NO_ENTRY`.
     nombre, une chaîne, ou un point géospatial (`{ "lat", "lng" }` ou GeoJSON Point), selon le type du paramètre.
   - Query optionnel `recordedAt` (ISO-8601) ; par défaut l'instant courant.
   - Exemple : `{ "temperature": 23.5, "engine_state": "EN_PANNE", "position": { "lat": 3.86, "lng": 11.52 } }`
-- **Sortie** : `202 Accepted` `IngestMeasurementResponse` `{ object_id, accepted: string[], ignored: [ { name, reason } ], alerts_raised, recorded_at }`.
+- **Sortie** : `202 Accepted` `IngestMeasurementResponse` `{ object_id, accepted, stored, aggregated, skipped_storage: [ { name, reason } ], ignored: [ { name, reason } ], alerts_raised, recorded_at }`. Les paramètres acceptés mettent toujours à jour `last_value` et déclenchent l’évaluation des règles ; seuls ceux listés dans `stored` / `aggregated` modifient l’historique (`aggregated` = même valeur STRING que la dernière ligne, `occurrence_count` incrémenté).
 
 ---
 

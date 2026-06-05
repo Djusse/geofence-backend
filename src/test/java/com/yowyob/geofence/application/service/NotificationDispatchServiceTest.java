@@ -44,7 +44,7 @@ class NotificationDispatchServiceTest {
         when(alerts.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         UUID objectId = UUID.randomUUID();
-        ObjectParameter param = new NumericParameter(UUID.randomUUID(), objectId, "temp", "{}", Instant.now(), Instant.now());
+        ObjectParameter param = new NumericParameter(UUID.randomUUID(), objectId, "temp", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());
         alert = Alert.raise(objectId, UUID.randomUUID(), param, UUID.randomUUID(), UUID.randomUUID(), UserRole.DEVELOPER,
                 new RuleViolation(RuleType.SIMPLE_THRESHOLD, Severity.WARNING, "25", "above"));
     }

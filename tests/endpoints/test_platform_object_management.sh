@@ -609,7 +609,7 @@ section "5. PARAMETRES"
 PARAM_API="$(params_url "$PLATFORM_ID" "$OBJECT_MAIN_ID")"
 
 test_header "5.1 - Parametre numerique" "POST .../parameters/numeric"
-do_post "${PARAM_API}/numeric" '{"name":"temperature","last_value":"{\"value\":22.5,\"unit\":\"C\"}"}'
+do_post "${PARAM_API}/numeric" '{"name":"temperature","last_value":"{\"value\":22.5,\"unit\":\"C\"}","storage_precision":0.1}'
 assert_http_code "$RESP_CODE" "200" "5.1 HTTP" || true
 assert_json_field "$RESP_BODY" "parameter_type" "NUMERIC" || true
 PARAM_NUM_1=$(echo "$RESP_BODY" | jq -r ".id")
@@ -627,7 +627,7 @@ assert_json_field "$RESP_BODY" "parameter_type" "GEOSPATIAL" || true
 PARAM_GEO=$(echo "$RESP_BODY" | jq -r ".id")
 
 test_header "5.4 - Second parametre numerique (meme type)" "POST numeric humidity"
-do_post "${PARAM_API}/numeric" '{"name":"humidity","last_value":"{\"value\":65}"}'
+do_post "${PARAM_API}/numeric" '{"name":"humidity","last_value":"{\"value\":65}","storage_precision":1}'
 assert_http_code "$RESP_CODE" "200" "5.4 HTTP" || true
 PARAM_NUM_2=$(echo "$RESP_BODY" | jq -r ".id")
 if [ "$PARAM_NUM_1" != "$PARAM_NUM_2" ]; then
@@ -639,22 +639,22 @@ else
 fi
 
 test_header "5.5 - Echec parametre objet inexistant" "POST unknown object"
-do_post "$(params_url "$PLATFORM_ID" "$NULL_UUID")/numeric" '{"name":"x","last_value":"{}"}'
+do_post "$(params_url "$PLATFORM_ID" "$NULL_UUID")/numeric" '{"name":"x","last_value":"{}","storage_precision":1}'
 assert_http_code "$RESP_CODE" "404" "5.5 HTTP" || true
 
 test_header "5.6 - Echec parametre objet inactif" "deactivate + POST"
 do_put "${OBJ_API}/${OBJECT_MAIN_ID}/deactivate"
-do_post "${PARAM_API}/numeric" '{"name":"fail","last_value":"{}"}'
+do_post "${PARAM_API}/numeric" '{"name":"fail","last_value":"{}","storage_precision":1}'
 assert_http_code "$RESP_CODE" "409" "5.6 HTTP" || true
 assert_json_field "$RESP_BODY" "error_code" "INACTIVE_RESOURCE" || true
 do_put "${OBJ_API}/${OBJECT_MAIN_ID}/activate"
 
 test_header "5.7 - Echec nom parametre vide" "POST numeric name=\"\""
-do_post "${PARAM_API}/numeric" '{"name":"","last_value":"{}"}'
+do_post "${PARAM_API}/numeric" '{"name":"","last_value":"{}","storage_precision":1}'
 assert_http_code "$RESP_CODE" "400" "5.7 HTTP" || true
 
 test_header "5.8 - Echec last_value vide" "POST numeric last_value=\"\""
-do_post "${PARAM_API}/numeric" '{"name":"bad","last_value":""}'
+do_post "${PARAM_API}/numeric" '{"name":"bad","last_value":"","storage_precision":1}'
 assert_http_code "$RESP_CODE" "400" "5.8 HTTP" || true
 
 test_header "5.9 - Liste tous les parametres" "GET .../parameters"
