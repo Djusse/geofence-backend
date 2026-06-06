@@ -15,7 +15,9 @@ import com.yowyob.geofence.domain.port.out.DevicePersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
+import com.yowyob.geofence.domain.port.out.SubscriptionPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.AbonnementV1;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.EntreeHistoriqueAbonnementV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.LimitesPlanV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PlanAbonnementV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.UtilisationAbonnementV1;
@@ -25,6 +27,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -46,6 +50,7 @@ public class V1AbonnementService {
     private final ParameterPersistencePort parameter_persistence_port;
     private final DevicePersistencePort device_persistence_port;
     private final ManageAlertsUseCase manage_alerts_use_case;
+    private final SubscriptionPersistencePort subscription_persistence_port;
 
     public V1AbonnementService(
             GetActiveSubscriptionUseCase get_active_subscription_use_case,
@@ -56,7 +61,8 @@ public class V1AbonnementService {
             PlatformObjectPersistencePort object_persistence_port,
             ParameterPersistencePort parameter_persistence_port,
             DevicePersistencePort device_persistence_port,
-            ManageAlertsUseCase manage_alerts_use_case
+            ManageAlertsUseCase manage_alerts_use_case,
+            SubscriptionPersistencePort subscription_persistence_port
     ) {
         this.get_active_subscription_use_case = get_active_subscription_use_case;
         this.subscribe_user_use_case = subscribe_user_use_case;
@@ -67,6 +73,7 @@ public class V1AbonnementService {
         this.parameter_persistence_port = parameter_persistence_port;
         this.device_persistence_port = device_persistence_port;
         this.manage_alerts_use_case = manage_alerts_use_case;
+        this.subscription_persistence_port = subscription_persistence_port;
     }
 
     public AbonnementV1 getAbonnement(UUID user_id, UserRole role, UUID jwt_platform_id) {
@@ -111,11 +118,43 @@ public class V1AbonnementService {
         return toAbonnement(subscription, plan, utilisation);
     }
 
-    private PlanAbonnementV1 resolvePlan(Subscription subscription, UserRole role) {
-        if (role == UserRole.DEVELOPER) {
-            return v1_plans_catalog.defaultForPlateforme();
+    public List<EntreeHistoriqueAbonnementV1> getHistorique(UUID user_id, UserRole role) {
+        List<Subscription> subscriptions = subscription_persistence_port.findAllByUserId(user_id).stream()
+                .sorted(Comparator.comparing(Subscription::createdAt))
+                .toList();
+        if (subscriptions.size() < 2) {
+            return List.of();
         }
-        return v1_plans_catalog.defaultForParticulier();
+        List<EntreeHistoriqueAbonnementV1> historique = new ArrayList<>();
+        for (int index = 1; index < subscriptions.size(); index++) {
+            Subscription previous = subscriptions.get(index - 1);
+            Subscription current = subscriptions.get(index);
+            historique.add(new EntreeHistoriqueAbonnementV1(
+                    current.id(),
+                    current.id(),
+                    resolvePlanId(previous, role),
+                    resolvePlanId(current, role),
+                    "Changement de plan",
+                    current.createdAt()
+            ));
+        }
+        historique.sort(Comparator.comparing(EntreeHistoriqueAbonnementV1::changedAt).reversed());
+        return historique;
+    }
+
+    private String resolvePlanId(Subscription subscription, UserRole role) {
+        return v1_plans_catalog.findByNom(subscription.name())
+                .map(PlanAbonnementV1::id)
+                .orElseGet(() -> role == UserRole.DEVELOPER
+                        ? v1_plans_catalog.defaultForPlateforme().id()
+                        : v1_plans_catalog.defaultForParticulier().id());
+    }
+
+    private PlanAbonnementV1 resolvePlan(Subscription subscription, UserRole role) {
+        return v1_plans_catalog.findByNom(subscription.name())
+                .orElseGet(() -> role == UserRole.DEVELOPER
+                        ? v1_plans_catalog.defaultForPlateforme()
+                        : v1_plans_catalog.defaultForParticulier());
     }
 
     private AbonnementV1 toAbonnement(

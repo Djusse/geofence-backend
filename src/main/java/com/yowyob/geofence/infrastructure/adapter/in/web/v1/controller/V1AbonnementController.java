@@ -3,6 +3,7 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 import com.yowyob.geofence.application.service.V1AbonnementService;
 import com.yowyob.geofence.application.service.V1PlansCatalog;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.AbonnementV1;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.EntreeHistoriqueAbonnementV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PlanAbonnementV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1Authentication;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1AuthenticationWebFilter;
@@ -47,6 +48,15 @@ public class V1AbonnementController {
                 authentication.user_id(), authentication.role(), authentication.platform_id()
         );
         return Mono.just(ResponseEntity.ok(abonnement));
+    }
+
+    @GetMapping("/abonnement/historique")
+    public Mono<ResponseEntity<List<EntreeHistoriqueAbonnementV1>>> getHistorique(ServerWebExchange exchange) {
+        V1Authentication authentication = V1AuthenticationWebFilter.requireAuthentication(exchange);
+        List<EntreeHistoriqueAbonnementV1> historique = v1_abonnement_service.getHistorique(
+                authentication.user_id(), authentication.role()
+        );
+        return Mono.just(ResponseEntity.ok(historique));
     }
 
     @PostMapping("/abonnement/changer-plan")

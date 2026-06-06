@@ -73,6 +73,15 @@ public class V1PlansCatalog {
         return plans.stream().filter(plan -> plan.id().equals(plan_id)).findFirst();
     }
 
+    public Optional<PlanAbonnementV1> findByNom(String nom) {
+        if (nom == null || nom.isBlank()) {
+            return Optional.empty();
+        }
+        return plans.stream()
+                .filter(plan -> plan.nom().equalsIgnoreCase(nom.trim()))
+                .findFirst();
+    }
+
     public PlanAbonnementV1 create(PlanAbonnementV1 plan) {
         if (findById(plan.id()).isPresent()) {
             throw new IllegalArgumentException("Plan déjà existant: " + plan.id());
