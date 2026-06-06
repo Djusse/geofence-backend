@@ -27,16 +27,22 @@ import com.yowyob.geofence.domain.exception.ObjectImageNotFoundException;
 import com.yowyob.geofence.domain.exception.ImageLimitExceededException;
 import com.yowyob.geofence.domain.exception.ImageTooLargeException;
 import com.yowyob.geofence.domain.exception.UnsupportedImageTypeException;
-import com.yowyob.geofence.infrastructure.adapter.in.web.dto.ErrorResponse;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.V1ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ServerWebExchange;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Centralized HTTP exception mapping.
@@ -45,10 +51,11 @@ import java.time.Instant;
  * @since 2026-06-02
  */
 @RestControllerAdvice
+@Order(-1) // Ensure it takes precedence for V1 if needed, or handles all
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(UserAlreadyExistsException.class)
-    public ResponseEntity<ErrorResponse> handleUserAlreadyExists(
+    public ResponseEntity<Object> handleUserAlreadyExists(
             UserAlreadyExistsException exception,
             ServerWebExchange exchange
     ) {
@@ -56,7 +63,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(SuperAdminLimitExceededException.class)
-    public ResponseEntity<ErrorResponse> handleSuperAdminLimit(
+    public ResponseEntity<Object> handleSuperAdminLimit(
             SuperAdminLimitExceededException exception,
             ServerWebExchange exchange
     ) {
@@ -64,7 +71,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(UserNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleUserNotFound(
+    public ResponseEntity<Object> handleUserNotFound(
             UserNotFoundException exception,
             ServerWebExchange exchange
     ) {
@@ -72,7 +79,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(SubscriptionNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleSubscriptionNotFound(
+    public ResponseEntity<Object> handleSubscriptionNotFound(
             SubscriptionNotFoundException exception,
             ServerWebExchange exchange
     ) {
@@ -80,7 +87,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(PlatformLimitExceededException.class)
-    public ResponseEntity<ErrorResponse> handlePlatformLimitExceeded(
+    public ResponseEntity<Object> handlePlatformLimitExceeded(
             PlatformLimitExceededException exception,
             ServerWebExchange exchange
     ) {
@@ -88,7 +95,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(PlatformAlreadyExistsException.class)
-    public ResponseEntity<ErrorResponse> handlePlatformAlreadyExists(
+    public ResponseEntity<Object> handlePlatformAlreadyExists(
             PlatformAlreadyExistsException exception,
             ServerWebExchange exchange
     ) {
@@ -96,7 +103,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(PlatformNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handlePlatformNotFound(
+    public ResponseEntity<Object> handlePlatformNotFound(
             PlatformNotFoundException exception,
             ServerWebExchange exchange
     ) {
@@ -104,7 +111,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(PlatformObjectLimitExceededException.class)
-    public ResponseEntity<ErrorResponse> handlePlatformObjectLimitExceeded(
+    public ResponseEntity<Object> handlePlatformObjectLimitExceeded(
             PlatformObjectLimitExceededException exception,
             ServerWebExchange exchange
     ) {
@@ -112,7 +119,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(PlatformObjectAlreadyExistsException.class)
-    public ResponseEntity<ErrorResponse> handlePlatformObjectAlreadyExists(
+    public ResponseEntity<Object> handlePlatformObjectAlreadyExists(
             PlatformObjectAlreadyExistsException exception,
             ServerWebExchange exchange
     ) {
@@ -120,7 +127,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(PlatformObjectNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handlePlatformObjectNotFound(
+    public ResponseEntity<Object> handlePlatformObjectNotFound(
             PlatformObjectNotFoundException exception,
             ServerWebExchange exchange
     ) {
@@ -128,7 +135,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(DeviceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleDeviceNotFound(
+    public ResponseEntity<Object> handleDeviceNotFound(
             DeviceNotFoundException exception,
             ServerWebExchange exchange
     ) {
@@ -136,7 +143,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ParameterNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleParameterNotFound(
+    public ResponseEntity<Object> handleParameterNotFound(
             ParameterNotFoundException exception,
             ServerWebExchange exchange
     ) {
@@ -144,7 +151,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({InactivePlatformException.class, InactivePlatformObjectException.class})
-    public ResponseEntity<ErrorResponse> handleInactiveResource(
+    public ResponseEntity<Object> handleInactiveResource(
             RuntimeException exception,
             ServerWebExchange exchange
     ) {
@@ -152,7 +159,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(AlertNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleAlertNotFound(
+    public ResponseEntity<Object> handleAlertNotFound(
             AlertNotFoundException exception,
             ServerWebExchange exchange
     ) {
@@ -160,7 +167,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(RuleNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleRuleNotFound(
+    public ResponseEntity<Object> handleRuleNotFound(
             RuleNotFoundException exception,
             ServerWebExchange exchange
     ) {
@@ -168,7 +175,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(RuleTypeConflictException.class)
-    public ResponseEntity<ErrorResponse> handleRuleTypeConflict(
+    public ResponseEntity<Object> handleRuleTypeConflict(
             RuleTypeConflictException exception,
             ServerWebExchange exchange
     ) {
@@ -176,7 +183,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(DuplicatePossibleValueException.class)
-    public ResponseEntity<ErrorResponse> handleDuplicatePossibleValue(
+    public ResponseEntity<Object> handleDuplicatePossibleValue(
             DuplicatePossibleValueException exception,
             ServerWebExchange exchange
     ) {
@@ -184,7 +191,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ParameterTypeMismatchException.class)
-    public ResponseEntity<ErrorResponse> handleParameterTypeMismatch(
+    public ResponseEntity<Object> handleParameterTypeMismatch(
             ParameterTypeMismatchException exception,
             ServerWebExchange exchange
     ) {
@@ -192,7 +199,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(InvalidRuleConfigurationException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidRuleConfiguration(
+    public ResponseEntity<Object> handleInvalidRuleConfiguration(
             InvalidRuleConfigurationException exception,
             ServerWebExchange exchange
     ) {
@@ -200,7 +207,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ObjectImageNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleObjectImageNotFound(
+    public ResponseEntity<Object> handleObjectImageNotFound(
             ObjectImageNotFoundException exception,
             ServerWebExchange exchange
     ) {
@@ -208,7 +215,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ImageLimitExceededException.class)
-    public ResponseEntity<ErrorResponse> handleImageLimitExceeded(
+    public ResponseEntity<Object> handleImageLimitExceeded(
             ImageLimitExceededException exception,
             ServerWebExchange exchange
     ) {
@@ -216,7 +223,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(UnsupportedImageTypeException.class)
-    public ResponseEntity<ErrorResponse> handleUnsupportedImageType(
+    public ResponseEntity<Object> handleUnsupportedImageType(
             UnsupportedImageTypeException exception,
             ServerWebExchange exchange
     ) {
@@ -224,7 +231,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ImageTooLargeException.class)
-    public ResponseEntity<ErrorResponse> handleImageTooLarge(
+    public ResponseEntity<Object> handleImageTooLarge(
             ImageTooLargeException exception,
             ServerWebExchange exchange
     ) {
@@ -232,19 +239,31 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({InvalidCredentialsException.class, InactiveAccountException.class, SuspendedAccountException.class})
-    public ResponseEntity<ErrorResponse> handleUnauthorized(
+    public ResponseEntity<Object> handleUnauthorized(
             RuntimeException exception,
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_ERROR", exception.getMessage(), exchange);
     }
 
+    @ExceptionHandler(WebExchangeBindException.class)
+    public ResponseEntity<Object> handleBindException(
+            WebExchangeBindException exception,
+            ServerWebExchange exchange
+    ) {
+        Map<String, List<String>> details = exception.getBindingResult().getFieldErrors().stream()
+                .collect(Collectors.groupingBy(
+                        FieldError::getField,
+                        Collectors.mapping(FieldError::getDefaultMessage, Collectors.toList())
+                ));
+        return buildError(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Erreur de validation", details, exchange);
+    }
+
     @ExceptionHandler({
             IllegalArgumentException.class,
-            WebExchangeBindException.class,
             ConstraintViolationException.class
     })
-    public ResponseEntity<ErrorResponse> handleBadRequest(
+    public ResponseEntity<Object> handleBadRequest(
             Exception exception,
             ServerWebExchange exchange
     ) {
@@ -252,24 +271,46 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleUnknown(
+    public ResponseEntity<Object> handleUnknown(
             Exception exception,
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", exception.getMessage(), exchange);
     }
 
-    private static ResponseEntity<ErrorResponse> buildError(
+    private static ResponseEntity<Object> buildError(
             HttpStatus status,
             String error_code,
             String message,
             ServerWebExchange exchange
     ) {
+        return buildError(status, error_code, message, null, exchange);
+    }
+
+    private static ResponseEntity<Object> buildError(
+            HttpStatus status,
+            String error_code,
+            String message,
+            Map<String, List<String>> details,
+            ServerWebExchange exchange
+    ) {
+        String path = exchange.getRequest().getPath().value();
+
+        if (path.startsWith("/v1")) {
+            V1ErrorResponse response = new V1ErrorResponse(
+                    message,
+                    error_code,
+                    status.value(),
+                    details != null ? details : new HashMap<>()
+            );
+            return ResponseEntity.status(status).body(response);
+        }
+
         ErrorResponse response = new ErrorResponse(
                 error_code,
                 message,
                 Instant.now(),
-                exchange.getRequest().getPath().value()
+                path
         );
         return ResponseEntity.status(status).body(response);
     }
