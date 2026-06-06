@@ -4,6 +4,7 @@ import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.UserEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,4 +25,6 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, UUID> {
     boolean existsByUsername(String username);
 
     long countByRoleAndActiveTrue(UserRole role);
+
+    List<UserEntity> findAllByRole(UserRole role);
 }

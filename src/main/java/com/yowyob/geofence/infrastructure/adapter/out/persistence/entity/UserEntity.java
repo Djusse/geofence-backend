@@ -50,6 +50,9 @@ public class UserEntity {
     @Column(name = "suspended", nullable = false)
     private boolean suspended;
 
+    @Column(name = "suspension_reason")
+    private String suspension_reason;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant created_at;
 
@@ -144,6 +147,14 @@ public class UserEntity {
 
     public void setSuspended(boolean suspended) {
         this.suspended = suspended;
+    }
+
+    public String getSuspensionReason() {
+        return suspension_reason;
+    }
+
+    public void setSuspensionReason(String suspension_reason) {
+        this.suspension_reason = suspension_reason;
     }
 
     public Instant getCreatedAt() {

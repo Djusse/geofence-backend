@@ -3,6 +3,7 @@ package com.yowyob.geofence.domain.port.out;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,6 +28,8 @@ public interface UserPersistencePort {
     boolean existsByUsername(String username);
 
     long countActiveByRole(UserRole role);
+
+    List<UserAccount> findAllByRole(UserRole role);
 
     void deleteById(UUID user_id);
 }

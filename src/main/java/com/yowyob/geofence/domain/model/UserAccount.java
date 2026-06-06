@@ -13,6 +13,7 @@ public final class UserAccount extends GenericUser {
 
     private boolean active;
     private boolean suspended;
+    private String suspension_reason;
     private String locale = "fr";
     private String timezone = "Europe/Paris";
     private boolean emailNotifications = true;
@@ -29,6 +30,7 @@ public final class UserAccount extends GenericUser {
             UserRole role,
             boolean active,
             boolean suspended,
+            String suspension_reason,
             String locale,
             String timezone,
             boolean emailNotifications,
@@ -40,6 +42,7 @@ public final class UserAccount extends GenericUser {
         super(id, first_name, last_name, email, username, password_hash, role, created_at, updated_at);
         this.active = active;
         this.suspended = suspended;
+        this.suspension_reason = suspension_reason;
         this.locale = locale != null ? locale : "fr";
         this.timezone = timezone != null ? timezone : "Europe/Paris";
         this.emailNotifications = emailNotifications;
@@ -71,6 +74,7 @@ public final class UserAccount extends GenericUser {
                 role,
                 true,
                 false,
+                null,
                 "fr",
                 "Europe/Paris",
                 true,
@@ -97,7 +101,7 @@ public final class UserAccount extends GenericUser {
             Instant created_at,
             Instant updated_at
     ) {
-        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, "fr", "Europe/Paris", true, false, "auto", created_at, updated_at);
+        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, null, "fr", "Europe/Paris", true, false, "auto", created_at, updated_at);
     }
 
     /**
@@ -113,6 +117,7 @@ public final class UserAccount extends GenericUser {
             UserRole role,
             boolean active,
             boolean suspended,
+            String suspension_reason,
             String locale,
             String timezone,
             boolean emailNotifications,
@@ -121,7 +126,7 @@ public final class UserAccount extends GenericUser {
             Instant created_at,
             Instant updated_at
     ) {
-        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, locale, timezone, emailNotifications, dailySummary, theme, created_at, updated_at);
+        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, suspension_reason, locale, timezone, emailNotifications, dailySummary, theme, created_at, updated_at);
     }
 
     /**
@@ -143,8 +148,18 @@ public final class UserAccount extends GenericUser {
         this.suspended = true;
     }
 
+    public void suspend(String reason) {
+        this.suspended = true;
+        this.suspension_reason = reason;
+    }
+
     public void activate() {
         this.suspended = false;
+        this.suspension_reason = null;
+    }
+
+    public String suspensionReason() {
+        return suspension_reason;
     }
 
     public String getLocale() {

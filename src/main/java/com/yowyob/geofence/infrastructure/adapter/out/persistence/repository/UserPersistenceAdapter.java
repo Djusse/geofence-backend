@@ -6,8 +6,10 @@ import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.mapper.UserPersistenceMapper;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Persistence adapter implementing user secondary port.
@@ -59,6 +61,13 @@ public class UserPersistenceAdapter implements UserPersistencePort {
     @Override
     public long countActiveByRole(UserRole role) {
         return user_jpa_repository.countByRoleAndActiveTrue(role);
+    }
+
+    @Override
+    public List<UserAccount> findAllByRole(UserRole role) {
+        return user_jpa_repository.findAllByRole(role).stream()
+                .map(UserPersistenceMapper::toDomain)
+                .collect(Collectors.toList());
     }
 
     @Override

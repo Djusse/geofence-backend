@@ -6,9 +6,11 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Static subscription plan catalogue aligned with the frontend {@code PLANS_MOCK}.
@@ -20,7 +22,7 @@ import java.util.Optional;
 public class V1PlansCatalog {
 
     private static final Instant SEED_DATE = Instant.parse("2024-01-01T00:00:00Z");
-    private static final List<PlanAbonnementV1> PLANS = List.of(
+    private final List<PlanAbonnementV1> plans = new ArrayList<>(List.of(
             planParticulier("plan-particulier-gratuit", "Gratuit",
                     "Commencez gratuitement avec 2 objets et 2 paramètres par objet.",
                     BigDecimal.ZERO, limites(2, 2, 2, 30, 20, 30),
@@ -51,24 +53,48 @@ public class V1PlansCatalog {
                     new BigDecimal("199.99"), limites(-1, -1, -1, -1, -1, 2000),
                     List.of("Plateformes illimitées", "SLA garanti", "Support prioritaire dédié"),
                     false)
-    );
+    ));
 
     public List<PlanAbonnementV1> listAll() {
-        return PLANS;
+        return List.copyOf(plans);
     }
 
     public List<PlanAbonnementV1> listByType(String type_plan) {
         if (type_plan == null || type_plan.isBlank()) {
-            return PLANS;
+            return listAll();
         }
         String normalized = type_plan.trim().toLowerCase(Locale.ROOT);
-        return PLANS.stream()
+        return plans.stream()
                 .filter(plan -> plan.typePlan().equalsIgnoreCase(normalized))
                 .toList();
     }
 
     public Optional<PlanAbonnementV1> findById(String plan_id) {
-        return PLANS.stream().filter(plan -> plan.id().equals(plan_id)).findFirst();
+        return plans.stream().filter(plan -> plan.id().equals(plan_id)).findFirst();
+    }
+
+    public PlanAbonnementV1 create(PlanAbonnementV1 plan) {
+        if (findById(plan.id()).isPresent()) {
+            throw new IllegalArgumentException("Plan déjà existant: " + plan.id());
+        }
+        plans.add(plan);
+        return plan;
+    }
+
+    public PlanAbonnementV1 update(String plan_id, PlanAbonnementV1 updated) {
+        for (int i = 0; i < plans.size(); i++) {
+            if (plans.get(i).id().equals(plan_id)) {
+                plans.set(i, updated);
+                return updated;
+            }
+        }
+        throw new IllegalArgumentException("Plan introuvable: " + plan_id);
+    }
+
+    public void delete(String plan_id) {
+        if (!plans.removeIf(plan -> plan.id().equals(plan_id))) {
+            throw new IllegalArgumentException("Plan introuvable: " + plan_id);
+        }
     }
 
     public PlanAbonnementV1 defaultForParticulier() {
