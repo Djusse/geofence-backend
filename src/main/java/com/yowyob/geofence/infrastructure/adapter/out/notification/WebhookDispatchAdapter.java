@@ -3,6 +3,8 @@ package com.yowyob.geofence.infrastructure.adapter.out.notification;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.Webhook;
+import com.yowyob.geofence.domain.model.WebhookDelivery;
+import com.yowyob.geofence.domain.port.out.WebhookDeliveryPersistencePort;
 import com.yowyob.geofence.domain.port.out.WebhookDispatchPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,8 +37,10 @@ public class WebhookDispatchAdapter implements WebhookDispatchPort {
 
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
     private final HttpClient httpClient;
+    private final WebhookDeliveryPersistencePort webhook_delivery_persistence_port;
 
-    public WebhookDispatchAdapter() {
+    public WebhookDispatchAdapter(WebhookDeliveryPersistencePort webhook_delivery_persistence_port) {
+        this.webhook_delivery_persistence_port = webhook_delivery_persistence_port;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3))
                 .build();
@@ -52,10 +56,13 @@ public class WebhookDispatchAdapter implements WebhookDispatchPort {
             body = objectMapper.writeValueAsString(payload(alert));
         } catch (Exception e) {
             LOG.error("Failed to serialize webhook payload for alert {}", alert.id(), e);
+            recordDelivery(alert, "echec", null, 1, maxAttempts, e.getMessage());
             return false;
         }
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            Integer http_code = null;
+            String error_message = null;
             try {
                 HttpRequest.Builder builder = HttpRequest.newBuilder()
                         .uri(URI.create(webhook.url()))
@@ -70,18 +77,47 @@ public class WebhookDispatchAdapter implements WebhookDispatchPort {
                         .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                         .build();
                 HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                http_code = response.statusCode();
+                if (http_code >= 200 && http_code < 300) {
+                    recordDelivery(alert, "succes", http_code, attempt, maxAttempts, null);
                     return true;
                 }
+                error_message = "HTTP " + http_code;
                 LOG.warn("Webhook attempt {}/{} for alert {} returned HTTP {}",
-                        attempt, maxAttempts, alert.id(), response.statusCode());
+                        attempt, maxAttempts, alert.id(), http_code);
             } catch (Exception e) {
+                error_message = e.getMessage();
                 LOG.warn("Webhook attempt {}/{} for alert {} failed: {}",
                         attempt, maxAttempts, alert.id(), e.getMessage());
             }
+            String statut = attempt < maxAttempts ? "retry" : "echec";
+            recordDelivery(alert, statut, http_code, attempt, maxAttempts, error_message);
             sleepBackoff(attempt);
         }
         return false;
+    }
+
+    private void recordDelivery(
+            Alert alert,
+            String statut,
+            Integer http_code,
+            int attempt,
+            int max_attempts,
+            String error_message
+    ) {
+        if (alert.platformId() == null) {
+            return;
+        }
+        webhook_delivery_persistence_port.save(WebhookDelivery.recordAttempt(
+                alert.platformId(),
+                alert.id(),
+                statut,
+                http_code,
+                attempt,
+                max_attempts,
+                error_message,
+                "alerte"
+        ));
     }
 
     private Map<String, Object> payload(Alert alert) {

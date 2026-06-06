@@ -12,13 +12,16 @@ import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformApiKey;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.Webhook;
+import com.yowyob.geofence.domain.model.WebhookDelivery;
 import com.yowyob.geofence.domain.port.in.GetPlatformUseCase;
 import com.yowyob.geofence.domain.port.in.ManageObjectTemplateUseCase;
 import com.yowyob.geofence.domain.port.in.ManagePlatformApiKeyUseCase;
 import com.yowyob.geofence.domain.port.in.ManageWebhookUseCase;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;
+import com.yowyob.geofence.domain.port.out.WebhookDeliveryPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.CleApiPlateformeV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ConfigurationWebhookEtendueV1;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.LivraisonWebhookV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ModeleObjetV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PlateformeV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.StatistiquesOrganisationV1;
@@ -64,6 +67,7 @@ public class V1PlateformeController {
     private final ManageWebhookUseCase manage_webhook_use_case;
     private final V1WebhookExtendedSettings v1_webhook_extended_settings;
     private final V1PlatformStatsService v1_platform_stats_service;
+    private final WebhookDeliveryPersistencePort webhook_delivery_persistence_port;
     private final ObjectMapper object_mapper = new ObjectMapper();
 
     public V1PlateformeController(
@@ -76,7 +80,8 @@ public class V1PlateformeController {
             ManagePlatformApiKeyUseCase manage_platform_api_key_use_case,
             ManageWebhookUseCase manage_webhook_use_case,
             V1WebhookExtendedSettings v1_webhook_extended_settings,
-            V1PlatformStatsService v1_platform_stats_service
+            V1PlatformStatsService v1_platform_stats_service,
+            WebhookDeliveryPersistencePort webhook_delivery_persistence_port
     ) {
         this.v1_platform_context_service = v1_platform_context_service;
         this.get_platform_use_case = get_platform_use_case;
@@ -88,6 +93,7 @@ public class V1PlateformeController {
         this.manage_webhook_use_case = manage_webhook_use_case;
         this.v1_webhook_extended_settings = v1_webhook_extended_settings;
         this.v1_platform_stats_service = v1_platform_stats_service;
+        this.webhook_delivery_persistence_port = webhook_delivery_persistence_port;
     }
 
     @GetMapping
@@ -209,9 +215,13 @@ public class V1PlateformeController {
     }
 
     @GetMapping("/webhook/livraisons")
-    public Mono<ResponseEntity<List<Object>>> listDeliveries(ServerWebExchange exchange) {
-        requirePlatform(exchange);
-        return Mono.just(ResponseEntity.ok(List.of()));
+    public Mono<ResponseEntity<List<LivraisonWebhookV1>>> listDeliveries(ServerWebExchange exchange) {
+        UUID platform_id = requirePlatform(exchange).id();
+        List<LivraisonWebhookV1> deliveries = webhook_delivery_persistence_port
+                .findAllByPlatformIdOrderByDeliveredAtDesc(platform_id).stream()
+                .map(V1PlateformeController::toLivraisonWebhook)
+                .toList();
+        return Mono.just(ResponseEntity.ok(deliveries));
     }
 
     @GetMapping("/cles-api")
@@ -313,5 +323,19 @@ public class V1PlateformeController {
             return secret;
         }
         return secret.substring(0, 4) + "••••••••";
+    }
+
+    private static LivraisonWebhookV1 toLivraisonWebhook(WebhookDelivery delivery) {
+        return new LivraisonWebhookV1(
+                delivery.id(),
+                delivery.platformId(),
+                delivery.statut(),
+                delivery.httpCode(),
+                delivery.attempt(),
+                delivery.maxAttempts(),
+                delivery.deliveredAt(),
+                delivery.errorMessage(),
+                delivery.payloadType()
+        );
     }
 }
