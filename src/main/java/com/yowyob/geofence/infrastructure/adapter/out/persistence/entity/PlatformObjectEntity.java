@@ -35,6 +35,12 @@ public class PlatformObjectEntity {
     @Column(name = "external_identifier", nullable = false)
     private UUID externalIdentifier;
 
+    @Column(name = "description")
+    private String description;
+
+    @Column(name = "object_type")
+    private String objectType;
+
     @Column(name = "active", nullable = false)
     private boolean active;
 
@@ -56,10 +62,26 @@ public class PlatformObjectEntity {
             Instant createdAt,
             Instant updatedAt
     ) {
+        this(id, platformId, name, externalIdentifier, active, createdAt, updatedAt, null, null);
+    }
+
+    public PlatformObjectEntity(
+            UUID id,
+            UUID platformId,
+            String name,
+            UUID externalIdentifier,
+            boolean active,
+            Instant createdAt,
+            Instant updatedAt,
+            String description,
+            String objectType
+    ) {
         this.id = id;
         this.platformId = platformId;
         this.name = name;
         this.externalIdentifier = externalIdentifier;
+        this.description = description;
+        this.objectType = objectType;
         this.active = active;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -95,6 +117,22 @@ public class PlatformObjectEntity {
 
     public void setExternalIdentifier(UUID externalIdentifier) {
         this.externalIdentifier = externalIdentifier;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public String getObjectType() {
+        return objectType;
+    }
+
+    public void setObjectType(String objectType) {
+        this.objectType = objectType;
     }
 
     public boolean isActive() {

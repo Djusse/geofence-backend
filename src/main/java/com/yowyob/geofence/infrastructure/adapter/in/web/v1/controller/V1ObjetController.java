@@ -115,7 +115,7 @@ public class V1ObjetController {
         String type = body.getOrDefault("type", "General");
 
         PlatformObject object = manage_platform_object_use_case.registerObject(
-                platform_id, nom, UUID.randomUUID()
+                platform_id, nom, UUID.randomUUID(), description, type
         );
         Device device = manage_device_use_case.registerDevice(
                 platform_id, object.id(), "Dispositif — " + nom
@@ -123,8 +123,8 @@ public class V1ObjetController {
         ObjetSurveilleV1 response = V1Mapper.toObjet(
                 object,
                 owner_user_id,
-                description,
-                type,
+                null,
+                null,
                 null,
                 List.of(),
                 List.of(device),
@@ -145,8 +145,14 @@ public class V1ObjetController {
         if (nom == null || nom.isBlank()) {
             throw new IllegalArgumentException("Le nom est requis pour la mise à jour.");
         }
-        PlatformObject object = manage_platform_object_use_case.updateObject(platform_id, objetId, nom);
-        return Mono.just(ResponseEntity.ok(toObjetDetail(object, owner_user_id, body.get("description"), body.get("type"))));
+        PlatformObject object = manage_platform_object_use_case.updateObject(
+                platform_id,
+                objetId,
+                nom,
+                body.get("description"),
+                body.get("type")
+        );
+        return Mono.just(ResponseEntity.ok(toObjetDetail(object, owner_user_id)));
     }
 
     @DeleteMapping("/{objetId}")
@@ -177,15 +183,6 @@ public class V1ObjetController {
     }
 
     private ObjetSurveilleV1 toObjetDetail(PlatformObject object, UUID owner_user_id) {
-        return toObjetDetail(object, owner_user_id, null, null);
-    }
-
-    private ObjetSurveilleV1 toObjetDetail(
-            PlatformObject object,
-            UUID owner_user_id,
-            String description,
-            String type
-    ) {
         List<ObjectParameter> parametres = manage_parameter_use_case.listParameters(
                 object.platform_id(), object.id(), null
         );
@@ -199,8 +196,8 @@ public class V1ObjetController {
         return V1Mapper.toObjet(
                 object,
                 owner_user_id,
-                description,
-                type,
+                null,
+                null,
                 derniere_mesure_at,
                 parametres,
                 appareils,

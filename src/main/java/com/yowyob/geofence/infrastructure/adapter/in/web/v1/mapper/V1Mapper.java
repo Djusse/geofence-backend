@@ -82,8 +82,8 @@ public final class V1Mapper {
         return new ObjetSurveilleV1(
                 object.id(),
                 object.name(),
-                description,
-                object_type,
+                description != null ? description : object.description(),
+                object_type != null ? object_type : object.objectType(),
                 owner_user_id,
                 object.platform_id(),
                 toStatutObjet(object.isActive()),

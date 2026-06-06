@@ -14,8 +14,29 @@ import java.util.UUID;
  * @since 2026-06-02
  */
 public interface ManagePlatformObjectUseCase {
-    PlatformObject registerObject(UUID platform_id, String name, UUID external_identifier);
-    PlatformObject updateObject(UUID platform_id, UUID object_id, String name);
+    default PlatformObject registerObject(UUID platform_id, String name, UUID external_identifier) {
+        return registerObject(platform_id, name, external_identifier, null, null);
+    }
+
+    PlatformObject registerObject(
+            UUID platform_id,
+            String name,
+            UUID external_identifier,
+            String description,
+            String object_type
+    );
+
+    default PlatformObject updateObject(UUID platform_id, UUID object_id, String name) {
+        return updateObject(platform_id, object_id, name, null, null);
+    }
+
+    PlatformObject updateObject(
+            UUID platform_id,
+            UUID object_id,
+            String name,
+            String description,
+            String object_type
+    );
     PlatformObject activateObject(UUID platform_id, UUID object_id);
     PlatformObject deactivateObject(UUID platform_id, UUID object_id);
     void deleteObject(UUID platform_id, UUID object_id);

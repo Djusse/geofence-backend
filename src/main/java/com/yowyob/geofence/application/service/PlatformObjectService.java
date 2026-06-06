@@ -7,7 +7,6 @@ import com.yowyob.geofence.domain.exception.PlatformObjectLimitExceededException
 import com.yowyob.geofence.domain.exception.PlatformObjectNotFoundException;
 import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
 import com.yowyob.geofence.domain.model.DeveloperSubscription;
-import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.IndividualSubscription;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformObject;
@@ -51,7 +50,13 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
     }
 
     @Override
-    public PlatformObject registerObject(UUID platform_id, String name, UUID external_identifier) {
+    public PlatformObject registerObject(
+            UUID platform_id,
+            String name,
+            UUID external_identifier,
+            String description,
+            String object_type
+    ) {
         Platform platform = requireActivePlatform(platform_id);
         if (external_identifier == null) {
             throw new IllegalArgumentException("External identifier is required");
@@ -73,14 +78,22 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
             );
         }
 
-        PlatformObject object = PlatformObject.create(platform_id, name, external_identifier);
+        PlatformObject object = PlatformObject.create(
+                platform_id, name, external_identifier, description, object_type
+        );
         return object_persistence_port.save(object);
     }
 
     @Override
-    public PlatformObject updateObject(UUID platform_id, UUID object_id, String name) {
+    public PlatformObject updateObject(
+            UUID platform_id,
+            UUID object_id,
+            String name,
+            String description,
+            String object_type
+    ) {
         PlatformObject object = requireObjectOnPlatform(platform_id, object_id);
-        object.updateName(name);
+        object.updateDetails(name, description, object_type);
         return object_persistence_port.save(object);
     }
 

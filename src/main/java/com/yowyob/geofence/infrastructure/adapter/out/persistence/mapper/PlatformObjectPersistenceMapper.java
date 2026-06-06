@@ -24,7 +24,9 @@ public class PlatformObjectPersistenceMapper {
                 entity.getExternalIdentifier(),
                 entity.isActive(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt()
+                entity.getUpdatedAt(),
+                entity.getDescription(),
+                entity.getObjectType()
         );
     }
 
@@ -39,7 +41,9 @@ public class PlatformObjectPersistenceMapper {
                 domain.external_identifier(),
                 domain.isActive(),
                 domain.created_at(),
-                domain.updated_at()
+                domain.updated_at(),
+                domain.description(),
+                domain.objectType()
         );
     }
 }
