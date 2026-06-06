@@ -13,9 +13,9 @@ import java.util.UUID;
 public abstract class GenericUser {
 
     private final UUID id;
-    private final String first_name;
-    private final String last_name;
-    private final String email;
+    private String first_name;
+    private String last_name;
+    private String email;
     private final String username;
     private final UserRole role;
     private final Instant created_at;
@@ -43,6 +43,23 @@ public abstract class GenericUser {
         this.role = Objects.requireNonNull(role);
         this.created_at = Objects.requireNonNull(created_at);
         this.updated_at = Objects.requireNonNull(updated_at);
+    }
+
+    /**
+     * Updates profile basic info.
+     */
+    public void updateProfile(String first_name, String last_name) {
+        this.first_name = Objects.requireNonNull(first_name);
+        this.last_name = Objects.requireNonNull(last_name);
+        this.updated_at = Instant.now();
+    }
+
+    /**
+     * Updates email.
+     */
+    public void updateEmail(String email) {
+        this.email = Objects.requireNonNull(email);
+        this.updated_at = Instant.now();
     }
 
     /**

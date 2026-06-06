@@ -59,6 +59,21 @@ public class UserEntity {
     @Column(name = "last_login_at")
     private Instant last_login_at;
 
+    @Column(name = "locale")
+    private String locale = "fr";
+
+    @Column(name = "timezone")
+    private String timezone = "Europe/Paris";
+
+    @Column(name = "email_notifications")
+    private boolean emailNotifications = true;
+
+    @Column(name = "daily_summary")
+    private boolean dailySummary = false;
+
+    @Column(name = "theme")
+    private String theme = "auto";
+
     public UUID getId() {
         return id;
     }
@@ -153,5 +168,45 @@ public class UserEntity {
 
     public void setLastLoginAt(Instant last_login_at) {
         this.last_login_at = last_login_at;
+    }
+
+    public String getLocale() {
+        return locale;
+    }
+
+    public void setLocale(String locale) {
+        this.locale = locale;
+    }
+
+    public String getTimezone() {
+        return timezone;
+    }
+
+    public void setTimezone(String timezone) {
+        this.timezone = timezone;
+    }
+
+    public boolean isEmailNotifications() {
+        return emailNotifications;
+    }
+
+    public void setEmailNotifications(boolean emailNotifications) {
+        this.emailNotifications = emailNotifications;
+    }
+
+    public boolean isDailySummary() {
+        return dailySummary;
+    }
+
+    public void setDailySummary(boolean dailySummary) {
+        this.dailySummary = dailySummary;
+    }
+
+    public String getTheme() {
+        return theme;
+    }
+
+    public void setTheme(String theme) {
+        this.theme = theme;
     }
 }

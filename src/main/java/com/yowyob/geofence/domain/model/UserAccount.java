@@ -13,6 +13,11 @@ public final class UserAccount extends GenericUser {
 
     private boolean active;
     private boolean suspended;
+    private String locale = "fr";
+    private String timezone = "Europe/Paris";
+    private boolean emailNotifications = true;
+    private boolean dailySummary = false;
+    private String theme = "auto";
 
     private UserAccount(
             UUID id,
@@ -24,12 +29,22 @@ public final class UserAccount extends GenericUser {
             UserRole role,
             boolean active,
             boolean suspended,
+            String locale,
+            String timezone,
+            boolean emailNotifications,
+            boolean dailySummary,
+            String theme,
             Instant created_at,
             Instant updated_at
     ) {
         super(id, first_name, last_name, email, username, password_hash, role, created_at, updated_at);
         this.active = active;
         this.suspended = suspended;
+        this.locale = locale != null ? locale : "fr";
+        this.timezone = timezone != null ? timezone : "Europe/Paris";
+        this.emailNotifications = emailNotifications;
+        this.dailySummary = dailySummary;
+        this.theme = theme != null ? theme : "auto";
     }
 
     /**
@@ -56,6 +71,11 @@ public final class UserAccount extends GenericUser {
                 role,
                 true,
                 false,
+                "fr",
+                "Europe/Paris",
+                true,
+                false,
+                "auto",
                 now,
                 now
         );
@@ -77,7 +97,31 @@ public final class UserAccount extends GenericUser {
             Instant created_at,
             Instant updated_at
     ) {
-        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, created_at, updated_at);
+        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, "fr", "Europe/Paris", true, false, "auto", created_at, updated_at);
+    }
+
+    /**
+     * Factory method used to restore an existing account from persistence with preferences.
+     */
+    public static UserAccount restoreAccount(
+            UUID id,
+            String first_name,
+            String last_name,
+            String email,
+            String username,
+            String password_hash,
+            UserRole role,
+            boolean active,
+            boolean suspended,
+            String locale,
+            String timezone,
+            boolean emailNotifications,
+            boolean dailySummary,
+            String theme,
+            Instant created_at,
+            Instant updated_at
+    ) {
+        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, locale, timezone, emailNotifications, dailySummary, theme, created_at, updated_at);
     }
 
     /**
@@ -101,5 +145,45 @@ public final class UserAccount extends GenericUser {
 
     public void activate() {
         this.suspended = false;
+    }
+
+    public String getLocale() {
+        return locale;
+    }
+
+    public void setLocale(String locale) {
+        this.locale = locale;
+    }
+
+    public String getTimezone() {
+        return timezone;
+    }
+
+    public void setTimezone(String timezone) {
+        this.timezone = timezone;
+    }
+
+    public boolean isEmailNotifications() {
+        return emailNotifications;
+    }
+
+    public void setEmailNotifications(boolean emailNotifications) {
+        this.emailNotifications = emailNotifications;
+    }
+
+    public boolean isDailySummary() {
+        return dailySummary;
+    }
+
+    public void setDailySummary(boolean dailySummary) {
+        this.dailySummary = dailySummary;
+    }
+
+    public String getTheme() {
+        return theme;
+    }
+
+    public void setTheme(String theme) {
+        this.theme = theme;
     }
 }

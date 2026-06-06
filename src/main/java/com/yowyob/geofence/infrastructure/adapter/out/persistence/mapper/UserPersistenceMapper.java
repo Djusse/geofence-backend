@@ -28,6 +28,11 @@ public final class UserPersistenceMapper {
         entity.setCreatedAt(user_account.createdAt());
         entity.setUpdatedAt(user_account.updatedAt());
         entity.setLastLoginAt(user_account.lastLoginAt());
+        entity.setLocale(user_account.getLocale());
+        entity.setTimezone(user_account.getTimezone());
+        entity.setEmailNotifications(user_account.isEmailNotifications());
+        entity.setDailySummary(user_account.isDailySummary());
+        entity.setTheme(user_account.getTheme());
         return entity;
     }
 
@@ -42,6 +47,11 @@ public final class UserPersistenceMapper {
                 entity.getRole(),
                 entity.isActive(),
                 entity.isSuspended(),
+                entity.getLocale(),
+                entity.getTimezone(),
+                entity.isEmailNotifications(),
+                entity.isDailySummary(),
+                entity.getTheme(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
         );
