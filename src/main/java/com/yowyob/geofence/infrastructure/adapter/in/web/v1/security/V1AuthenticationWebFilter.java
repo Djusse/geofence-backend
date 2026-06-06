@@ -104,6 +104,9 @@ public class V1AuthenticationWebFilter implements WebFilter {
         if ("POST".equals(method) && path.equals("/v1/auth/refresh")) {
             return true;
         }
-        return "POST".equals(method) && path.matches("/v1/mesures/[0-9a-fA-F-]{36}");
+        if ("POST".equals(method) && path.matches("/v1/mesures/[0-9a-fA-F-]{36}")) {
+            return true;
+        }
+        return "GET".equals(method) && path.matches("/v1/mesures/[0-9a-fA-F-]{36}/ping");
     }
 }

@@ -1,0 +1,162 @@
+package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
+
+import com.yowyob.geofence.domain.model.Device;
+import com.yowyob.geofence.domain.model.IngestionResult;
+import com.yowyob.geofence.domain.model.NumericParameter;
+import com.yowyob.geofence.domain.port.in.IngestMeasurementsUseCase;
+import com.yowyob.geofence.domain.port.out.DevicePersistencePort;
+import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
+import com.yowyob.geofence.infrastructure.adapter.in.web.controller.GlobalExceptionHandler;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+
+@WebFluxTest(V1MesureController.class)
+@Import(GlobalExceptionHandler.class)
+class V1MesureControllerTest {
+
+    @Autowired
+    private WebTestClient webTestClient;
+
+    @MockitoBean
+    private IngestMeasurementsUseCase ingest_measurements_use_case;
+
+    @MockitoBean
+    private DevicePersistencePort device_persistence_port;
+
+    @MockitoBean
+    private ParameterPersistencePort parameter_persistence_port;
+
+    @Test
+    void pingReturnsOkWhenApiKeyValid() {
+        UUID object_id = UUID.randomUUID();
+        Device device = Device.create(object_id, "Mobile");
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+
+        webTestClient.get()
+                .uri("/v1/mesures/{objetId}/ping?apiKey={apiKey}", object_id, device.api_key())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.ok").isEqualTo(true);
+    }
+
+    @Test
+    void pingAcceptsHeaderApiKey() {
+        UUID object_id = UUID.randomUUID();
+        Device device = Device.create(object_id, "Mobile");
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+
+        webTestClient.get()
+                .uri("/v1/mesures/{objetId}/ping", object_id)
+                .header("X-Api-Key", device.api_key())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.ok").isEqualTo(true);
+    }
+
+    @Test
+    void pingReturnsUnauthorizedWhenApiKeyMissing() {
+        UUID object_id = UUID.randomUUID();
+
+        webTestClient.get()
+                .uri("/v1/mesures/{objetId}/ping", object_id)
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectBody()
+                .jsonPath("$.message").isEqualTo("Clé API requise.");
+    }
+
+    @Test
+    void pingReturnsForbiddenWhenDeviceInactive() {
+        UUID object_id = UUID.randomUUID();
+        Device device = new Device(
+                UUID.randomUUID(), object_id, "Mobile", "dev_inactive0000000000", false, Instant.now(), Instant.now()
+        );
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+
+        webTestClient.get()
+                .uri("/v1/mesures/{objetId}/ping?apiKey={apiKey}", object_id, device.api_key())
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectBody()
+                .jsonPath("$.message").isEqualTo("Appareil inactif.");
+    }
+
+    @Test
+    void ingestAcceptsMeasurementWithApiKey() {
+        UUID object_id = UUID.randomUUID();
+        Device device = Device.create(object_id, "Mobile");
+        NumericParameter parameter = NumericParameter.create(object_id, "temperature", "0", BigDecimal.ONE);
+        UUID parameter_id = parameter.id();
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+        when(parameter_persistence_port.findById(parameter_id)).thenReturn(Optional.of(parameter));
+        when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
+                new IngestionResult(object_id, List.of("temperature"), List.of("temperature"), List.of(), List.of(), List.of(), 0, Instant.now())
+        );
+
+        webTestClient.post()
+                .uri("/v1/mesures/{objetId}?apiKey={apiKey}", object_id, device.api_key())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "parametreId": "%s",
+                          "valeur": 24.5,
+                          "timestamp": "2026-06-06T10:30:00.000Z"
+                        }
+                        """.formatted(parameter_id))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.accepte").isEqualTo(true)
+                .jsonPath("$.alertesDeclenchees").isEqualTo(0);
+    }
+
+    @Test
+    void ingestAcceptsOptionalMetadonnees() {
+        UUID object_id = UUID.randomUUID();
+        Device device = Device.create(object_id, "Mobile");
+        NumericParameter parameter = NumericParameter.create(object_id, "temperature", "0", BigDecimal.ONE);
+        UUID parameter_id = parameter.id();
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+        when(parameter_persistence_port.findById(parameter_id)).thenReturn(Optional.of(parameter));
+        when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
+                new IngestionResult(object_id, List.of("temperature"), List.of("temperature"), List.of(), List.of(), List.of(), 0, Instant.now())
+        );
+
+        webTestClient.post()
+                .uri("/v1/mesures/{objetId}?apiKey={apiKey}", object_id, device.api_key())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "parametreId": "%s",
+                          "valeur": 24.5,
+                          "metadonnees": { "plateforme": "android", "version": "1.0.0" }
+                        }
+                        """.formatted(parameter_id))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.accepte").isEqualTo(true);
+    }
+}

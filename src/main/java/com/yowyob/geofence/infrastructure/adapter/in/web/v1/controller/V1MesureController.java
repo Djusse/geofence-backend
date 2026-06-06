@@ -7,10 +7,11 @@ import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.port.in.IngestMeasurementsUseCase;
 import com.yowyob.geofence.domain.port.out.DevicePersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponsePingV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.RequeteIngestionMesureV1;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -50,6 +51,16 @@ public class V1MesureController {
         this.parameter_persistence_port = parameter_persistence_port;
     }
 
+    @GetMapping("/{objetId}/ping")
+    public Mono<ResponseEntity<ReponsePingV1>> ping(
+            @PathVariable UUID objetId,
+            @RequestParam(required = false) String apiKey,
+            @RequestHeader(value = "X-Api-Key", required = false) String header_api_key
+    ) {
+        authenticateDevice(objetId, apiKey, header_api_key);
+        return Mono.just(ResponseEntity.ok(new ReponsePingV1(true)));
+    }
+
     @PostMapping("/{objetId}")
     public Mono<ResponseEntity<Map<String, Object>>> ingest(
             @PathVariable UUID objetId,
@@ -57,15 +68,7 @@ public class V1MesureController {
             @RequestParam(required = false) String apiKey,
             @RequestHeader(value = "X-Api-Key", required = false) String header_api_key
     ) {
-        String resolved_api_key = resolveApiKey(apiKey, header_api_key);
-        Device device = device_persistence_port.findByApiKey(resolved_api_key)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Clé API invalide."));
-        if (!device.object_id().equals(objetId)) {
-            throw new DeviceNotFoundException("Appareil non associé à l'objet " + objetId);
-        }
-        if (!device.isActive()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Appareil inactif.");
-        }
+        authenticateDevice(objetId, apiKey, header_api_key);
 
         ObjectParameter parameter = parameter_persistence_port.findById(body.parametreId())
                 .orElseThrow(() -> new ParameterNotFoundException("Paramètre introuvable: " + body.parametreId()));
@@ -83,6 +86,19 @@ public class V1MesureController {
                         "mesureId", UUID.randomUUID().toString(),
                         "alertesDeclenchees", result.alertsRaised()
                 )));
+    }
+
+    private Device authenticateDevice(UUID objet_id, String query_api_key, String header_api_key) {
+        String resolved_api_key = resolveApiKey(query_api_key, header_api_key);
+        Device device = device_persistence_port.findByApiKey(resolved_api_key)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Clé API invalide."));
+        if (!device.object_id().equals(objet_id)) {
+            throw new DeviceNotFoundException("Appareil non associé à l'objet " + objet_id);
+        }
+        if (!device.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Appareil inactif.");
+        }
+        return device;
     }
 
     private static String resolveApiKey(String query_api_key, String header_api_key) {
