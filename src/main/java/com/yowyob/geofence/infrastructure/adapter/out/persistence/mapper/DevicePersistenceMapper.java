@@ -21,6 +21,7 @@ public class DevicePersistenceMapper {
                 entity.getId(),
                 entity.getObjectId(),
                 entity.getName(),
+                entity.getApiKey(),
                 entity.isActive(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
@@ -35,6 +36,7 @@ public class DevicePersistenceMapper {
                 domain.id(),
                 domain.object_id(),
                 domain.name(),
+                domain.api_key(),
                 domain.isActive(),
                 domain.created_at(),
                 domain.updated_at()

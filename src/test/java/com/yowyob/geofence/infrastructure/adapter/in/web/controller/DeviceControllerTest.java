@@ -32,7 +32,7 @@ class DeviceControllerTest {
     void shouldRegisterDeviceSuccessfully() {
         UUID platform_id = UUID.randomUUID();
         UUID object_id = UUID.randomUUID();
-        Device device = new Device(UUID.randomUUID(), object_id, "GPS", true, Instant.now(), Instant.now());
+        Device device = new Device(UUID.randomUUID(), object_id, "GPS", "dev_testkey1234567890", true, Instant.now(), Instant.now());
 
         when(manageDeviceUseCase.registerDevice(eq(platform_id), eq(object_id), eq("GPS")))
                 .thenReturn(device);

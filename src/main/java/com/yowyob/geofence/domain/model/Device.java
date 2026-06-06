@@ -1,5 +1,6 @@
 package com.yowyob.geofence.domain.model;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -10,9 +11,13 @@ import java.util.UUID;
  * @since 2026-06-02
  */
 public final class Device {
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String API_KEY_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+
     private final UUID id;
     private final UUID object_id;
     private String name;
+    private final String api_key;
     private boolean active;
     private final Instant created_at;
     private Instant updated_at;
@@ -21,6 +26,7 @@ public final class Device {
             UUID id,
             UUID object_id,
             String name,
+            String api_key,
             boolean active,
             Instant created_at,
             Instant updated_at
@@ -37,6 +43,7 @@ public final class Device {
         this.id = id;
         this.object_id = object_id;
         this.name = name;
+        this.api_key = api_key;
         this.active = active;
         this.created_at = created_at;
         this.updated_at = updated_at;
@@ -44,7 +51,15 @@ public final class Device {
 
     public static Device create(UUID object_id, String name) {
         Instant now = Instant.now();
-        return new Device(UUID.randomUUID(), object_id, name, true, now, now);
+        return new Device(UUID.randomUUID(), object_id, name, generateApiKey(), true, now, now);
+    }
+
+    private static String generateApiKey() {
+        StringBuilder builder = new StringBuilder("dev_");
+        for (int i = 0; i < 20; i++) {
+            builder.append(API_KEY_ALPHABET.charAt(SECURE_RANDOM.nextInt(API_KEY_ALPHABET.length())));
+        }
+        return builder.toString();
     }
 
     public UUID id() {
@@ -57,6 +72,10 @@ public final class Device {
 
     public String name() {
         return name;
+    }
+
+    public String api_key() {
+        return api_key;
     }
 
     public boolean isActive() {

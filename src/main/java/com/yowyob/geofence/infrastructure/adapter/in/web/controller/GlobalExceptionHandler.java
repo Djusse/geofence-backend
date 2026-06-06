@@ -27,6 +27,7 @@ import com.yowyob.geofence.domain.exception.ObjectImageNotFoundException;
 import com.yowyob.geofence.domain.exception.ImageLimitExceededException;
 import com.yowyob.geofence.domain.exception.ImageTooLargeException;
 import com.yowyob.geofence.domain.exception.UnsupportedImageTypeException;
+import com.yowyob.geofence.infrastructure.adapter.in.web.dto.ErrorResponse;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.V1ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.core.annotation.Order;
@@ -35,7 +36,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
 import java.time.Instant;
@@ -268,6 +271,15 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.BAD_REQUEST, "BAD_REQUEST", exception.getMessage(), exchange);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Object> handleResponseStatus(
+            ResponseStatusException exception,
+            ServerWebExchange exchange
+    ) {
+        HttpStatus status = HttpStatus.valueOf(exception.getStatusCode().value());
+        return buildError(status, status.name(), exception.getReason() == null ? status.getReasonPhrase() : exception.getReason(), exchange);
     }
 
     @ExceptionHandler(Exception.class)

@@ -28,6 +28,9 @@ public class DeviceEntity {
     @Column(name = "name", nullable = false)
     private String name;
 
+    @Column(name = "api_key")
+    private String apiKey;
+
     @Column(name = "active", nullable = false)
     private boolean active;
 
@@ -44,6 +47,7 @@ public class DeviceEntity {
             UUID id,
             UUID objectId,
             String name,
+            String apiKey,
             boolean active,
             Instant createdAt,
             Instant updatedAt
@@ -51,6 +55,7 @@ public class DeviceEntity {
         this.id = id;
         this.objectId = objectId;
         this.name = name;
+        this.apiKey = apiKey;
         this.active = active;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -78,6 +83,14 @@ public class DeviceEntity {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getApiKey() {
+        return apiKey;
+    }
+
+    public void setApiKey(String apiKey) {
+        this.apiKey = apiKey;
     }
 
     public boolean isActive() {

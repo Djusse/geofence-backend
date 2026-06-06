@@ -1,0 +1,17 @@
+package com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+
+/**
+ * Login request body for {@code POST /v1/auth/login}.
+ *
+ * @author Yowyob Geofence Team
+ * @since 2026-06-06
+ */
+public record RequeteConnexionV1(
+        @NotBlank @Email String email,
+        @NotBlank String motDePasse,
+        boolean seRappelerDeMoi
+) {
+}

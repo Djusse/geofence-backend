@@ -44,6 +44,11 @@ public class DevicePersistenceAdapter implements DevicePersistencePort {
     }
 
     @Override
+    public Optional<Device> findByApiKey(String api_key) {
+        return device_jpa_repository.findByApiKey(api_key).map(device_persistence_mapper::toDomain);
+    }
+
+    @Override
     public List<Device> findAllByObjectId(UUID object_id) {
         return device_jpa_repository.findAllByObjectId(object_id).stream()
                 .map(device_persistence_mapper::toDomain)

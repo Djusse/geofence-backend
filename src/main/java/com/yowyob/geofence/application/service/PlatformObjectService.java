@@ -7,6 +7,8 @@ import com.yowyob.geofence.domain.exception.PlatformObjectLimitExceededException
 import com.yowyob.geofence.domain.exception.PlatformObjectNotFoundException;
 import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
 import com.yowyob.geofence.domain.model.DeveloperSubscription;
+import com.yowyob.geofence.domain.model.DeveloperSubscription;
+import com.yowyob.geofence.domain.model.IndividualSubscription;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.PlatformObjectSummary;
@@ -169,6 +171,8 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
         int max_objects = 1;
         if (active_sub instanceof DeveloperSubscription developer_sub) {
             max_objects = developer_sub.maxObjectsPerPlatform();
+        } else if (active_sub instanceof IndividualSubscription individual_sub) {
+            max_objects = individual_sub.maxObjects();
         }
         return max_objects;
     }

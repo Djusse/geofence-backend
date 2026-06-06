@@ -35,6 +35,10 @@ geofence:
   cache:
     type: redis
     key-prefix: geofence
+  jwt:
+    secret: ${GEOFENCE_JWT_SECRET:change-me-in-production-use-env-var}
+    expiration-days: 7
+    refresh-grace-hours: 24
   super-admin:
     max-active: 1
   ingestion:
