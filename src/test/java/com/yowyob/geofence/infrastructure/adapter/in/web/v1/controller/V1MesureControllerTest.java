@@ -159,4 +159,85 @@ class V1MesureControllerTest {
                 .expectBody()
                 .jsonPath("$.accepte").isEqualTo(true);
     }
+
+    @Test
+    void ingestBatchAcceptsMultipleMeasurements() {
+        UUID object_id = UUID.randomUUID();
+        Device device = Device.create(object_id, "Mobile");
+        NumericParameter temperature = NumericParameter.create(object_id, "temperature", "0", BigDecimal.ONE);
+        NumericParameter humidity = NumericParameter.create(object_id, "humidity", "0", BigDecimal.ONE);
+        UUID temperature_id = temperature.id();
+        UUID humidity_id = humidity.id();
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+        when(parameter_persistence_port.findById(temperature_id)).thenReturn(Optional.of(temperature));
+        when(parameter_persistence_port.findById(humidity_id)).thenReturn(Optional.of(humidity));
+        when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
+                new IngestionResult(object_id, List.of("temperature"), List.of("temperature"), List.of(), List.of(), List.of(), 1, Instant.now())
+        );
+
+        webTestClient.post()
+                .uri("/v1/mesures/{objetId}/lot?apiKey={apiKey}", object_id, device.api_key())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "mesures": [
+                            {
+                              "parametreId": "%s",
+                              "valeur": 24.5
+                            },
+                            {
+                              "parametreId": "%s",
+                              "valeur": 60
+                            }
+                          ]
+                        }
+                        """.formatted(temperature_id, humidity_id))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.accepte").isEqualTo(2)
+                .jsonPath("$.alertesDeclenchees").isEqualTo(2)
+                .jsonPath("$.echecs").isArray()
+                .jsonPath("$.echecs.length()").isEqualTo(0);
+    }
+
+    @Test
+    void ingestBatchReturnsPartialFailures() {
+        UUID object_id = UUID.randomUUID();
+        Device device = Device.create(object_id, "Mobile");
+        NumericParameter temperature = NumericParameter.create(object_id, "temperature", "0", BigDecimal.ONE);
+        UUID temperature_id = temperature.id();
+        UUID unknown_id = UUID.randomUUID();
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+        when(parameter_persistence_port.findById(temperature_id)).thenReturn(Optional.of(temperature));
+        when(parameter_persistence_port.findById(unknown_id)).thenReturn(Optional.empty());
+        when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
+                new IngestionResult(object_id, List.of("temperature"), List.of("temperature"), List.of(), List.of(), List.of(), 0, Instant.now())
+        );
+
+        webTestClient.post()
+                .uri("/v1/mesures/{objetId}/lot?apiKey={apiKey}", object_id, device.api_key())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "mesures": [
+                            {
+                              "parametreId": "%s",
+                              "valeur": 24.5
+                            },
+                            {
+                              "parametreId": "%s",
+                              "valeur": 60
+                            }
+                          ]
+                        }
+                        """.formatted(temperature_id, unknown_id))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.accepte").isEqualTo(1)
+                .jsonPath("$.echecs.length()").isEqualTo(1);
+    }
 }

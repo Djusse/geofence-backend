@@ -3,11 +3,14 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
 import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
 import com.yowyob.geofence.domain.model.Device;
+import com.yowyob.geofence.domain.model.IngestionResult;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.port.in.IngestMeasurementsUseCase;
 import com.yowyob.geofence.domain.port.out.DevicePersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponseIngestionLotV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponsePingV1;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.RequeteIngestionLotV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.RequeteIngestionMesureV1;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +27,8 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -36,6 +41,8 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/v1/mesures")
 public class V1MesureController {
+
+    static final int MAX_BATCH_SIZE = 50;
 
     private final IngestMeasurementsUseCase ingest_measurements_use_case;
     private final DevicePersistencePort device_persistence_port;
@@ -70,22 +77,75 @@ public class V1MesureController {
     ) {
         authenticateDevice(objetId, apiKey, header_api_key);
 
-        ObjectParameter parameter = parameter_persistence_port.findById(body.parametreId())
-                .orElseThrow(() -> new ParameterNotFoundException("Paramètre introuvable: " + body.parametreId()));
-        if (!parameter.object_id().equals(objetId)) {
-            throw new ParameterNotFoundException("Paramètre non associé à l'objet " + objetId);
-        }
-
-        Instant recorded_at = body.timestamp() == null ? Instant.now() : body.timestamp();
-        Map<String, Object> values = Map.of(parameter.name(), body.valeur());
-
-        return Mono.fromCallable(() -> ingest_measurements_use_case.ingest(objetId, values, recorded_at))
+        return Mono.fromCallable(() -> ingestSingle(objetId, body))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(result -> ResponseEntity.ok(Map.of(
                         "accepte", true,
                         "mesureId", UUID.randomUUID().toString(),
                         "alertesDeclenchees", result.alertsRaised()
                 )));
+    }
+
+    @PostMapping("/{objetId}/lot")
+    public Mono<ResponseEntity<ReponseIngestionLotV1>> ingestBatch(
+            @PathVariable UUID objetId,
+            @RequestBody RequeteIngestionLotV1 body,
+            @RequestParam(required = false) String apiKey,
+            @RequestHeader(value = "X-Api-Key", required = false) String header_api_key
+    ) {
+        authenticateDevice(objetId, apiKey, header_api_key);
+
+        if (body.mesures() == null || body.mesures().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Au moins une mesure est requise.");
+        }
+        if (body.mesures().size() > MAX_BATCH_SIZE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Maximum " + MAX_BATCH_SIZE + " mesures par lot."
+            );
+        }
+
+        return Mono.fromCallable(() -> ingestBatchSync(objetId, body.mesures()))
+                .subscribeOn(Schedulers.boundedElastic())
+                .map(ResponseEntity::ok);
+    }
+
+    private ReponseIngestionLotV1 ingestBatchSync(UUID objet_id, List<RequeteIngestionMesureV1> mesures) {
+        int accepte = 0;
+        int alertes = 0;
+        List<ReponseIngestionLotV1.EchecIngestionV1> echecs = new ArrayList<>();
+
+        for (RequeteIngestionMesureV1 mesure : mesures) {
+            try {
+                IngestionResult result = ingestSingle(objet_id, mesure);
+                accepte++;
+                alertes += result.alertsRaised();
+            } catch (ResponseStatusException exception) {
+                echecs.add(new ReponseIngestionLotV1.EchecIngestionV1(
+                        mesure.parametreId(),
+                        exception.getReason()
+                ));
+            } catch (RuntimeException exception) {
+                echecs.add(new ReponseIngestionLotV1.EchecIngestionV1(
+                        mesure.parametreId(),
+                        exception.getMessage() == null ? "Erreur d'ingestion." : exception.getMessage()
+                ));
+            }
+        }
+
+        return new ReponseIngestionLotV1(accepte, alertes, echecs);
+    }
+
+    private IngestionResult ingestSingle(UUID objet_id, RequeteIngestionMesureV1 body) {
+        ObjectParameter parameter = parameter_persistence_port.findById(body.parametreId())
+                .orElseThrow(() -> new ParameterNotFoundException("Paramètre introuvable: " + body.parametreId()));
+        if (!parameter.object_id().equals(objet_id)) {
+            throw new ParameterNotFoundException("Paramètre non associé à l'objet " + objet_id);
+        }
+
+        Instant recorded_at = body.timestamp() == null ? Instant.now() : body.timestamp();
+        Map<String, Object> values = Map.of(parameter.name(), body.valeur());
+        return ingest_measurements_use_case.ingest(objet_id, values, recorded_at);
     }
 
     private Device authenticateDevice(UUID objet_id, String query_api_key, String header_api_key) {
