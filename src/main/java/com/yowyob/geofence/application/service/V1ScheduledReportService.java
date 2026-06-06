@@ -1,86 +1,106 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.domain.model.ScheduledReport;
+import com.yowyob.geofence.domain.port.out.EmailSenderPort;
+import com.yowyob.geofence.domain.port.out.ScheduledReportPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.RapportPlanifieV1;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory scheduled report store scoped per user.
+ * Scheduled report management for the {@code /v1} frontend façade.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-06
  */
-@Component
+@Service
+@Transactional
 public class V1ScheduledReportService {
 
-    private final Map<UUID, List<RapportPlanifieV1>> reports_by_user = new ConcurrentHashMap<>();
+    private final ScheduledReportPersistencePort scheduled_report_persistence_port;
+    private final EmailSenderPort email_sender_port;
+
+    public V1ScheduledReportService(
+            ScheduledReportPersistencePort scheduled_report_persistence_port,
+            EmailSenderPort email_sender_port
+    ) {
+        this.scheduled_report_persistence_port = scheduled_report_persistence_port;
+        this.email_sender_port = email_sender_port;
+    }
 
     public List<RapportPlanifieV1> listByUser(UUID user_id) {
-        return List.copyOf(reports_by_user.getOrDefault(user_id, List.of()));
+        return scheduled_report_persistence_port.findAllByUserId(user_id).stream()
+                .map(V1ScheduledReportService::toDto)
+                .toList();
     }
 
     public RapportPlanifieV1 create(UUID user_id, Map<String, Object> body) {
-        RapportPlanifieV1 report = new RapportPlanifieV1(
-                UUID.randomUUID(),
+        String frequence = requireField(body, "frequence");
+        Instant prochain_envoi_at = computeNextSendAt(frequence);
+        ScheduledReport report = ScheduledReport.create(
+                user_id,
                 requireField(body, "titre"),
                 requireField(body, "portee"),
-                requireField(body, "frequence"),
+                frequence,
                 requireField(body, "format"),
                 requireField(body, "emailDestinataire"),
-                true,
-                computeNextSendAt(requireField(body, "frequence")),
-                Instant.now()
+                prochain_envoi_at
         );
-        reports_by_user.compute(user_id, (id, existing) -> {
-            List<RapportPlanifieV1> updated = new ArrayList<>(existing == null ? List.of() : existing);
-            updated.add(report);
-            return updated;
-        });
-        return report;
+        ScheduledReport saved = scheduled_report_persistence_port.save(report);
+        notifyScheduled(saved);
+        return toDto(saved);
     }
 
     public RapportPlanifieV1 update(UUID user_id, UUID report_id, Map<String, Object> body) {
-        List<RapportPlanifieV1> reports = new ArrayList<>(listByUser(user_id));
-        for (int index = 0; index < reports.size(); index++) {
-            RapportPlanifieV1 current = reports.get(index);
-            if (!current.id().equals(report_id)) {
-                continue;
-            }
-            RapportPlanifieV1 updated = new RapportPlanifieV1(
-                    current.id(),
-                    body.containsKey("titre") ? String.valueOf(body.get("titre")) : current.titre(),
-                    body.containsKey("portee") ? String.valueOf(body.get("portee")) : current.portee(),
-                    body.containsKey("frequence") ? String.valueOf(body.get("frequence")) : current.frequence(),
-                    body.containsKey("format") ? String.valueOf(body.get("format")) : current.format(),
-                    body.containsKey("emailDestinataire")
-                            ? String.valueOf(body.get("emailDestinataire"))
-                            : current.emailDestinataire(),
-                    body.containsKey("estActif") ? (Boolean) body.get("estActif") : current.estActif(),
-                    current.prochainEnvoiAt(),
-                    current.createdAt()
-            );
-            reports.set(index, updated);
-            reports_by_user.put(user_id, List.copyOf(reports));
-            return updated;
-        }
-        throw new IllegalArgumentException("Rapport planifié introuvable: " + report_id);
+        ScheduledReport current = scheduled_report_persistence_port.findByIdAndUserId(report_id, user_id)
+                .orElseThrow(() -> new IllegalArgumentException("Rapport planifié introuvable: " + report_id));
+
+        ScheduledReport updated = current.withUpdates(
+                body.containsKey("titre") ? String.valueOf(body.get("titre")) : null,
+                body.containsKey("portee") ? String.valueOf(body.get("portee")) : null,
+                body.containsKey("frequence") ? String.valueOf(body.get("frequence")) : null,
+                body.containsKey("format") ? String.valueOf(body.get("format")) : null,
+                body.containsKey("emailDestinataire") ? String.valueOf(body.get("emailDestinataire")) : null,
+                body.containsKey("estActif") ? (Boolean) body.get("estActif") : null
+        );
+        return toDto(scheduled_report_persistence_port.save(updated));
     }
 
     public void delete(UUID user_id, UUID report_id) {
-        List<RapportPlanifieV1> remaining = listByUser(user_id).stream()
-                .filter(report -> !report.id().equals(report_id))
-                .toList();
-        if (remaining.size() == listByUser(user_id).size()) {
+        if (scheduled_report_persistence_port.findByIdAndUserId(report_id, user_id).isEmpty()) {
             throw new IllegalArgumentException("Rapport planifié introuvable: " + report_id);
         }
-        reports_by_user.put(user_id, remaining);
+        scheduled_report_persistence_port.deleteByIdAndUserId(report_id, user_id);
+    }
+
+    private void notifyScheduled(ScheduledReport report) {
+        email_sender_port.send(
+                report.emailDestinataire(),
+                "Rapport planifié : " + report.titre(),
+                "Votre rapport \"" + report.titre() + "\" a été planifié (fréquence "
+                        + report.frequence() + ", format " + report.format() + "). "
+                        + "Prochain envoi prévu : " + report.prochainEnvoiAt() + "."
+        );
+    }
+
+    private static RapportPlanifieV1 toDto(ScheduledReport report) {
+        return new RapportPlanifieV1(
+                report.id(),
+                report.titre(),
+                report.portee(),
+                report.frequence(),
+                report.format(),
+                report.emailDestinataire(),
+                report.estActif(),
+                report.prochainEnvoiAt(),
+                report.createdAt()
+        );
     }
 
     private static String requireField(Map<String, Object> body, String field) {
