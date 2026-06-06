@@ -13,6 +13,7 @@ import com.yowyob.geofence.domain.port.in.DeleteUserUseCase;
 import com.yowyob.geofence.domain.port.in.LoginUseCase;
 import com.yowyob.geofence.domain.port.in.RegisterUserUseCase;
 import com.yowyob.geofence.domain.port.in.ResetPasswordUseCase;
+import com.yowyob.geofence.domain.port.in.UpdateUserProfileUseCase;
 import com.yowyob.geofence.domain.port.out.PasswordHasherPort;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import org.springframework.stereotype.Service;
@@ -31,7 +32,8 @@ import java.util.UUID;
  * @since 2026-06-02
  */
 @Service
-public class UserManagementService implements RegisterUserUseCase, LoginUseCase, ResetPasswordUseCase, DeleteUserUseCase {
+public class UserManagementService implements
+        RegisterUserUseCase, LoginUseCase, ResetPasswordUseCase, DeleteUserUseCase, UpdateUserProfileUseCase {
 
     private final UserPersistencePort user_persistence_port;
     private final PasswordHasherPort password_hasher_port;
@@ -153,6 +155,76 @@ public class UserManagementService implements RegisterUserUseCase, LoginUseCase,
                 .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
         user_account.deleteAccount();
         user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public UserAccount updateProfile(UUID user_id, String first_name, String last_name) {
+        validateRequired("first_name", first_name);
+        validateRequired("last_name", last_name);
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        user_account.updateProfile(first_name.trim(), last_name.trim());
+        return user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public UserAccount updatePreferences(
+            UUID user_id,
+            String locale,
+            String timezone,
+            Boolean email_notifications,
+            Boolean daily_summary,
+            String theme
+    ) {
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        if (locale != null) {
+            user_account.setLocale(locale);
+        }
+        if (timezone != null) {
+            user_account.setTimezone(timezone);
+        }
+        if (email_notifications != null) {
+            user_account.setEmailNotifications(email_notifications);
+        }
+        if (daily_summary != null) {
+            user_account.setDailySummary(daily_summary);
+        }
+        if (theme != null) {
+            user_account.setTheme(theme);
+        }
+        return user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public void changePassword(UUID user_id, String current_password, String new_password) {
+        validateRequired("current_password", current_password);
+        validateRequired("new_password", new_password);
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        if (!password_hasher_port.matches(current_password, user_account.passwordHash())) {
+            throw new InvalidCredentialsException("Mot de passe actuel incorrect.");
+        }
+        user_account.resetPassword(password_hasher_port.hash(new_password));
+        user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public UserAccount changeEmail(UUID user_id, String current_password, String new_email) {
+        validateRequired("current_password", current_password);
+        validateRequired("new_email", new_email);
+        String normalized_email = normalizeEmail(new_email);
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        if (!password_hasher_port.matches(current_password, user_account.passwordHash())) {
+            throw new InvalidCredentialsException("Mot de passe actuel incorrect.");
+        }
+        if (user_persistence_port.existsByEmail(normalized_email)
+                && !normalized_email.equals(user_account.email())) {
+            throw new UserAlreadyExistsException("Email already used: " + normalized_email);
+        }
+        user_account.updateEmail(normalized_email);
+        return user_persistence_port.save(user_account);
     }
 
     private void ensureUniqueIdentifiers(String normalized_email, String normalized_username) {

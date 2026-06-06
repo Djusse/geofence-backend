@@ -4,12 +4,14 @@ import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.AlertStatus;
 import com.yowyob.geofence.domain.model.Device;
 import com.yowyob.geofence.domain.model.ObjectParameter;
+import com.yowyob.geofence.domain.model.ParameterMeasurement;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.Severity;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.AlerteV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.AppareilV1;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.MesureV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ObjetSurveilleV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ParametreV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PreferencesUtilisateurV1;
@@ -143,5 +145,31 @@ public final class V1Mapper {
             case WARNING -> "avertissement";
             case CRITICAL -> "critique";
         };
+    }
+
+    public static Severity fromSeveriteV1(String severite) {
+        return switch (severite) {
+            case "info" -> Severity.INFO;
+            case "avertissement" -> Severity.WARNING;
+            case "critique" -> Severity.CRITICAL;
+            default -> throw new IllegalArgumentException("Sévérité inconnue: " + severite);
+        };
+    }
+
+    public static MesureV1 toMesure(ParameterMeasurement measurement, UUID object_id, UUID device_id) {
+        Object valeur = switch (measurement.parameterType()) {
+            case NUMERIC -> measurement.numericValue();
+            case STRING -> measurement.stringValue();
+            case GEOSPATIAL -> measurement.rawJson();
+        };
+        return new MesureV1(
+                measurement.id(),
+                measurement.parameterId(),
+                object_id,
+                device_id,
+                valeur,
+                measurement.recordedAt(),
+                "normal"
+        );
     }
 }

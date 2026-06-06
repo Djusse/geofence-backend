@@ -6,6 +6,7 @@ import com.yowyob.geofence.domain.exception.PlatformObjectNotFoundException;
 import com.yowyob.geofence.domain.model.Device;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.port.in.ManageDeviceUseCase;
+import com.yowyob.geofence.domain.port.in.RegenerateDeviceApiKeyUseCase;
 import com.yowyob.geofence.domain.port.out.DevicePersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import org.springframework.stereotype.Service;
@@ -21,7 +22,7 @@ import java.util.UUID;
  * @since 2026-06-02
  */
 @Service
-public class DeviceService implements ManageDeviceUseCase {
+public class DeviceService implements ManageDeviceUseCase, RegenerateDeviceApiKeyUseCase {
 
     private final PlatformObjectPersistencePort object_persistence_port;
     private final DevicePersistencePort device_persistence_port;
@@ -73,6 +74,13 @@ public class DeviceService implements ManageDeviceUseCase {
     public List<Device> listDevices(UUID platform_id, UUID object_id) {
         requireObjectOnPlatform(platform_id, object_id);
         return device_persistence_port.findAllByObjectId(object_id);
+    }
+
+    @Override
+    public Device regenerateApiKey(UUID platform_id, UUID object_id, UUID device_id) {
+        Device device = requireDeviceOnObject(platform_id, object_id, device_id);
+        device.regenerateApiKey();
+        return device_persistence_port.save(device);
     }
 
     private PlatformObject requireObjectOnPlatform(UUID platform_id, UUID object_id) {

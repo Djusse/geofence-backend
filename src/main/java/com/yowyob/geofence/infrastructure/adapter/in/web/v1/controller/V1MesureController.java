@@ -78,9 +78,10 @@ public class V1MesureController {
 
         return Mono.fromCallable(() -> ingest_measurements_use_case.ingest(objetId, values, recorded_at))
                 .subscribeOn(Schedulers.boundedElastic())
-                .map(result -> ResponseEntity.accepted().body(Map.of(
-                        "message", "Mesure acceptée.",
-                        "mesuresTraitees", result.stored().size()
+                .map(result -> ResponseEntity.ok(Map.of(
+                        "accepte", true,
+                        "mesureId", UUID.randomUUID().toString(),
+                        "alertesDeclenchees", result.alertsRaised()
                 )));
     }
 

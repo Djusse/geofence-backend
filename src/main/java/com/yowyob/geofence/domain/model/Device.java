@@ -17,7 +17,7 @@ public final class Device {
     private final UUID id;
     private final UUID object_id;
     private String name;
-    private final String api_key;
+    private String api_key;
     private boolean active;
     private final Instant created_at;
     private Instant updated_at;
@@ -105,6 +105,11 @@ public final class Device {
 
     public void activate() {
         this.active = true;
+        this.updated_at = Instant.now();
+    }
+
+    public void regenerateApiKey() {
+        this.api_key = generateApiKey();
         this.updated_at = Instant.now();
     }
 }
