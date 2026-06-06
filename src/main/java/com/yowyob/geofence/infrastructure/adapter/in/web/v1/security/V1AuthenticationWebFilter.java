@@ -1,6 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.security;
 
-import com.yowyob.geofence.infrastructure.adapter.out.security.JwtTokenProvider;
+import com.yowyob.geofence.application.service.V1JwtRevocationService;
 import com.yowyob.geofence.infrastructure.adapter.out.security.JwtTokenProvider;
 import io.jsonwebtoken.JwtException;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -28,9 +28,14 @@ public class V1AuthenticationWebFilter implements WebFilter {
     private static final String AUTH_ATTRIBUTE = "v1Authentication";
 
     private final JwtTokenProvider jwt_token_provider;
+    private final V1JwtRevocationService v1_jwt_revocation_service;
 
-    public V1AuthenticationWebFilter(JwtTokenProvider jwt_token_provider) {
+    public V1AuthenticationWebFilter(
+            JwtTokenProvider jwt_token_provider,
+            V1JwtRevocationService v1_jwt_revocation_service
+    ) {
         this.jwt_token_provider = jwt_token_provider;
+        this.v1_jwt_revocation_service = v1_jwt_revocation_service;
     }
 
     @Override
@@ -51,6 +56,9 @@ public class V1AuthenticationWebFilter implements WebFilter {
         String token = authorization.substring(7).trim();
         try {
             var claims = jwt_token_provider.parseClaims(token);
+            if (v1_jwt_revocation_service.isRevoked(jwt_token_provider.extractTokenId(claims))) {
+                return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "JWT révoqué."));
+            }
             V1Authentication authentication = new V1Authentication(
                     jwt_token_provider.extractUserId(claims),
                     jwt_token_provider.extractDomainRole(claims),

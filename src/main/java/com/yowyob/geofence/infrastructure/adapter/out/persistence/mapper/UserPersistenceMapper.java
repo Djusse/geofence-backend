@@ -26,6 +26,7 @@ public final class UserPersistenceMapper {
         entity.setActive(user_account.isActive());
         entity.setSuspended(user_account.isSuspended());
         entity.setSuspensionReason(user_account.suspensionReason());
+        entity.setEmailVerified(user_account.isEmailVerified());
         entity.setCreatedAt(user_account.createdAt());
         entity.setUpdatedAt(user_account.updatedAt());
         entity.setLastLoginAt(user_account.lastLoginAt());
@@ -49,6 +50,7 @@ public final class UserPersistenceMapper {
                 entity.isActive(),
                 entity.isSuspended(),
                 entity.getSuspensionReason(),
+                entity.isEmailVerified(),
                 entity.getLocale(),
                 entity.getTimezone(),
                 entity.isEmailNotifications(),

@@ -34,7 +34,9 @@ public class JwtTokenProvider {
     public String createToken(UUID user_id, UserRole role, UUID platform_id) {
         Instant now = Instant.now();
         Instant expires_at = now.plusSeconds(jwt_properties.getExpirationDays() * 24 * 3600);
+        String token_id = UUID.randomUUID().toString();
         var builder = Jwts.builder()
+                .id(token_id)
                 .subject(user_id.toString())
                 .claim("role", toV1Role(role))
                 .issuedAt(Date.from(now))
@@ -83,6 +85,14 @@ public class JwtTokenProvider {
     public UUID extractPlatformId(Claims claims) {
         String platform_id = claims.get("platformId", String.class);
         return platform_id == null || platform_id.isBlank() ? null : UUID.fromString(platform_id);
+    }
+
+    public String extractTokenId(Claims claims) {
+        return claims.getId();
+    }
+
+    public Instant extractExpiration(Claims claims) {
+        return claims.getExpiration().toInstant();
     }
 
     public static String toV1Role(UserRole role) {

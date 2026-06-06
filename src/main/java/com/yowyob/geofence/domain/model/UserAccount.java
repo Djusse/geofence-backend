@@ -14,6 +14,7 @@ public final class UserAccount extends GenericUser {
     private boolean active;
     private boolean suspended;
     private String suspension_reason;
+    private boolean email_verified;
     private String locale = "fr";
     private String timezone = "Europe/Paris";
     private boolean emailNotifications = true;
@@ -31,6 +32,7 @@ public final class UserAccount extends GenericUser {
             boolean active,
             boolean suspended,
             String suspension_reason,
+            boolean email_verified,
             String locale,
             String timezone,
             boolean emailNotifications,
@@ -43,6 +45,7 @@ public final class UserAccount extends GenericUser {
         this.active = active;
         this.suspended = suspended;
         this.suspension_reason = suspension_reason;
+        this.email_verified = email_verified;
         this.locale = locale != null ? locale : "fr";
         this.timezone = timezone != null ? timezone : "Europe/Paris";
         this.emailNotifications = emailNotifications;
@@ -75,6 +78,38 @@ public final class UserAccount extends GenericUser {
                 true,
                 false,
                 null,
+                true,
+                "fr",
+                "Europe/Paris",
+                true,
+                false,
+                "auto",
+                now,
+                now
+        );
+    }
+
+    public static UserAccount createPendingVerificationAccount(
+            String first_name,
+            String last_name,
+            String email,
+            String username,
+            String password_hash,
+            UserRole role
+    ) {
+        Instant now = Instant.now();
+        return new UserAccount(
+                UUID.randomUUID(),
+                first_name,
+                last_name,
+                email,
+                username,
+                password_hash,
+                role,
+                true,
+                false,
+                null,
+                false,
                 "fr",
                 "Europe/Paris",
                 true,
@@ -101,7 +136,7 @@ public final class UserAccount extends GenericUser {
             Instant created_at,
             Instant updated_at
     ) {
-        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, null, "fr", "Europe/Paris", true, false, "auto", created_at, updated_at);
+        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, null, true, "fr", "Europe/Paris", true, false, "auto", created_at, updated_at);
     }
 
     /**
@@ -126,7 +161,30 @@ public final class UserAccount extends GenericUser {
             Instant created_at,
             Instant updated_at
     ) {
-        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, suspension_reason, locale, timezone, emailNotifications, dailySummary, theme, created_at, updated_at);
+        return restoreAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, suspension_reason, true, locale, timezone, emailNotifications, dailySummary, theme, created_at, updated_at);
+    }
+
+    public static UserAccount restoreAccount(
+            UUID id,
+            String first_name,
+            String last_name,
+            String email,
+            String username,
+            String password_hash,
+            UserRole role,
+            boolean active,
+            boolean suspended,
+            String suspension_reason,
+            boolean email_verified,
+            String locale,
+            String timezone,
+            boolean emailNotifications,
+            boolean dailySummary,
+            String theme,
+            Instant created_at,
+            Instant updated_at
+    ) {
+        return new UserAccount(id, first_name, last_name, email, username, password_hash, role, active, suspended, suspension_reason, email_verified, locale, timezone, emailNotifications, dailySummary, theme, created_at, updated_at);
     }
 
     /**
@@ -160,6 +218,18 @@ public final class UserAccount extends GenericUser {
 
     public String suspensionReason() {
         return suspension_reason;
+    }
+
+    public boolean isEmailVerified() {
+        return email_verified;
+    }
+
+    public void markEmailVerified() {
+        this.email_verified = true;
+    }
+
+    public void markEmailUnverified() {
+        this.email_verified = false;
     }
 
     public String getLocale() {

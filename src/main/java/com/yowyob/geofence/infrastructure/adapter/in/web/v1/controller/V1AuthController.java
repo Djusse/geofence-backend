@@ -1,13 +1,14 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.application.service.V1JwtRevocationService;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.domain.port.in.CreatePlatformUseCase;
 import com.yowyob.geofence.domain.port.in.EnsurePersonalPlatformUseCase;
 import com.yowyob.geofence.domain.port.in.LoginUseCase;
+import com.yowyob.geofence.domain.port.in.ManageAuthTokensUseCase;
 import com.yowyob.geofence.domain.port.in.RegisterUserUseCase;
-import com.yowyob.geofence.domain.port.in.ResetPasswordUseCase;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponseAuthentificationV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponseInscriptionV1;
@@ -46,7 +47,8 @@ public class V1AuthController {
 
     private final LoginUseCase login_use_case;
     private final RegisterUserUseCase register_user_use_case;
-    private final ResetPasswordUseCase reset_password_use_case;
+    private final ManageAuthTokensUseCase manage_auth_tokens_use_case;
+    private final V1JwtRevocationService v1_jwt_revocation_service;
     private final CreatePlatformUseCase create_platform_use_case;
     private final EnsurePersonalPlatformUseCase ensure_personal_platform_use_case;
     private final V1PlatformContextService v1_platform_context_service;
@@ -56,7 +58,8 @@ public class V1AuthController {
     public V1AuthController(
             LoginUseCase login_use_case,
             RegisterUserUseCase register_user_use_case,
-            ResetPasswordUseCase reset_password_use_case,
+            ManageAuthTokensUseCase manage_auth_tokens_use_case,
+            V1JwtRevocationService v1_jwt_revocation_service,
             CreatePlatformUseCase create_platform_use_case,
             EnsurePersonalPlatformUseCase ensure_personal_platform_use_case,
             V1PlatformContextService v1_platform_context_service,
@@ -65,7 +68,8 @@ public class V1AuthController {
     ) {
         this.login_use_case = login_use_case;
         this.register_user_use_case = register_user_use_case;
-        this.reset_password_use_case = reset_password_use_case;
+        this.manage_auth_tokens_use_case = manage_auth_tokens_use_case;
+        this.v1_jwt_revocation_service = v1_jwt_revocation_service;
         this.create_platform_use_case = create_platform_use_case;
         this.ensure_personal_platform_use_case = ensure_personal_platform_use_case;
         this.v1_platform_context_service = v1_platform_context_service;
@@ -106,6 +110,9 @@ public class V1AuthController {
             create_platform_use_case.createPlatform(user.id(), platform_name, request.secteurActivite());
         }
 
+        manage_auth_tokens_use_case.markEmailUnverified(user.id());
+        manage_auth_tokens_use_case.issueEmailVerification(user.id());
+
         ReponseInscriptionV1 response = new ReponseInscriptionV1(
                 "Un email de vérification a été envoyé.",
                 false
@@ -115,6 +122,7 @@ public class V1AuthController {
 
     @PostMapping("/verify-email")
     public Mono<ResponseEntity<Map<String, Object>>> verifyEmail(@RequestBody Map<String, String> body) {
+        manage_auth_tokens_use_case.verifyEmail(body.get("token"));
         return Mono.just(ResponseEntity.ok(Map.of(
                 "message", "Email vérifié avec succès.",
                 "emailVerifie", true
@@ -123,11 +131,13 @@ public class V1AuthController {
 
     @PostMapping("/resend-verification")
     public Mono<ResponseEntity<Map<String, String>>> resendVerification(@RequestBody Map<String, String> body) {
+        manage_auth_tokens_use_case.resendEmailVerification(body.get("email"));
         return Mono.just(ResponseEntity.ok(Map.of("message", "Si le compte existe, un email a été envoyé.")));
     }
 
     @PostMapping("/mot-de-passe-oublie")
     public Mono<ResponseEntity<Map<String, String>>> forgotPassword(@RequestBody Map<String, String> body) {
+        manage_auth_tokens_use_case.requestPasswordReset(body.get("email"));
         return Mono.just(ResponseEntity.ok(Map.of("message", "Si le compte existe, un email a été envoyé.")));
     }
 
@@ -142,13 +152,24 @@ public class V1AuthController {
         if (nouveau == null || !nouveau.equals(confirmation)) {
             throw new IllegalArgumentException("Les mots de passe ne correspondent pas.");
         }
-        reset_password_use_case.resetPassword(token.trim(), nouveau);
+        manage_auth_tokens_use_case.resetPasswordWithToken(token.trim(), nouveau);
         return Mono.just(ResponseEntity.noContent().build());
     }
 
     @PostMapping("/logout")
     public Mono<ResponseEntity<Void>> logout(ServerWebExchange exchange) {
-        V1AuthenticationWebFilter.requireAuthentication(exchange);
+        String authorization = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (authorization != null && authorization.startsWith("Bearer ")) {
+            try {
+                var claims = jwt_token_provider.parseClaims(authorization.substring(7).trim());
+                v1_jwt_revocation_service.revoke(
+                        jwt_token_provider.extractTokenId(claims),
+                        jwt_token_provider.extractExpiration(claims)
+                );
+            } catch (Exception ignored) {
+                // logout remains idempotent
+            }
+        }
         return Mono.just(ResponseEntity.noContent().build());
     }
 

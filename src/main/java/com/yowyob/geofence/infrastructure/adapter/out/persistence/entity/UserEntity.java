@@ -53,6 +53,9 @@ public class UserEntity {
     @Column(name = "suspension_reason")
     private String suspension_reason;
 
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant created_at;
 
@@ -155,6 +158,14 @@ public class UserEntity {
 
     public void setSuspensionReason(String suspension_reason) {
         this.suspension_reason = suspension_reason;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
     }
 
     public Instant getCreatedAt() {

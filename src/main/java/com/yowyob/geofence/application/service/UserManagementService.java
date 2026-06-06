@@ -123,6 +123,10 @@ public class UserManagementService implements
             throw new SuspendedAccountException("Account is suspended.");
         }
 
+        if (!user_account.isEmailVerified()) {
+            throw new InactiveAccountException("Email non vérifié.");
+        }
+
         boolean password_matches = password_hasher_port.matches(raw_password, user_account.passwordHash());
         if (!password_matches) {
             throw new InvalidCredentialsException("Invalid email or password.");
