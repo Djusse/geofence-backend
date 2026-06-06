@@ -252,9 +252,23 @@ assert_http_code "$RESP_CODE" "403" || true
 
 section "6. LIEN MOBILE"
 
+EMULATOR_LINK="${MOBILE_LINK//localhost/10.0.2.2}"
+
 echo ""
 echo -e "${WHITE}Lien a coller dans l'app mobile :${NC}"
 echo -e "${CYAN}${MOBILE_LINK}${NC}"
+echo ""
+echo -e "${DIM}Emulateur Android (10.0.2.2) :${NC}"
+echo -e "${CYAN}${EMULATOR_LINK}${NC}"
+echo ""
+echo -e "${DIM}Variables Expo pour test local :${NC}"
+echo -e "  EXPO_PUBLIC_ALLOW_LOCAL_DEV_LINK=true"
+echo -e "  (copier .env.example vers .env puis relancer Expo)"
+echo ""
+echo -e "${DIM}Simulation curl (sans Expo) :${NC}"
+echo -e "  bash scripts/simulate-transmission.sh \\"
+echo -e "    \"${MOBILE_LINK}\" \\"
+echo -e "    ${PARAM_NUM_ID} ${PARAM_GEO_ID}"
 echo ""
 echo -e "${DIM}Parametres a mapper :${NC}"
 echo -e "  temperature → ${PARAM_NUM_ID}"
