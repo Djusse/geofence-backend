@@ -40,6 +40,10 @@ public class V1AuthenticationWebFilter implements WebFilter {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        if ("OPTIONS".equals(exchange.getRequest().getMethod().name())) {
+            return chain.filter(exchange);
+        }
+
         String path = exchange.getRequest().getPath().value();
         if (!path.startsWith("/v1")) {
             return chain.filter(exchange);
