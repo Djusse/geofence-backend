@@ -2,6 +2,7 @@ package com.yowyob.geofence.infrastructure.adapter.out.persistence.entity;
 
 import com.yowyob.geofence.domain.model.ParameterType;
 import jakarta.persistence.Column;
+import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 import jakarta.persistence.PrimaryKeyJoinColumn;
 import jakarta.persistence.Table;
@@ -18,6 +19,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "numeric_parameters")
+@DiscriminatorValue("NUMERIC")
 @PrimaryKeyJoinColumn(name = "id")
 public class NumericParameterEntity extends ParameterEntity {
 

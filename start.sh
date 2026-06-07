@@ -68,24 +68,30 @@ case "${1:-up}" in
         ;;
 esac
 
-REBUILD=()
+REBUILD=0
+NO_CACHE=0
 STREAM_LOGS=0
 for arg in "$@"; do
     case "$arg" in
-        --rebuild) REBUILD=(--build --no-cache) ;;
+        --rebuild) REBUILD=1; NO_CACHE=1 ;;
         --logs)    STREAM_LOGS=1 ;;
         up)        : ;;
         *)         warn "Argument ignore : $arg" ;;
     esac
 done
-# Default build behaviour (uses cache) when no explicit rebuild requested.
-if [ ${#REBUILD[@]} -eq 0 ]; then
-    REBUILD=(--build)
-fi
 
 # --- Launch ------------------------------------------------------------------
+if [ "$NO_CACHE" -eq 1 ]; then
+    info "Reconstruction forcee de l'image API (sans cache)..."
+    "${COMPOSE[@]}" build --no-cache api
+fi
+
 info "Construction et demarrage de la stack (base de donnees + API)..."
-"${COMPOSE[@]}" up -d "${REBUILD[@]}"
+UP_ARGS=(-d)
+if [ "$REBUILD" -eq 1 ] || [ "$NO_CACHE" -eq 0 ]; then
+    UP_ARGS+=(--build)
+fi
+"${COMPOSE[@]}" up "${UP_ARGS[@]}"
 
 info "Attente de la disponibilite de l'API sur ${API_URL} ..."
 ATTEMPTS=60

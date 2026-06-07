@@ -198,6 +198,12 @@ PARAM_GEO_ID=$(echo "$RESP_BODY" | jq -r ".id")
 
 section "3. PING + INGESTION (contrat mobile)"
 
+NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+TS_NUM=$(date -u -d "3 minutes ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -v-3M +"%Y-%m-%dT%H:%M:%SZ")
+TS_GEO=$(date -u -d "2 minutes ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -v-2M +"%Y-%m-%dT%H:%M:%SZ")
+TS_LOT_NUM=$(date -u -d "1 minute ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -v-1M +"%Y-%m-%dT%H:%M:%SZ")
+TS_LOT_GEO="$NOW"
+
 test_header "Ping connectivite" "GET /v1/mesures/{id}/ping"
 do_get "${PING_URL}"
 assert_http_code "$RESP_CODE" "200" || true
@@ -207,7 +213,7 @@ test_header "Ingestion numerique" "POST /v1/mesures/{id}"
 do_post "${INGEST_URL}" "{
   \"parametreId\": \"${PARAM_NUM_ID}\",
   \"valeur\": 24.5,
-  \"timestamp\": \"2026-06-06T10:30:00.000Z\",
+  \"timestamp\": \"${TS_NUM}\",
   \"metadonnees\": { \"plateforme\": \"android\", \"version\": \"1.0.0\" }
 }"
 assert_http_code "$RESP_CODE" "200" || true
@@ -217,7 +223,7 @@ test_header "Ingestion geospatiale (lat/lng)" "POST /v1/mesures/{id}"
 do_post "${INGEST_URL}" "{
   \"parametreId\": \"${PARAM_GEO_ID}\",
   \"valeur\": { \"lat\": 48.8566, \"lng\": 2.3522 },
-  \"timestamp\": \"2026-06-06T10:31:00.000Z\"
+  \"timestamp\": \"${TS_GEO}\"
 }"
 assert_http_code "$RESP_CODE" "200" || true
 assert_json_field "$RESP_BODY" "accepte" "true" || true
@@ -229,12 +235,12 @@ do_post "${LOT_URL}" "{
     {
       \"parametreId\": \"${PARAM_NUM_ID}\",
       \"valeur\": 25.0,
-      \"timestamp\": \"2026-06-06T10:32:00.000Z\"
+      \"timestamp\": \"${TS_LOT_NUM}\"
     },
     {
       \"parametreId\": \"${PARAM_GEO_ID}\",
       \"valeur\": { \"lat\": 48.86, \"lng\": 2.35 },
-      \"timestamp\": \"2026-06-06T10:33:00.000Z\"
+      \"timestamp\": \"${TS_LOT_GEO}\"
     }
   ]
 }"
@@ -243,8 +249,8 @@ assert_json_field "$RESP_BODY" "accepte" "2" || true
 
 section "4. VERIFICATION HISTORIQUE (JWT)"
 
-NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 START=$(date -u -d "1 hour ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -v-1H +"%Y-%m-%dT%H:%M:%SZ")
+NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
 test_header "Historique mesures numeriques" "GET /v1/objets/{id}/mesures"
 do_get "${V1}/objets/${OBJECT_ID}/mesures?parametreId=${PARAM_NUM_ID}&dateDebut=${START}&dateFin=${NOW}" "$JWT"
