@@ -4,8 +4,10 @@ import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.mapper.UserPersistenceMapper;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -66,6 +68,18 @@ public class UserPersistenceAdapter implements UserPersistencePort {
     @Override
     public List<UserAccount> findAllByRole(UserRole role) {
         return user_jpa_repository.findAllByRole(role).stream()
+                .map(UserPersistenceMapper::toDomain)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public long countByRoleCreatedBetween(UserRole role, Instant from, Instant to) {
+        return user_jpa_repository.countByRoleAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(role, from, to);
+    }
+
+    @Override
+    public List<UserAccount> findRecentByRole(UserRole role, int limit) {
+        return user_jpa_repository.findByRoleOrderByCreatedAtDesc(role, PageRequest.of(0, limit)).stream()
                 .map(UserPersistenceMapper::toDomain)
                 .collect(Collectors.toList());
     }

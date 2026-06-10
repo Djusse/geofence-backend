@@ -80,12 +80,36 @@ public class V1ScheduledReportService {
     }
 
     private void notifyScheduled(ScheduledReport report) {
-        email_sender_port.send(
+        String textFallback = "Votre rapport \"" + report.titre() + "\" a été planifié (fréquence "
+                + report.frequence() + ", format " + report.format() + "). "
+                + "Prochain envoi prévu : " + report.prochainEnvoiAt() + ".";
+
+        String htmlContent = """
+            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0;">
+                <table style="width: 100%%; border-collapse: collapse; font-size: 14px;">
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0; width: 40%%;">Titre</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0;">%s</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0;">Portée</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0;">%s</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0;">Fréquence</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0; text-transform: capitalize;">%s</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0;">Format</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0; text-transform: uppercase;">%s</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939;">Prochain envoi</td><td style="padding: 8px 0; color: #475569;">%s</td></tr>
+                </table>
+            </div>
+            """.formatted(report.titre(), report.portee(), report.frequence(), report.format(), report.prochainEnvoiAt());
+
+        String htmlBody = EmailTemplateHelper.buildHtmlEmail(
+                "Rapport planifié : " + report.titre(),
+                "Confirmation de planification",
+                "Votre rapport planifié a été configuré avec succès.",
+                htmlContent,
+                "Accéder au tableau de bord",
+                "http://localhost:3000/"
+        );
+
+        email_sender_port.sendHtml(
                 report.emailDestinataire(),
                 "Rapport planifié : " + report.titre(),
-                "Votre rapport \"" + report.titre() + "\" a été planifié (fréquence "
-                        + report.frequence() + ", format " + report.format() + "). "
-                        + "Prochain envoi prévu : " + report.prochainEnvoiAt() + "."
+                htmlBody,
+                textFallback
         );
     }
 

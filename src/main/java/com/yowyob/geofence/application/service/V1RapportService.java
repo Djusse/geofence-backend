@@ -38,6 +38,8 @@ import java.util.UUID;
 @Service
 public class V1RapportService {
 
+    private static final Set<String> PORTEES_VALIDES = Set.of("objet", "utilisateur", "plateforme", "global");
+
     private final V1ExportService v1_export_service;
     private final V1PlatformContextService v1_platform_context_service;
     private final ManagePlatformObjectUseCase manage_platform_object_use_case;
@@ -71,6 +73,8 @@ public class V1RapportService {
         if (portee == null || portee.isBlank()) {
             throw new IllegalArgumentException("portee est requis.");
         }
+        validatePortee(portee, role);
+
         PlageDateV1 plage = V1RequestParsing.parsePlageDate(body, "plageDate");
         List<UUID> parametre_ids = V1RequestParsing.parseUuidList(body.get("parametreIds"), "parametreIds");
         List<UUID> objet_ids = V1RequestParsing.parseUuidList(body.get("objetIds"), "objetIds");
@@ -78,24 +82,27 @@ public class V1RapportService {
         boolean inclure_series = V1RequestParsing.boolOrDefault(body, "inclureSeries", true);
         boolean inclure_alertes = V1RequestParsing.boolOrDefault(body, "inclureAlertes", true);
 
-        UUID platform_id = v1_platform_context_service.resolvePlatformId(user_id, role, jwt_platform_id);
+        List<UUID> platform_ids = v1_export_service.resolvePlatformIdsForPortee(
+                user_id, role, jwt_platform_id, portee
+        );
         List<LigneExportMesureV1> mesures = v1_export_service.collectMesures(
-                user_id, role, jwt_platform_id, parametre_ids, objet_ids, plage, true
+                user_id, role, jwt_platform_id, portee, parametre_ids, objet_ids, plage, true
         );
 
-        Set<UUID> object_ids = new HashSet<>();
-        mesures.forEach(ligne -> object_ids.add(UUID.fromString(ligne.objetId())));
+        int objets_concernes = countObjectsInScope(platform_ids, objet_ids);
+
+        AlertFilter alert_filter = buildAlertFilter(portee, platform_ids, user_id, role, plage);
 
         StatistiquesResumeRapportV1 statistiques = inclure_statistiques
-                ? buildStatistiques(mesures, object_ids, platform_id, user_id, role, plage, inclure_alertes)
+                ? buildStatistiques(mesures, objets_concernes, alert_filter, platform_ids, portee, inclure_alertes)
                 : emptyStats();
 
         List<SerieRapportV1> series = inclure_series
-                ? buildSeries(user_id, role, jwt_platform_id, parametre_ids, objet_ids, plage)
+                ? buildSeries(platform_ids, parametre_ids, objet_ids, plage)
                 : null;
 
         List<AlerteResumeRapportV1> alertes_resume = inclure_alertes
-                ? buildAlertesResume(platform_id, user_id, role, plage)
+                ? buildAlertesResume(alert_filter, platform_ids, portee)
                 : null;
 
         String titre = V1RequestParsing.stringOrNull(body, "titre");
@@ -115,13 +122,66 @@ public class V1RapportService {
         );
     }
 
-    private StatistiquesResumeRapportV1 buildStatistiques(
-            List<LigneExportMesureV1> mesures,
-            Set<UUID> object_ids,
-            UUID platform_id,
+    private static void validatePortee(String portee, UserRole role) {
+        if (!PORTEES_VALIDES.contains(portee)) {
+            throw new IllegalArgumentException("portee invalide: " + portee);
+        }
+        if ("global".equals(portee) && role != UserRole.SUPER_ADMIN) {
+            throw new IllegalArgumentException("Portée globale réservée au super administrateur.");
+        }
+        if (role == UserRole.SUPER_ADMIN && !Set.of("global", "plateforme").contains(portee)) {
+            throw new IllegalArgumentException("Portée non autorisée pour le super administrateur.");
+        }
+    }
+
+    private int countObjectsInScope(List<UUID> platform_ids, List<UUID> objet_ids) {
+        Set<UUID> object_ids = new HashSet<>();
+        for (UUID platform_id : platform_ids) {
+            for (PlatformObject object : manage_platform_object_use_case.listObjects(platform_id)) {
+                if (!objet_ids.isEmpty() && !objet_ids.contains(object.id())) {
+                    continue;
+                }
+                object_ids.add(object.id());
+            }
+        }
+        return object_ids.size();
+    }
+
+    private AlertFilter buildAlertFilter(
+            String portee,
+            List<UUID> platform_ids,
             UUID user_id,
             UserRole role,
-            PlageDateV1 plage,
+            PlageDateV1 plage
+    ) {
+        UUID platform_id = switch (portee) {
+            case "global" -> null;
+            case "plateforme" -> platform_ids.size() == 1 ? platform_ids.get(0) : null;
+            default -> v1_platform_context_service.resolvePlatformId(user_id, role, platform_ids.isEmpty() ? null : platform_ids.get(0));
+        };
+        UUID owner_user_id = "utilisateur".equals(portee) || "objet".equals(portee) ? user_id : null;
+        UserRole owner_type = owner_user_id != null ? role : null;
+        return new AlertFilter(
+                platform_id,
+                owner_user_id,
+                owner_type,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                plage.debut(),
+                plage.fin()
+        );
+    }
+
+    private StatistiquesResumeRapportV1 buildStatistiques(
+            List<LigneExportMesureV1> mesures,
+            int objets_concernes,
+            AlertFilter alert_filter,
+            List<UUID> platform_ids,
+            String portee,
             boolean inclure_alertes
     ) {
         DoubleSummaryStatistics stats = mesures.stream()
@@ -130,19 +190,41 @@ public class V1RapportService {
                 .filter(value -> value != null)
                 .mapToDouble(Double::doubleValue)
                 .summaryStatistics();
-        long alertes = inclure_alertes
-                ? manage_alerts_use_case.summary(new AlertFilter(
-                platform_id, user_id, role, null, null, null, null, null, null,
-                plage.debut(), plage.fin()
-        )).total()
-                : 0;
+        long alertes = inclure_alertes ? countAlerts(alert_filter, platform_ids, portee) : 0;
         return new StatistiquesResumeRapportV1(
                 mesures.size(),
                 alertes,
-                object_ids.size(),
+                objets_concernes,
                 stats.getCount() == 0 ? null : stats.getAverage(),
                 stats.getCount() == 0 ? null : stats.getMin(),
                 stats.getCount() == 0 ? null : stats.getMax()
+        );
+    }
+
+    private long countAlerts(AlertFilter alert_filter, List<UUID> platform_ids, String portee) {
+        if ("plateforme".equals(portee) && platform_ids.size() > 1) {
+            return platform_ids.stream()
+                    .mapToLong(platform_id -> manage_alerts_use_case.summary(
+                            withPlatform(alert_filter, platform_id)
+                    ).total())
+                    .sum();
+        }
+        return manage_alerts_use_case.summary(alert_filter).total();
+    }
+
+    private static AlertFilter withPlatform(AlertFilter filter, UUID platform_id) {
+        return new AlertFilter(
+                platform_id,
+                filter.ownerUserId(),
+                filter.ownerType(),
+                filter.objectId(),
+                filter.parameterId(),
+                filter.status(),
+                filter.ruleType(),
+                filter.severity(),
+                filter.channel(),
+                filter.from(),
+                filter.to()
         );
     }
 
@@ -162,15 +244,12 @@ public class V1RapportService {
     }
 
     private List<SerieRapportV1> buildSeries(
-            UUID user_id,
-            UserRole role,
-            UUID jwt_platform_id,
+            List<UUID> platform_ids,
             List<UUID> parametre_ids,
             List<UUID> objet_ids,
             PlageDateV1 plage
     ) {
         List<SerieRapportV1> series = new ArrayList<>();
-        List<UUID> platform_ids = resolvePlatformIds(user_id, role, jwt_platform_id);
         List<ObjectParameter> parameters = resolveParameters(platform_ids, parametre_ids, objet_ids);
         for (ObjectParameter parameter : parameters) {
             if (parameter.parameter_type() != ParameterType.NUMERIC) {
@@ -219,32 +298,27 @@ public class V1RapportService {
     }
 
     private List<AlerteResumeRapportV1> buildAlertesResume(
-            UUID platform_id,
-            UUID user_id,
-            UserRole role,
-            PlageDateV1 plage
+            AlertFilter filter,
+            List<UUID> platform_ids,
+            String portee
     ) {
-        AlertFilter filter = new AlertFilter(
-                platform_id, user_id, role, null, null, null, null, null, null,
-                plage.debut(), plage.fin()
-        );
         Map<String, Long> counts = new LinkedHashMap<>();
-        for (Alert alert : manage_alerts_use_case.list(filter, 0, 10_000)) {
-            String severite = V1Mapper.toSeveriteV1(alert.severity());
-            counts.merge(severite, 1L, Long::sum);
+        if ("plateforme".equals(portee) && platform_ids.size() > 1) {
+            for (UUID platform_id : platform_ids) {
+                mergeAlertCounts(counts, manage_alerts_use_case.list(withPlatform(filter, platform_id), 0, 10_000));
+            }
+        } else {
+            mergeAlertCounts(counts, manage_alerts_use_case.list(filter, 0, 10_000));
         }
         return counts.entrySet().stream()
                 .map(entry -> new AlerteResumeRapportV1(entry.getKey(), entry.getValue()))
                 .toList();
     }
 
-    private List<UUID> resolvePlatformIds(UUID user_id, UserRole role, UUID jwt_platform_id) {
-        if (role == UserRole.INDIVIDUAL) {
-            return List.of(v1_platform_context_service.ensurePersonalPlatform(user_id).id());
+    private static void mergeAlertCounts(Map<String, Long> counts, List<Alert> alerts) {
+        for (Alert alert : alerts) {
+            String severite = V1Mapper.toSeveriteV1(alert.severity());
+            counts.merge(severite, 1L, Long::sum);
         }
-        if (jwt_platform_id != null) {
-            return List.of(jwt_platform_id);
-        }
-        return List.of(v1_platform_context_service.resolvePlatformId(user_id, role, jwt_platform_id));
     }
 }

@@ -17,4 +17,7 @@ public interface AlertStatePersistencePort {
     Optional<AlertEvaluationState> find(UUID parameterId, RuleType ruleType);
 
     void save(UUID parameterId, RuleType ruleType, AlertEvaluationState state);
+
+    /** Delete all alert states for a given parameter (used on parameter deletion). */
+    void deleteAllByParameterId(UUID parameterId);
 }

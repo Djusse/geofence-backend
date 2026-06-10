@@ -118,6 +118,21 @@ public final class ScheduledReport {
         );
     }
 
+    public ScheduledReport withNextSendAt(Instant next_send) {
+        return new ScheduledReport(
+                id,
+                user_id,
+                titre,
+                portee,
+                frequence,
+                format,
+                email_destinataire,
+                est_actif,
+                next_send,
+                created_at
+        );
+    }
+
     public UUID id() { return id; }
     public UUID userId() { return user_id; }
     public String titre() { return titre; }

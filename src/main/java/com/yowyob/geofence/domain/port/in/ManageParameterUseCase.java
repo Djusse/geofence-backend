@@ -24,4 +24,5 @@ public interface ManageParameterUseCase {
     ObjectParameter updateParameterValue(UUID platform_id, UUID object_id, UUID parameter_id, String last_value);
     Optional<ObjectParameter> getParameter(UUID platform_id, UUID object_id, UUID parameter_id);
     List<ObjectParameter> listParameters(UUID platform_id, UUID object_id, ParameterType parameter_type);
+    void deleteParameter(UUID platform_id, UUID object_id, UUID parameter_id);
 }

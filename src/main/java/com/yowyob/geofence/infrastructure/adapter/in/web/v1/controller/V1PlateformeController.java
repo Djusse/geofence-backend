@@ -3,6 +3,7 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yowyob.geofence.application.service.ObjectTemplateService;
+import com.yowyob.geofence.application.service.V1DashboardQueryService;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.application.service.V1PlatformStatsService;
 import com.yowyob.geofence.application.service.V1PlansCatalog;
@@ -19,6 +20,7 @@ import com.yowyob.geofence.domain.port.in.ManagePlatformApiKeyUseCase;
 import com.yowyob.geofence.domain.port.in.ManageWebhookUseCase;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.domain.port.out.WebhookDeliveryPersistencePort;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.AppareilInactifV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.CleApiPlateformeV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ConfigurationWebhookEtendueV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.LivraisonWebhookV1;
@@ -37,6 +39,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
@@ -67,6 +70,7 @@ public class V1PlateformeController {
     private final ManageWebhookUseCase manage_webhook_use_case;
     private final V1WebhookExtendedSettings v1_webhook_extended_settings;
     private final V1PlatformStatsService v1_platform_stats_service;
+    private final V1DashboardQueryService v1_dashboard_query_service;
     private final WebhookDeliveryPersistencePort webhook_delivery_persistence_port;
     private final ObjectMapper object_mapper = new ObjectMapper();
 
@@ -81,6 +85,7 @@ public class V1PlateformeController {
             ManageWebhookUseCase manage_webhook_use_case,
             V1WebhookExtendedSettings v1_webhook_extended_settings,
             V1PlatformStatsService v1_platform_stats_service,
+            V1DashboardQueryService v1_dashboard_query_service,
             WebhookDeliveryPersistencePort webhook_delivery_persistence_port
     ) {
         this.v1_platform_context_service = v1_platform_context_service;
@@ -93,6 +98,7 @@ public class V1PlateformeController {
         this.manage_webhook_use_case = manage_webhook_use_case;
         this.v1_webhook_extended_settings = v1_webhook_extended_settings;
         this.v1_platform_stats_service = v1_platform_stats_service;
+        this.v1_dashboard_query_service = v1_dashboard_query_service;
         this.webhook_delivery_persistence_port = webhook_delivery_persistence_port;
     }
 
@@ -117,6 +123,17 @@ public class V1PlateformeController {
     public Mono<ResponseEntity<StatistiquesOrganisationV1>> stats(ServerWebExchange exchange) {
         UUID platform_id = requirePlatform(exchange).id();
         return Mono.just(ResponseEntity.ok(v1_platform_stats_service.computeOrganisationStats(platform_id)));
+    }
+
+    @GetMapping("/appareils-inactifs")
+    public Mono<ResponseEntity<List<AppareilInactifV1>>> listInactiveDevices(
+            ServerWebExchange exchange,
+            @RequestParam(required = false) Integer limite
+    ) {
+        UUID platform_id = requirePlatform(exchange).id();
+        return Mono.just(ResponseEntity.ok(
+                v1_dashboard_query_service.listInactiveDevices(platform_id, limite)
+        ));
     }
 
     @GetMapping("/templates")

@@ -77,6 +77,11 @@ public class AlertPersistenceAdapter implements AlertPersistencePort {
         repository.deleteById(id);
     }
 
+    @Override
+    public void deleteAllByParameterId(UUID parameterId) {
+        repository.deleteAllByParameterId(parameterId);
+    }
+
     private Specification<AlertEntity> toSpecification(AlertFilter f) {
         AlertFilter filter = f == null ? AlertFilter.empty() : f;
         return (root, query, cb) -> {

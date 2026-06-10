@@ -16,4 +16,8 @@ public interface SubscriptionPersistencePort {
     Subscription save(Subscription subscription);
     Optional<Subscription> findActiveByUserId(UUID userId);
     List<Subscription> findAllByUserId(UUID userId);
+
+    List<Subscription> findAllActive();
+
+    List<Subscription> findAllOrderByCreatedAtAsc();
 }

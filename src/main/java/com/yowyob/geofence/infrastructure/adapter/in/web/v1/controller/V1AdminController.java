@@ -1,12 +1,17 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.application.service.V1ChiffreAffairesService;
 import com.yowyob.geofence.application.service.V1AdminQueryService;
+import com.yowyob.geofence.application.service.V1DashboardQueryService;
 import com.yowyob.geofence.application.service.V1PlatformStatsService;
 import com.yowyob.geofence.application.service.V1PlansCatalog;
+import com.yowyob.geofence.application.service.V1SystemAlertService;
 import com.yowyob.geofence.application.service.V1SystemSettingsService;
 import com.yowyob.geofence.domain.port.in.ManageAdminUsersUseCase;
 import com.yowyob.geofence.domain.port.in.UpdatePlatformUseCase;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.AlerteSystemeV1;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ChiffreAffairesV1;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.InscriptionRecenteV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.CompteParticulierV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ComptePlateformeV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ParametresSystemeV1;
@@ -24,6 +29,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
@@ -49,6 +55,9 @@ public class V1AdminController {
     private final V1PlatformStatsService v1_platform_stats_service;
     private final V1PlansCatalog v1_plans_catalog;
     private final V1SystemSettingsService v1_system_settings_service;
+    private final V1SystemAlertService v1_system_alert_service;
+    private final V1ChiffreAffairesService v1_chiffre_affaires_service;
+    private final V1DashboardQueryService v1_dashboard_query_service;
 
     public V1AdminController(
             V1AdminQueryService v1_admin_query_service,
@@ -56,7 +65,10 @@ public class V1AdminController {
             UpdatePlatformUseCase update_platform_use_case,
             V1PlatformStatsService v1_platform_stats_service,
             V1PlansCatalog v1_plans_catalog,
-            V1SystemSettingsService v1_system_settings_service
+            V1SystemSettingsService v1_system_settings_service,
+            V1SystemAlertService v1_system_alert_service,
+            V1ChiffreAffairesService v1_chiffre_affaires_service,
+            V1DashboardQueryService v1_dashboard_query_service
     ) {
         this.v1_admin_query_service = v1_admin_query_service;
         this.manage_admin_users_use_case = manage_admin_users_use_case;
@@ -64,6 +76,9 @@ public class V1AdminController {
         this.v1_platform_stats_service = v1_platform_stats_service;
         this.v1_plans_catalog = v1_plans_catalog;
         this.v1_system_settings_service = v1_system_settings_service;
+        this.v1_system_alert_service = v1_system_alert_service;
+        this.v1_chiffre_affaires_service = v1_chiffre_affaires_service;
+        this.v1_dashboard_query_service = v1_dashboard_query_service;
     }
 
     @GetMapping("/plateformes")
@@ -131,13 +146,28 @@ public class V1AdminController {
     @GetMapping("/alertes-systeme")
     public Mono<ResponseEntity<List<AlerteSystemeV1>>> listSystemAlerts(ServerWebExchange exchange) {
         requireSuperAdmin(exchange);
-        return Mono.just(ResponseEntity.ok(List.of()));
+        return Mono.just(ResponseEntity.ok(v1_system_alert_service.listAndEvaluate()));
     }
 
     @GetMapping("/statistiques")
     public Mono<ResponseEntity<StatistiquesGlobalesV1>> globalStats(ServerWebExchange exchange) {
         requireSuperAdmin(exchange);
         return Mono.just(ResponseEntity.ok(v1_platform_stats_service.computeGlobalStats()));
+    }
+
+    @GetMapping("/inscriptions-recentes")
+    public Mono<ResponseEntity<List<InscriptionRecenteV1>>> recentRegistrations(
+            ServerWebExchange exchange,
+            @RequestParam(required = false) Integer limite
+    ) {
+        requireSuperAdmin(exchange);
+        return Mono.just(ResponseEntity.ok(v1_dashboard_query_service.listRecentRegistrations(limite)));
+    }
+
+    @GetMapping("/chiffre-affaires")
+    public Mono<ResponseEntity<ChiffreAffairesV1>> revenue(ServerWebExchange exchange) {
+        requireSuperAdmin(exchange);
+        return Mono.just(ResponseEntity.ok(v1_chiffre_affaires_service.computeRevenue()));
     }
 
     @GetMapping("/plans")

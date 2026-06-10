@@ -27,4 +27,7 @@ public interface AlertPersistencePort {
     long countByFilterAndStatus(AlertFilter filter, AlertStatus status);
 
     void deleteById(UUID id);
+
+    /** Delete all alerts for a given parameter (used on parameter deletion). */
+    void deleteAllByParameterId(UUID parameterId);
 }

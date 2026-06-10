@@ -12,6 +12,10 @@ import jakarta.validation.constraints.NotBlank;
 public record RequeteConnexionV1(
         @NotBlank @Email String email,
         @NotBlank String motDePasse,
-        boolean seRappelerDeMoi
+        Boolean seRappelerDeMoi  // Nullable to match frontend optional field
 ) {
+    // Helper method with different name to avoid conflict with record accessor
+    public boolean doitSeRappeler() {
+        return seRappelerDeMoi != null && seRappelerDeMoi;
+    }
 }

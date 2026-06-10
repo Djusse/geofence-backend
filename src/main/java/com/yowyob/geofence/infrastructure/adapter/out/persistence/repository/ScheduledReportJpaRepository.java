@@ -20,4 +20,6 @@ public interface ScheduledReportJpaRepository extends JpaRepository<ScheduledRep
     Optional<ScheduledReportEntity> findByIdAndUserId(UUID id, UUID userId);
 
     void deleteByIdAndUserId(UUID id, UUID userId);
+
+    List<ScheduledReportEntity> findAllByEstActifTrueAndProchainEnvoiAtLessThanEqual(java.time.Instant now);
 }

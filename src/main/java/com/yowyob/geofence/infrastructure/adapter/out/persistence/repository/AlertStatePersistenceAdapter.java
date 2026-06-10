@@ -36,4 +36,9 @@ public class AlertStatePersistenceAdapter implements AlertStatePersistencePort {
     public void save(UUID parameterId, RuleType ruleType, AlertEvaluationState state) {
         repository.save(new AlertStateEntity(parameterId, ruleType, state, Instant.now()));
     }
+
+    @Override
+    public void deleteAllByParameterId(UUID parameterId) {
+        repository.deleteAllByParameterId(parameterId);
+    }
 }

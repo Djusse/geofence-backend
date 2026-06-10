@@ -15,8 +15,8 @@ public record StatistiquesGlobalesV1(
         long mesuresAujourdhui,
         long alertesAujourdhui,
         long comptesSuspendus,
-        List<Object> croissanceInscriptions30j,
+        List<CroissanceInscriptionV1> croissanceInscriptions30j,
         List<TendanceJournaliereV1> volumeMesures30j,
-        List<Object> repartitionPlans
+        List<RepartitionPlanV1> repartitionPlans
 ) {
 }

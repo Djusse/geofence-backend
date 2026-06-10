@@ -21,4 +21,6 @@ public interface ScheduledReportPersistencePort {
     Optional<ScheduledReport> findByIdAndUserId(UUID report_id, UUID user_id);
 
     void deleteByIdAndUserId(UUID report_id, UUID user_id);
+
+    List<ScheduledReport> findAllActiveDueBefore(java.time.Instant now);
 }

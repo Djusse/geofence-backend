@@ -67,4 +67,9 @@ public class ParameterPersistenceAdapter implements ParameterPersistencePort {
     public long countByObjectIdAndType(UUID object_id, ParameterType parameter_type) {
         return parameter_jpa_repository.countByObjectIdAndParameterType(object_id, parameter_type);
     }
+
+    @Override
+    public void deleteById(UUID id) {
+        parameter_jpa_repository.deleteById(id);
+    }
 }

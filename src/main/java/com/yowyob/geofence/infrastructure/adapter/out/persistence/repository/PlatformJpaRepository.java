@@ -1,9 +1,11 @@
 package com.yowyob.geofence.infrastructure.adapter.out.persistence.repository;
 
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.PlatformEntity;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,4 +22,8 @@ public interface PlatformJpaRepository extends JpaRepository<PlatformEntity, UUI
     List<PlatformEntity> findAllByDeveloperId(UUID developerId);
     long countByDeveloperId(UUID developerId);
     long countByDeveloperIdAndActive(UUID developerId, boolean active);
+
+    long countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant from, Instant to);
+
+    List<PlatformEntity> findByOrderByCreatedAtDesc(Pageable pageable);
 }

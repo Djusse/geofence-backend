@@ -21,4 +21,8 @@ public interface SubscriptionJpaRepository extends JpaRepository<SubscriptionEnt
     Optional<SubscriptionEntity> findActiveByUserId(@Param("userId") UUID userId);
 
     List<SubscriptionEntity> findAllByUserId(UUID userId);
+
+    List<SubscriptionEntity> findAllByActiveTrue();
+
+    List<SubscriptionEntity> findAllByOrderByCreatedAtAsc();
 }

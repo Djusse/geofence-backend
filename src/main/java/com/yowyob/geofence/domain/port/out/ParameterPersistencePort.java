@@ -20,4 +20,5 @@ public interface ParameterPersistencePort {
     List<ObjectParameter> findAllByObjectIdAndType(UUID object_id, ParameterType parameter_type);
     long countByObjectId(UUID object_id);
     long countByObjectIdAndType(UUID object_id, ParameterType parameter_type);
+    void deleteById(UUID id);
 }

@@ -129,6 +129,13 @@ public class ParameterService implements ManageParameterUseCase {
         return parameter_persistence_port.findAllByObjectIdAndType(object_id, parameter_type);
     }
 
+    @Override
+    public void deleteParameter(UUID platform_id, UUID object_id, UUID parameter_id) {
+        requireParameterOnObject(platform_id, object_id, parameter_id);
+        parameter_persistence_port.deleteById(parameter_id);
+        parameter_cache_service.refreshObjectParameters(object_id);
+    }
+
     private PlatformObject requireObjectOnPlatform(UUID platform_id, UUID object_id) {
         PlatformObject object = object_persistence_port.findById(object_id)
                 .orElseThrow(() -> new PlatformObjectNotFoundException("Object not found: " + object_id));

@@ -53,4 +53,11 @@ public class ScheduledReportPersistenceAdapter implements ScheduledReportPersist
     public void deleteByIdAndUserId(UUID report_id, UUID user_id) {
         scheduled_report_jpa_repository.deleteByIdAndUserId(report_id, user_id);
     }
+
+    @Override
+    public List<ScheduledReport> findAllActiveDueBefore(java.time.Instant now) {
+        return scheduled_report_jpa_repository.findAllByEstActifTrueAndProchainEnvoiAtLessThanEqual(now).stream()
+                .map(scheduled_report_persistence_mapper::toDomain)
+                .toList();
+    }
 }

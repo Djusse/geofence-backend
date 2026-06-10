@@ -1,6 +1,17 @@
 spring:
   application:
     name: geofence
+  mail:
+    host: ${GEOFENCE_MAIL_HOST:smtp.gmail.com}
+    port: ${GEOFENCE_MAIL_PORT:587}
+    username: ${GEOFENCE_MAIL_USERNAME:maternicareiot@gmail.com}
+    password: ${GEOFENCE_MAIL_PASSWORD:dxtafenfprvykjxj}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
   datasource:
     url: ${GEOFENCE_DB_URL:jdbc:postgresql://localhost:5432/geofence}
     driver-class-name: org.postgresql.Driver
@@ -13,6 +24,11 @@ spring:
     properties:
       hibernate:
         format_sql: false
+        # Force Hibernate to use UTC for all JDBC timestamps so that
+        # TIMESTAMPTZ values stored in PostgreSQL are never offset by the
+        # JVM's local timezone when read back (prevents spurious expiry).
+        jdbc:
+          time_zone: UTC
     show-sql: false
   flyway:
     enabled: true
@@ -53,3 +69,5 @@ geofence:
     allowed-content-types: []
   cors:
     allowed-origins: ${GEOFENCE_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+  system-alerts:
+    poll-interval-ms: 60000

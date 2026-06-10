@@ -27,4 +27,10 @@ public interface ParameterMeasurementPersistencePort {
 
     /** Measurements for a parameter within a time range, oldest first (history). */
     List<ParameterMeasurement> findByParameterIdBetween(UUID parameterId, Instant from, Instant to);
+
+    /** Sum of {@code occurrence_count} for all measurements in {@code [from, to)} UTC. */
+    long sumOccurrenceCountBetween(Instant from, Instant to);
+
+    /** Delete all measurements for a given parameter (used on parameter deletion). */
+    void deleteAllByParameterId(UUID parameterId);
 }

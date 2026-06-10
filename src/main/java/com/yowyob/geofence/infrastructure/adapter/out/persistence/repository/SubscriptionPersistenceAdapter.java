@@ -45,4 +45,18 @@ public class SubscriptionPersistenceAdapter implements SubscriptionPersistencePo
                 .map(SubscriptionPersistenceMapper::toDomain)
                 .collect(Collectors.toList());
     }
+
+    @Override
+    public List<Subscription> findAllActive() {
+        return repository.findAllByActiveTrue().stream()
+                .map(SubscriptionPersistenceMapper::toDomain)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<Subscription> findAllOrderByCreatedAtAsc() {
+        return repository.findAllByOrderByCreatedAtAsc().stream()
+                .map(SubscriptionPersistenceMapper::toDomain)
+                .collect(Collectors.toList());
+    }
 }

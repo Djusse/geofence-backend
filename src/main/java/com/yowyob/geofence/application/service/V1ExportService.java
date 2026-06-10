@@ -93,12 +93,13 @@ public class V1ExportService {
             UUID user_id,
             UserRole role,
             UUID jwt_platform_id,
+            String portee,
             List<UUID> parametre_ids,
             List<UUID> objet_ids,
             PlageDateV1 plage,
             boolean inclure_metadonnees
     ) {
-        List<UUID> platform_ids = resolvePlatformIds(user_id, role, jwt_platform_id);
+        List<UUID> platform_ids = resolvePlatformIdsForPortee(user_id, role, jwt_platform_id, portee);
         List<LigneExportMesureV1> lignes = new ArrayList<>();
         List<UUID> parameter_filter = parametre_ids == null || parametre_ids.isEmpty()
                 ? List.of()
@@ -152,6 +153,38 @@ public class V1ExportService {
             }
         }
         throw new IllegalArgumentException("Objet inaccessible: " + object_id);
+    }
+
+    List<UUID> resolvePlatformIdsForPortee(
+            UUID user_id,
+            UserRole role,
+            UUID jwt_platform_id,
+            String portee
+    ) {
+        if ("global".equals(portee)) {
+            if (role != UserRole.SUPER_ADMIN) {
+                throw new IllegalArgumentException("Portée globale réservée au super administrateur.");
+            }
+            return platform_persistence_port.findAll().stream().map(Platform::id).toList();
+        }
+        if (role == UserRole.SUPER_ADMIN) {
+            if ("plateforme".equals(portee)) {
+                return platform_persistence_port.findAll().stream().map(Platform::id).toList();
+            }
+            throw new IllegalArgumentException("Portée \"" + portee + "\" non autorisée pour le super administrateur.");
+        }
+        if (role == UserRole.INDIVIDUAL) {
+            return List.of(v1_platform_context_service.ensurePersonalPlatform(user_id).id());
+        }
+        if (role == UserRole.DEVELOPER) {
+            if (jwt_platform_id != null) {
+                return List.of(jwt_platform_id);
+            }
+            return platform_persistence_port.findAllByDeveloperId(user_id).stream()
+                    .map(Platform::id)
+                    .toList();
+        }
+        throw new IllegalArgumentException("Rôle non pris en charge pour les rapports.");
     }
 
     private List<UUID> resolvePlatformIds(UUID user_id, UserRole role, UUID jwt_platform_id) {

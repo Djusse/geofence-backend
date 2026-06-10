@@ -66,4 +66,15 @@ public class ParameterMeasurementPersistenceAdapter implements ParameterMeasurem
     public List<ParameterMeasurement> findByParameterIdBetween(UUID parameterId, Instant from, Instant to) {
         return repository.findBetween(parameterId, from, to).stream().map(mapper::toDomain).toList();
     }
+
+    @Override
+    public long sumOccurrenceCountBetween(Instant from, Instant to) {
+        return repository.sumOccurrenceCountBetween(from, to);
+    }
+
+    @Override
+    @Transactional
+    public void deleteAllByParameterId(UUID parameterId) {
+        repository.deleteAllByParameterId(parameterId);
+    }
 }

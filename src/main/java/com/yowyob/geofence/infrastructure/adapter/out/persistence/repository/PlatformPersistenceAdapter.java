@@ -4,8 +4,10 @@ import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.PlatformEntity;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.mapper.PlatformPersistenceMapper;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -72,5 +74,17 @@ public class PlatformPersistenceAdapter implements PlatformPersistencePort {
     @Override
     public long countByDeveloperIdAndActive(UUID developer_id, boolean active) {
         return platform_jpa_repository.countByDeveloperIdAndActive(developer_id, active);
+    }
+
+    @Override
+    public long countCreatedBetween(Instant from, Instant to) {
+        return platform_jpa_repository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(from, to);
+    }
+
+    @Override
+    public List<Platform> findRecent(int limit) {
+        return platform_jpa_repository.findByOrderByCreatedAtDesc(PageRequest.of(0, limit)).stream()
+                .map(platform_persistence_mapper::toDomain)
+                .collect(Collectors.toList());
     }
 }
