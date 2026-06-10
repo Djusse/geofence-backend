@@ -1,5 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.application.service.V1AdminMagicLinkService;
 import com.yowyob.geofence.application.service.V1JwtRevocationService;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.domain.model.UserAccount;
@@ -54,6 +55,7 @@ public class V1AuthController {
     private final V1PlatformContextService v1_platform_context_service;
     private final UserPersistencePort user_persistence_port;
     private final JwtTokenProvider jwt_token_provider;
+    private final V1AdminMagicLinkService v1_admin_magic_link_service;
 
     public V1AuthController(
             LoginUseCase login_use_case,
@@ -64,7 +66,8 @@ public class V1AuthController {
             EnsurePersonalPlatformUseCase ensure_personal_platform_use_case,
             V1PlatformContextService v1_platform_context_service,
             UserPersistencePort user_persistence_port,
-            JwtTokenProvider jwt_token_provider
+            JwtTokenProvider jwt_token_provider,
+            V1AdminMagicLinkService v1_admin_magic_link_service
     ) {
         this.login_use_case = login_use_case;
         this.register_user_use_case = register_user_use_case;
@@ -75,6 +78,7 @@ public class V1AuthController {
         this.v1_platform_context_service = v1_platform_context_service;
         this.user_persistence_port = user_persistence_port;
         this.jwt_token_provider = jwt_token_provider;
+        this.v1_admin_magic_link_service = v1_admin_magic_link_service;
     }
 
     @PostMapping("/login")
@@ -92,11 +96,21 @@ public class V1AuthController {
             throw new IllegalArgumentException("Les mots de passe ne correspondent pas.");
         }
 
+        String effectivePrenom = request.isPlateforme() ? request.prenomAdmin() : request.prenom();
+        String effectiveNom = request.isPlateforme() ? request.nomAdmin() : request.nom();
+
+        if (effectivePrenom == null || effectivePrenom.isBlank()) {
+            throw new IllegalArgumentException("Le prénom est requis.");
+        }
+        if (effectiveNom == null || effectiveNom.isBlank()) {
+            throw new IllegalArgumentException("Le nom est requis.");
+        }
+
         UserRole role = V1Mapper.roleFromInscription(request.isPlateforme());
         String username = V1Mapper.deriveUsernameFromEmail(request.email());
         UserAccount user = register_user_use_case.register(
-                request.prenom(),
-                request.nom(),
+                effectivePrenom,
+                effectiveNom,
                 request.email(),
                 username,
                 request.motDePasse(),
@@ -171,6 +185,24 @@ public class V1AuthController {
             }
         }
         return Mono.just(ResponseEntity.noContent().build());
+    }
+
+    /**
+     * Validates a SuperAdmin magic-link token and returns a JWT session.
+     * This endpoint is public — no prior authentication is required.
+     */
+    @PostMapping("/admin-access")
+    public Mono<ResponseEntity<ReponseAuthentificationV1>> adminAccess(
+            @RequestBody Map<String, String> body,
+            ServerWebExchange exchange
+    ) {
+        String token = body.get("token");
+        String ip = exchange.getRequest().getRemoteAddress() != null
+                ? exchange.getRequest().getRemoteAddress().getAddress().getHostAddress()
+                : null;
+        String user_agent = exchange.getRequest().getHeaders().getFirst("User-Agent");
+        ReponseAuthentificationV1 response = v1_admin_magic_link_service.validate(token, ip, user_agent);
+        return Mono.just(ResponseEntity.ok(response));
     }
 
     @PostMapping("/refresh")

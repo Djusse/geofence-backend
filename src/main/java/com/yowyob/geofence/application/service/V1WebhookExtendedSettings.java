@@ -7,11 +7,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Extended webhook settings not yet stored on the core {@code Platform} model.
+ * @deprecated Settings are now persisted on the {@code Webhook} domain model
+ * ({@code webhook_max_attempts} / {@code webhook_email_alert} columns on {@code platforms}).
+ * This class is kept only for backward compatibility and should be removed in the next cleanup.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-06
  */
+@Deprecated(forRemoval = true)
 @Component
 public class V1WebhookExtendedSettings {
 

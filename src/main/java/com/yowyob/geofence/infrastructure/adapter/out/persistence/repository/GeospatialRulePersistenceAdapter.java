@@ -67,16 +67,19 @@ public class GeospatialRulePersistenceAdapter implements GeospatialRulePersisten
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void deleteCircleByParameterId(UUID geospatialParameterId) {
         circleRepo.deleteByGeospatialParameterId(geospatialParameterId);
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void deletePolygonByParameterId(UUID geospatialParameterId) {
         polygonRepo.deleteByGeospatialParameterId(geospatialParameterId);
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void deleteRouteByParameterId(UUID geospatialParameterId) {
         routeRepo.deleteByGeospatialParameterId(geospatialParameterId);
     }

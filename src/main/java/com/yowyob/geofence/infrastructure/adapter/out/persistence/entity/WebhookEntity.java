@@ -6,7 +6,8 @@ import jakarta.persistence.Embeddable;
 import java.time.Instant;
 
 /**
- * Embeddable JPA entity representing a Webhook configuration.
+ * Embeddable JPA entity representing a Webhook configuration,
+ * including extended delivery settings (max attempts, email alert).
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-02
@@ -26,14 +27,23 @@ public class WebhookEntity {
     @Column(name = "webhook_created_at")
     private Instant createdAt;
 
+    @Column(name = "webhook_max_attempts")
+    private Integer maxAttempts;
+
+    @Column(name = "webhook_email_alert")
+    private Boolean emailAlert;
+
     public WebhookEntity() {
     }
 
-    public WebhookEntity(String url, String secret, Boolean active, Instant createdAt) {
+    public WebhookEntity(String url, String secret, Boolean active, Instant createdAt,
+                         Integer maxAttempts, Boolean emailAlert) {
         this.url = url;
         this.secret = secret;
         this.active = active;
         this.createdAt = createdAt;
+        this.maxAttempts = maxAttempts;
+        this.emailAlert = emailAlert;
     }
 
     public String getUrl() {
@@ -66,5 +76,21 @@ public class WebhookEntity {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Integer getMaxAttempts() {
+        return maxAttempts;
+    }
+
+    public void setMaxAttempts(Integer maxAttempts) {
+        this.maxAttempts = maxAttempts;
+    }
+
+    public Boolean getEmailAlert() {
+        return emailAlert;
+    }
+
+    public void setEmailAlert(Boolean emailAlert) {
+        this.emailAlert = emailAlert;
     }
 }

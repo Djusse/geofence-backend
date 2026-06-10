@@ -31,6 +31,9 @@ public interface ParameterMeasurementPersistencePort {
     /** Sum of {@code occurrence_count} for all measurements in {@code [from, to)} UTC. */
     long sumOccurrenceCountBetween(Instant from, Instant to);
 
+    /** Sum of {@code occurrence_count} for measurements of objects belonging to a specific platform. */
+    long sumOccurrenceCountByPlatformIdBetween(UUID platformId, Instant from, Instant to);
+
     /** Delete all measurements for a given parameter (used on parameter deletion). */
     void deleteAllByParameterId(UUID parameterId);
 }

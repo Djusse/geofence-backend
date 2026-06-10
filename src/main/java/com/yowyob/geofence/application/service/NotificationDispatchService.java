@@ -8,14 +8,14 @@ import com.yowyob.geofence.domain.port.out.EmailSenderPort;
 import com.yowyob.geofence.domain.port.out.WebhookDispatchPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Delivers an alert notification through the resolved channel: a platform webhook
- * (with an email fallback on failure) or a direct email. The alert's delivery status
- * is persisted regardless of the outcome.
+ * (with a conditional email fallback on failure) or a direct email. The number of
+ * delivery attempts and the email-fallback behaviour are driven by the per-platform
+ * webhook settings ({@code nombreTentativesMax}, {@code alerteEmailApresEchec}).
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-04
@@ -28,18 +28,15 @@ public class NotificationDispatchService {
     private final WebhookDispatchPort webhook;
     private final EmailSenderPort email;
     private final AlertPersistencePort alerts;
-    private final int maxAttempts;
 
     public NotificationDispatchService(
             WebhookDispatchPort webhook,
             EmailSenderPort email,
-            AlertPersistencePort alerts,
-            @Value("${geofence.alerts.webhook.max-attempts:3}") int maxAttempts
+            AlertPersistencePort alerts
     ) {
         this.webhook = webhook;
         this.email = email;
         this.alerts = alerts;
-        this.maxAttempts = Math.max(1, maxAttempts);
     }
 
     @Transactional
@@ -56,16 +53,23 @@ public class NotificationDispatchService {
     }
 
     private void dispatchWebhook(Alert alert, ResolvedRecipient recipient) {
-        boolean delivered = webhook.deliver(recipient.webhook(), alert, maxAttempts);
+        int max_attempts = recipient.webhook().nombreTentativesMax();
+        boolean email_on_failure = recipient.webhook().alerteEmailApresEchec();
+
+        boolean delivered = webhook.deliver(recipient.webhook(), alert, max_attempts);
         if (delivered) {
             alert.markNotified(NotificationChannel.WEBHOOK);
             return;
         }
-        LOG.warn("Webhook delivery failed for alert {}; attempting email fallback", alert.id());
-        if (recipient.email() != null && email.send(recipient.email(), subject(alert), body(alert))) {
+
+        LOG.warn("Webhook delivery failed for alert {} after {} attempt(s); email fallback {}",
+                alert.id(), max_attempts, email_on_failure ? "enabled" : "disabled");
+
+        if (email_on_failure && recipient.email() != null
+                && email.send(recipient.email(), subject(alert), body(alert))) {
             alert.markNotified(NotificationChannel.EMAIL);
         } else {
-            alert.markNotificationFailed(NotificationChannel.WEBHOOK, maxAttempts);
+            alert.markNotificationFailed(NotificationChannel.WEBHOOK, max_attempts);
         }
     }
 

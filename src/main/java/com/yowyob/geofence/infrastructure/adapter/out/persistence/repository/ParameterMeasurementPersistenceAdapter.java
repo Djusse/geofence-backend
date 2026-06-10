@@ -73,6 +73,11 @@ public class ParameterMeasurementPersistenceAdapter implements ParameterMeasurem
     }
 
     @Override
+    public long sumOccurrenceCountByPlatformIdBetween(UUID platformId, Instant from, Instant to) {
+        return repository.sumOccurrenceCountByPlatformIdBetween(platformId, from, to);
+    }
+
+    @Override
     @Transactional
     public void deleteAllByParameterId(UUID parameterId) {
         repository.deleteAllByParameterId(parameterId);

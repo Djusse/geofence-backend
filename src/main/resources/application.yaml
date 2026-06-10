@@ -71,3 +71,9 @@ geofence:
     allowed-origins: ${GEOFENCE_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   system-alerts:
     poll-interval-ms: 60000
+  admin:
+    link:
+      secret: ${GEOFENCE_ADMIN_LINK_SECRET:change-me-admin-link-secret-min-32-chars}
+      ttl-minutes: ${GEOFENCE_ADMIN_LINK_TTL_MINUTES:10080}
+      bootstrap-key: ${GEOFENCE_ADMIN_BOOTSTRAP_KEY:}
+      frontend-url: ${GEOFENCE_FRONTEND_URL:http://localhost:3000}

@@ -40,7 +40,7 @@ class NotificationDispatchServiceTest {
         webhook = mock(WebhookDispatchPort.class);
         email = mock(EmailSenderPort.class);
         alerts = mock(AlertPersistencePort.class);
-        service = new NotificationDispatchService(webhook, email, alerts, 3);
+        service = new NotificationDispatchService(webhook, email, alerts);
         when(alerts.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         UUID objectId = UUID.randomUUID();

@@ -22,6 +22,7 @@ public record ObjetSurveilleV1(
         Instant updatedAt,
         Instant derniereMesureAt,
         List<ParametreV1> parametres,
-        List<AppareilV1> appareils
+        List<AppareilV1> appareils,
+        List<PhotoObjetV1> photos
 ) {
 }

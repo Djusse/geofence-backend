@@ -81,7 +81,7 @@ public class V1PlatformStatsService {
                 platform_id, null, null, null, null, null, null, null, null, start_of_day, end_of_day
         );
         long alertes_aujourdhui = manage_alerts_use_case.summary(filter).total();
-        long mesures_aujourdhui = measurement_persistence_port.sumOccurrenceCountBetween(start_of_day, end_of_day);
+        long mesures_aujourdhui = measurement_persistence_port.sumOccurrenceCountByPlatformIdBetween(platform_id, start_of_day, end_of_day);
         return new StatistiquesOrganisationV1(
                 1,
                 objects.size(),
@@ -89,7 +89,7 @@ public class V1PlatformStatsService {
                 alertes_aujourdhui,
                 appareils_actifs,
                 appareils_inactifs,
-                buildMeasurementTrend7j(),
+                buildMeasurementTrend7j(platform_id),
                 buildAlertTrend7j(platform_id)
         );
     }
@@ -126,21 +126,26 @@ public class V1PlatformStatsService {
     }
 
     private List<TendanceJournaliereV1> buildMeasurementTrend30j() {
-        return buildDailyMeasurementTrend(TREND_DAYS);
+        return buildDailyMeasurementTrend(TREND_DAYS, null);
     }
 
-    private List<TendanceJournaliereV1> buildMeasurementTrend7j() {
-        return buildDailyMeasurementTrend(7);
+    private List<TendanceJournaliereV1> buildMeasurementTrend7j(UUID platformId) {
+        return buildDailyMeasurementTrend(7, platformId);
     }
 
-    private List<TendanceJournaliereV1> buildDailyMeasurementTrend(int days) {
+    private List<TendanceJournaliereV1> buildDailyMeasurementTrend(int days, UUID platformId) {
         List<TendanceJournaliereV1> trend = new ArrayList<>(days);
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         for (int offset = days - 1; offset >= 0; offset--) {
             LocalDate day = today.minusDays(offset);
             Instant from = startOfUtcDay(day);
             Instant to = from.plusSeconds(86400);
-            long volume = measurement_persistence_port.sumOccurrenceCountBetween(from, to);
+            long volume;
+            if (platformId == null) {
+                volume = measurement_persistence_port.sumOccurrenceCountBetween(from, to);
+            } else {
+                volume = measurement_persistence_port.sumOccurrenceCountByPlatformIdBetween(platformId, from, to);
+            }
             trend.add(new TendanceJournaliereV1(day.toString(), volume));
         }
         return trend;

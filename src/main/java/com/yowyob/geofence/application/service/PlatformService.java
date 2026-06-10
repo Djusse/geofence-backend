@@ -167,7 +167,8 @@ public class PlatformService implements
             throw new IllegalArgumentException("No webhook configured to toggle for platform: " + platform_id);
         }
 
-        Webhook updated = new Webhook(current.url(), current.secret(), active, current.created_at());
+        Webhook updated = new Webhook(current.url(), current.secret(), active, current.created_at(),
+                current.nombreTentativesMax(), current.alerteEmailApresEchec());
         platform.configureWebhook(updated);
         return platform_persistence_port.save(platform);
     }
@@ -182,7 +183,8 @@ public class PlatformService implements
             throw new IllegalArgumentException("No webhook configured to regenerate secret for platform: " + platform_id);
         }
 
-        Webhook updated = new Webhook(current.url(), generateSecureSecret(), current.isActive(), current.created_at());
+        Webhook updated = new Webhook(current.url(), generateSecureSecret(), current.isActive(), current.created_at(),
+                current.nombreTentativesMax(), current.alerteEmailApresEchec());
         platform.configureWebhook(updated);
         return platform_persistence_port.save(platform);
     }
@@ -218,6 +220,25 @@ public class PlatformService implements
                 })
                 .timeout(java.time.Duration.ofSeconds(5))
                 .onErrorResume(ex -> Mono.just(new WebhookPingResult("FAILED", 500, "Connection failed: " + ex.getMessage())));
+    }
+
+    @Override
+    public Platform updateWebhookSettings(UUID platform_id, Integer nombreTentativesMax, Boolean alerteEmailApresEchec) {
+        Platform platform = platform_persistence_port.findById(platform_id)
+                .orElseThrow(() -> new PlatformNotFoundException("Platform not found: " + platform_id));
+
+        Webhook current = platform.webhook();
+        if (current == null) {
+            throw new IllegalArgumentException("No webhook configured for platform: " + platform_id);
+        }
+
+        int effective_max = nombreTentativesMax != null ? nombreTentativesMax : current.nombreTentativesMax();
+        boolean effective_email = alerteEmailApresEchec != null ? alerteEmailApresEchec : current.alerteEmailApresEchec();
+
+        Webhook updated = new Webhook(current.url(), current.secret(), current.isActive(), current.created_at(),
+                effective_max, effective_email);
+        platform.configureWebhook(updated);
+        return platform_persistence_port.save(platform);
     }
 
     @Override

@@ -7,7 +7,7 @@ import com.yowyob.geofence.application.service.V1DashboardQueryService;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.application.service.V1PlatformStatsService;
 import com.yowyob.geofence.application.service.V1PlansCatalog;
-import com.yowyob.geofence.application.service.V1WebhookExtendedSettings;
+
 import com.yowyob.geofence.domain.model.ObjectTemplate;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformApiKey;
@@ -68,7 +68,6 @@ public class V1PlateformeController {
     private final ObjectTemplateService object_template_service;
     private final ManagePlatformApiKeyUseCase manage_platform_api_key_use_case;
     private final ManageWebhookUseCase manage_webhook_use_case;
-    private final V1WebhookExtendedSettings v1_webhook_extended_settings;
     private final V1PlatformStatsService v1_platform_stats_service;
     private final V1DashboardQueryService v1_dashboard_query_service;
     private final WebhookDeliveryPersistencePort webhook_delivery_persistence_port;
@@ -83,7 +82,6 @@ public class V1PlateformeController {
             ObjectTemplateService object_template_service,
             ManagePlatformApiKeyUseCase manage_platform_api_key_use_case,
             ManageWebhookUseCase manage_webhook_use_case,
-            V1WebhookExtendedSettings v1_webhook_extended_settings,
             V1PlatformStatsService v1_platform_stats_service,
             V1DashboardQueryService v1_dashboard_query_service,
             WebhookDeliveryPersistencePort webhook_delivery_persistence_port
@@ -96,7 +94,6 @@ public class V1PlateformeController {
         this.object_template_service = object_template_service;
         this.manage_platform_api_key_use_case = manage_platform_api_key_use_case;
         this.manage_webhook_use_case = manage_webhook_use_case;
-        this.v1_webhook_extended_settings = v1_webhook_extended_settings;
         this.v1_platform_stats_service = v1_platform_stats_service;
         this.v1_dashboard_query_service = v1_dashboard_query_service;
         this.webhook_delivery_persistence_port = webhook_delivery_persistence_port;
@@ -216,7 +213,9 @@ public class V1PlateformeController {
         Integer max_attempts = body.get("nombreTentativesMax") instanceof Number number
                 ? number.intValue() : null;
         Boolean email_alert = (Boolean) body.get("alerteEmailApresEchec");
-        v1_webhook_extended_settings.update(platform_id, max_attempts, email_alert);
+        if ((max_attempts != null || email_alert != null) && platform.webhook() != null) {
+            platform = manage_webhook_use_case.updateWebhookSettings(platform_id, max_attempts, email_alert);
+        }
         return Mono.just(ResponseEntity.ok(toWebhookConfig(platform)));
     }
 
@@ -305,7 +304,6 @@ public class V1PlateformeController {
 
     private ConfigurationWebhookEtendueV1 toWebhookConfig(Platform platform) {
         Webhook webhook = platform.webhook();
-        V1WebhookExtendedSettings.Settings settings = v1_webhook_extended_settings.get(platform.id());
         return new ConfigurationWebhookEtendueV1(
                 platform.id(),
                 platform.id(),
@@ -314,8 +312,8 @@ public class V1PlateformeController {
                 webhook != null && webhook.isActive(),
                 null,
                 null,
-                settings.nombreTentativesMax(),
-                settings.alerteEmailApresEchec(),
+                webhook != null ? webhook.nombreTentativesMax() : 3,
+                webhook == null || webhook.alerteEmailApresEchec(),
                 webhook == null ? platform.created_at() : webhook.created_at(),
                 platform.updated_at()
         );

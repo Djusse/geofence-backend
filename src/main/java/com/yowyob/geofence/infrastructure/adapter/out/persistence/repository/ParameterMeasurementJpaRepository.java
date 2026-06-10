@@ -32,4 +32,18 @@ public interface ParameterMeasurementJpaRepository extends JpaRepository<Paramet
             where m.recordedAt >= :from and m.recordedAt < :to
             """)
     long sumOccurrenceCountBetween(@Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("""
+            select coalesce(sum(m.occurrenceCount), 0)
+            from ParameterMeasurementEntity m
+            where m.recordedAt >= :from and m.recordedAt < :to
+            and m.parameterId in (
+                select p.id from ParameterEntity p
+                where p.objectId in (
+                    select o.id from PlatformObjectEntity o
+                    where o.platformId = :platformId
+                )
+            )
+            """)
+    long sumOccurrenceCountByPlatformIdBetween(@Param("platformId") UUID platformId, @Param("from") Instant from, @Param("to") Instant to);
 }

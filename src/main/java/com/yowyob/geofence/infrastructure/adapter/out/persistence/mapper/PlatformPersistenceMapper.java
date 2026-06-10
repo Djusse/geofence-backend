@@ -61,7 +61,9 @@ public class PlatformPersistenceMapper {
                 entity.getUrl(),
                 entity.getSecret(),
                 entity.getActive() != null ? entity.getActive() : false,
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getMaxAttempts() != null ? entity.getMaxAttempts() : 3,
+                entity.getEmailAlert() != null ? entity.getEmailAlert() : true
         );
     }
 
@@ -73,7 +75,9 @@ public class PlatformPersistenceMapper {
                 domain.url(),
                 domain.secret(),
                 domain.isActive(),
-                domain.created_at()
+                domain.created_at(),
+                domain.nombreTentativesMax(),
+                domain.alerteEmailApresEchec()
         );
     }
 }

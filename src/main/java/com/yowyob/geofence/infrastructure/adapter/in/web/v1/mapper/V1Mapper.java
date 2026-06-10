@@ -27,6 +27,7 @@ import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ConfigurationCha
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ConfigurationGeospatialV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.MesureV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ObjetSurveilleV1;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PhotoObjetV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ParametreChaineCompletV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ParametreGeospatialCompletV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ParametreNumeriqueCompletV1;
@@ -105,6 +106,7 @@ public final class V1Mapper {
             Instant derniere_mesure_at,
             List<ObjectParameter> parametres,
             List<Device> appareils,
+            List<PhotoObjetV1> photos,
             boolean include_nested
     ) {
         return new ObjetSurveilleV1(
@@ -119,7 +121,8 @@ public final class V1Mapper {
                 object.updated_at(),
                 derniere_mesure_at,
                 include_nested ? parametres.stream().map(V1Mapper::toParametre).toList() : List.of(),
-                include_nested ? appareils.stream().map(V1Mapper::toAppareil).toList() : List.of()
+                include_nested ? appareils.stream().map(V1Mapper::toAppareil).toList() : List.of(),
+                photos != null ? photos : List.of()
         );
     }
 

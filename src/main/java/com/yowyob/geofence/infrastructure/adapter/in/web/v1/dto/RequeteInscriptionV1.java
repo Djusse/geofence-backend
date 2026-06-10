@@ -11,8 +11,8 @@ import jakarta.validation.constraints.NotNull;
  * @since 2026-06-06
  */
 public record RequeteInscriptionV1(
-        @NotBlank String prenom,
-        @NotBlank String nom,
+        String prenom,
+        String nom,
         @NotBlank @Email String email,
         @NotBlank String motDePasse,
         @NotBlank String confirmationMotDePasse,

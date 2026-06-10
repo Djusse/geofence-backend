@@ -10,7 +10,9 @@ import com.yowyob.geofence.domain.port.in.ManageParameterUseCase;
 import com.yowyob.geofence.domain.port.in.ManagePlatformObjectUseCase;
 import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
+import com.yowyob.geofence.domain.port.in.ManageObjectImagesUseCase;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ObjetSurveilleV1;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PhotoObjetV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponsePaginee;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.mapper.V1Mapper;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1Authentication;
@@ -50,6 +52,7 @@ public class V1ObjetController {
     private final ManagePlatformObjectUseCase manage_platform_object_use_case;
     private final ManageDeviceUseCase manage_device_use_case;
     private final ManageParameterUseCase manage_parameter_use_case;
+    private final ManageObjectImagesUseCase manage_object_images_use_case;
     private final V1PlatformContextService v1_platform_context_service;
     private final PlatformPersistencePort platform_persistence_port;
     private final ParameterMeasurementPersistencePort measurement_persistence_port;
@@ -58,6 +61,7 @@ public class V1ObjetController {
             ManagePlatformObjectUseCase manage_platform_object_use_case,
             ManageDeviceUseCase manage_device_use_case,
             ManageParameterUseCase manage_parameter_use_case,
+            ManageObjectImagesUseCase manage_object_images_use_case,
             V1PlatformContextService v1_platform_context_service,
             PlatformPersistencePort platform_persistence_port,
             ParameterMeasurementPersistencePort measurement_persistence_port
@@ -65,6 +69,7 @@ public class V1ObjetController {
         this.manage_platform_object_use_case = manage_platform_object_use_case;
         this.manage_device_use_case = manage_device_use_case;
         this.manage_parameter_use_case = manage_parameter_use_case;
+        this.manage_object_images_use_case = manage_object_images_use_case;
         this.v1_platform_context_service = v1_platform_context_service;
         this.platform_persistence_port = platform_persistence_port;
         this.measurement_persistence_port = measurement_persistence_port;
@@ -128,6 +133,7 @@ public class V1ObjetController {
                 null,
                 List.of(),
                 List.of(device),
+                List.of(),
                 true
         );
         return Mono.just(ResponseEntity.status(HttpStatus.CREATED).body(response));
@@ -179,7 +185,10 @@ public class V1ObjetController {
     }
 
     private ObjetSurveilleV1 toObjetSummary(PlatformObject object, UUID owner_user_id) {
-        return V1Mapper.toObjet(object, owner_user_id, null, null, null, List.of(), List.of(), false);
+        List<PhotoObjetV1> photos = manage_object_images_use_case.listImages(object.platform_id(), object.id()).stream()
+                .map(PhotoObjetV1::fromDomain)
+                .toList();
+        return V1Mapper.toObjet(object, owner_user_id, null, null, null, List.of(), List.of(), photos, false);
     }
 
     private ObjetSurveilleV1 toObjetDetail(PlatformObject object, UUID owner_user_id) {
@@ -193,6 +202,9 @@ public class V1ObjetController {
                 .map(m -> m.recordedAt())
                 .max(Instant::compareTo)
                 .orElse(null);
+        List<PhotoObjetV1> photos = manage_object_images_use_case.listImages(object.platform_id(), object.id()).stream()
+                .map(PhotoObjetV1::fromDomain)
+                .toList();
         return V1Mapper.toObjet(
                 object,
                 owner_user_id,
@@ -201,6 +213,7 @@ public class V1ObjetController {
                 derniere_mesure_at,
                 parametres,
                 appareils,
+                photos,
                 true
         );
     }

@@ -108,6 +108,15 @@ public class V1AuthenticationWebFilter implements WebFilter {
         if ("POST".equals(method) && path.equals("/v1/auth/refresh")) {
             return true;
         }
+        if ("POST".equals(method) && path.equals("/v1/auth/admin-access")) {
+            return true;
+        }
+        if ("POST".equals(method) && path.equals("/v1/admin/magic-link")) {
+            return true;
+        }
+        if ("DELETE".equals(method) && path.equals("/v1/admin/magic-link")) {
+            return true;
+        }
         if ("POST".equals(method) && path.matches("/v1/mesures/[0-9a-fA-F-]{36}")) {
             return true;
         }
