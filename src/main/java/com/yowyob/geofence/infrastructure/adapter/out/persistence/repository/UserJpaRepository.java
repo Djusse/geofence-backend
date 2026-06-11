@@ -4,6 +4,8 @@ import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.UserEntity;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
@@ -26,15 +28,19 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, UUID> {
 
     boolean existsByUsername(String username);
 
-    long countByRoleAndActiveTrue(UserRole role);
+    @Query("SELECT COUNT(u) FROM UserEntity u WHERE u.role = :role AND u.active = true")
+    long countByRoleAndActiveTrue(@Param("role") UserRole role);
 
-    List<UserEntity> findAllByRole(UserRole role);
+    @Query("SELECT u FROM UserEntity u WHERE u.role = :role")
+    List<UserEntity> findAllByRole(@Param("role") UserRole role);
 
+    @Query("SELECT COUNT(u) FROM UserEntity u WHERE u.role = :role AND u.created_at >= :from AND u.created_at < :to")
     long countByRoleAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
-            UserRole role,
-            Instant from,
-            Instant to
+            @Param("role") UserRole role,
+            @Param("from") Instant from,
+            @Param("to") Instant to
     );
 
-    List<UserEntity> findByRoleOrderByCreatedAtDesc(UserRole role, Pageable pageable);
+    @Query("SELECT u FROM UserEntity u WHERE u.role = :role ORDER BY u.created_at DESC")
+    List<UserEntity> findByRoleOrderByCreatedAtDesc(@Param("role") UserRole role, Pageable pageable);
 }

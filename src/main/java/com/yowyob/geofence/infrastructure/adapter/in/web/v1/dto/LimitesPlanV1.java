@@ -16,6 +16,7 @@ public record LimitesPlanV1(
         int maxAppareils,
         int retentionDonneeJours,
         int maxAlertesParJour,
+        Integer maxUtilisateurs,
         int limiteTauxApiParMinute
 ) {
 }

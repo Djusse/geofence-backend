@@ -58,6 +58,9 @@ public class SubscriptionPlanEntity {
     @Column(name = "limite_requetes_api", nullable = false)
     private Integer limiteRequetesApi;
 
+    @Column(name = "max_utilisateurs")
+    private Integer maxUtilisateurs;
+
     @Column(name = "fonctionnalites", nullable = false, columnDefinition = "TEXT")
     private String fonctionnalites;
 
@@ -177,6 +180,14 @@ public class SubscriptionPlanEntity {
 
     public void setLimiteRequetesApi(Integer limiteRequetesApi) {
         this.limiteRequetesApi = limiteRequetesApi;
+    }
+
+    public Integer getMaxUtilisateurs() {
+        return maxUtilisateurs;
+    }
+
+    public void setMaxUtilisateurs(Integer maxUtilisateurs) {
+        this.maxUtilisateurs = maxUtilisateurs;
     }
 
     public String getFonctionnalites() {

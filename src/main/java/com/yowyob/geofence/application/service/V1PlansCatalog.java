@@ -70,11 +70,12 @@ public class V1PlansCatalog {
     }
 
     public PlanAbonnementV1 update(String plan_id, PlanAbonnementV1 updated) {
-        if (!repository.existsById(plan_id)) {
-            throw new IllegalArgumentException("Plan introuvable: " + plan_id);
-        }
+        var existing = repository.findById(plan_id)
+                .orElseThrow(() -> new IllegalArgumentException("Plan introuvable: " + plan_id));
+        
         var entity = mapper.toEntity(updated);
         entity.setId(plan_id);
+        entity.setCreatedAt(existing.getCreatedAt()); // Preserve createdAt
         entity.setUpdatedAt(Instant.now());
         return mapper.toDto(repository.save(entity));
     }
