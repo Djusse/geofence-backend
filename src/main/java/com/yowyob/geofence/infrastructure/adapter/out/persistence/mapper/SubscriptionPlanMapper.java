@@ -41,7 +41,6 @@ public class SubscriptionPlanMapper {
                         entity.getMaxAppareils(),
                         entity.getRetentionJours(),
                         entity.getMaxAlertesParJour(),
-                        entity.getMaxUtilisateurs(),
                         entity.getLimiteRequetesApi()
                 ),
                 parseFonctionnalites(entity.getFonctionnalites()),
@@ -69,7 +68,6 @@ public class SubscriptionPlanMapper {
         entity.setMaxAppareils(dto.limites().maxAppareils());
         entity.setRetentionJours(dto.limites().retentionDonneeJours());
         entity.setMaxAlertesParJour(dto.limites().maxAlertesParJour());
-        entity.setMaxUtilisateurs(dto.limites().maxUtilisateurs());
         entity.setLimiteRequetesApi(dto.limites().limiteTauxApiParMinute());
         entity.setFonctionnalites(serializeFonctionnalites(dto.fonctionnalites()));
         entity.setEstActif(dto.estActif());

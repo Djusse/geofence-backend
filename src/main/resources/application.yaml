@@ -3,14 +3,14 @@ spring:
     name: geofence
   mail:
     host: ${GEOFENCE_MAIL_HOST:smtp.gmail.com}
-    port: ${GEOFENCE_MAIL_PORT:587}
+    port: ${GEOFENCE_MAIL_PORT:465}
     username: ${GEOFENCE_MAIL_USERNAME:maternicareiot@gmail.com}
     password: ${GEOFENCE_MAIL_PASSWORD:dxtafenfprvykjxj}
     properties:
       mail:
         smtp:
           auth: true
-          starttls:
+          ssl:
             enable: true
   datasource:
     url: ${GEOFENCE_DB_URL:jdbc:postgresql://localhost:5432/geofence}

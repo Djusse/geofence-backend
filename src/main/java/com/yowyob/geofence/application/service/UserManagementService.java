@@ -232,9 +232,18 @@ public class UserManagementService implements
     }
 
     private void ensureUniqueIdentifiers(String normalized_email, String normalized_username) {
-        if (user_persistence_port.existsByEmail(normalized_email)) {
-            throw new UserAlreadyExistsException("Email already used: " + normalized_email);
-        }
+        // Check email — if already taken, give a precise message indicating the account type
+        user_persistence_port.findByEmail(normalized_email).ifPresent(existing -> {
+            String type_label = switch (existing.role()) {
+                case DEVELOPER -> "Plateforme";
+                case SUPER_ADMIN -> "SuperAdmin";
+                default -> "Particulier";
+            };
+            throw new UserAlreadyExistsException(
+                "Cet email est déjà utilisé par un compte " + type_label +
+                ". Veuillez utiliser une autre adresse email ou vous connecter."
+            );
+        });
         if (user_persistence_port.existsByUsername(normalized_username)) {
             throw new UserAlreadyExistsException("Username already used: " + normalized_username);
         }
