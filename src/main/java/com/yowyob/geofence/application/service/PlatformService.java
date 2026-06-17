@@ -85,14 +85,10 @@ public class PlatformService implements
             throw new SubscriptionNotFoundException("Active subscription is expired or inactive.");
         }
 
-        int max_platforms = 1;
-        if (active_sub instanceof DeveloperSubscription developer_sub) {
-            max_platforms = developer_sub.maxPlatforms();
-        }
-
+        // One developer = one platform by design: max is always 1.
         long current_count = platform_persistence_port.countByDeveloperId(developer_id);
-        if (current_count >= max_platforms) {
-            throw new PlatformLimitExceededException("Platform limit reached for current subscription (Limit: " + max_platforms + ")");
+        if (current_count >= 1) {
+            throw new PlatformLimitExceededException("Platform limit reached for current subscription (Limit: 1)");
         }
 
         Platform platform = Platform.create(developer_id, name, description);
@@ -253,17 +249,12 @@ public class PlatformService implements
         Subscription active_sub = get_active_subscription_use_case.getActiveSubscription(developer_id)
                 .orElseThrow(() -> new SubscriptionNotFoundException("No active subscription found for developer: " + developer_id));
 
-        int max_platforms = 1;
-        if (active_sub instanceof DeveloperSubscription developer_sub) {
-            max_platforms = developer_sub.maxPlatforms();
-        }
-
+        // One developer = one platform by design.
         long total = platform_persistence_port.countByDeveloperId(developer_id);
         long active = platform_persistence_port.countByDeveloperIdAndActive(developer_id, true);
         long inactive = platform_persistence_port.countByDeveloperIdAndActive(developer_id, false);
-        long remaining = Math.max(0, max_platforms - total);
 
-        return new PlatformSummary(total, active, inactive, max_platforms, remaining);
+        return PlatformSummary.forDeveloper(total, active, inactive);
     }
 
     private String generateSecureSecret() {

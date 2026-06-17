@@ -35,6 +35,7 @@ public class AlertPersistenceMapper {
         e.setCreatedAt(a.createdAt());
         e.setReadAt(a.readAt());
         e.setNotifiedAt(a.notifiedAt());
+        e.setExternalUserId(a.externalUserId());
         return e;
     }
 
@@ -44,7 +45,8 @@ public class AlertPersistenceMapper {
                 e.getParameterName(), e.getParameterType(), e.getPlatformId(), e.getOwnerUserId(),
                 e.getOwnerType(), e.getRuleType(), e.getSeverity(), e.getTriggeringValue(),
                 e.getMessage(), e.getStatus(), e.getNotificationChannel(), e.getNotificationStatus(),
-                e.getDeliveryAttempts(), e.getCreatedAt(), e.getReadAt(), e.getNotifiedAt()
+                e.getDeliveryAttempts(), e.getCreatedAt(), e.getReadAt(), e.getNotifiedAt(),
+                e.getExternalUserId()
         );
     }
 }

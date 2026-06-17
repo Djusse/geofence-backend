@@ -36,7 +36,8 @@ public class AlertService {
                 recipient.platformId(),
                 recipient.ownerUserId(),
                 recipient.ownerType(),
-                violation
+                violation,
+                object.external_user_id()
         );
         return alerts.save(alert);
     }

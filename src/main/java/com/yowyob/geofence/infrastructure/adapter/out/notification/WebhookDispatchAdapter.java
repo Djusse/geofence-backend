@@ -123,16 +123,11 @@ public class WebhookDispatchAdapter implements WebhookDispatchPort {
     private Map<String, Object> payload(Alert alert) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("alertId", alert.id());
-        map.put("objectId", alert.objectId());
-        map.put("externalIdentifier", alert.externalIdentifier());
-        map.put("platformId", alert.platformId());
-        map.put("parameterId", alert.parameterId());
-        map.put("parameterName", alert.parameterName());
-        map.put("parameterType", alert.parameterType());
-        map.put("ruleType", alert.ruleType());
-        map.put("severity", alert.severity());
-        map.put("triggeringValue", alert.triggeringValue());
+        map.put("objetId", alert.objectId());
+        map.put("identifiantUtilisateur", alert.externalUserId());
+        map.put("parametre", alert.parameterName());
         map.put("message", alert.message());
+        map.put("valeurDeclenchante", alert.triggeringValue());
         map.put("createdAt", alert.createdAt());
         return map;
     }

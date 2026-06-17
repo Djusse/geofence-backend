@@ -55,7 +55,8 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
             String name,
             UUID external_identifier,
             String description,
-            String object_type
+            String object_type,
+            String external_user_id
     ) {
         Platform platform = requireActivePlatform(platform_id);
         if (external_identifier == null) {
@@ -79,7 +80,7 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
         }
 
         PlatformObject object = PlatformObject.create(
-                platform_id, name, external_identifier, description, object_type
+                platform_id, name, external_identifier, description, object_type, external_user_id
         );
         return object_persistence_port.save(object);
     }

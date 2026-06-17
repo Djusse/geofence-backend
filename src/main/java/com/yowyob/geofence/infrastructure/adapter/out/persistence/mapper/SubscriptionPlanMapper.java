@@ -57,18 +57,28 @@ public class SubscriptionPlanMapper {
         }
         SubscriptionPlanEntity entity = new SubscriptionPlanEntity();
         entity.setId(dto.id());
-        entity.setNom(dto.nom());
-        entity.setDescription(dto.description());
-        entity.setPrix(dto.prix());
-        entity.setDevise(dto.devise());
-        entity.setPeriodeFacturation(dto.periodeFacturation());
-        entity.setTypePlan(dto.typePlan());
-        entity.setMaxObjets(dto.limites().maxObjets());
-        entity.setMaxParametres(dto.limites().maxParametresParObjet());
-        entity.setMaxAppareils(dto.limites().maxAppareils());
-        entity.setRetentionJours(dto.limites().retentionDonneeJours());
-        entity.setMaxAlertesParJour(dto.limites().maxAlertesParJour());
-        entity.setLimiteRequetesApi(dto.limites().limiteTauxApiParMinute());
+        entity.setNom(dto.nom() != null ? dto.nom() : "");
+        entity.setDescription(dto.description() != null ? dto.description() : "");
+        entity.setPrix(dto.prix() != null ? dto.prix() : java.math.BigDecimal.ZERO);
+        entity.setDevise(dto.devise() != null ? dto.devise() : "EUR");
+        entity.setPeriodeFacturation(dto.periodeFacturation() != null ? dto.periodeFacturation() : "MENSUEL");
+        entity.setTypePlan(dto.typePlan() != null ? dto.typePlan() : "particulier");
+        if (dto.limites() != null) {
+            entity.setMaxObjets(dto.limites().maxObjets());
+            entity.setMaxParametres(dto.limites().maxParametresParObjet());
+            entity.setMaxAppareils(dto.limites().maxAppareils());
+            entity.setRetentionJours(dto.limites().retentionDonneeJours());
+            entity.setMaxAlertesParJour(dto.limites().maxAlertesParJour());
+            entity.setLimiteRequetesApi(dto.limites().limiteTauxApiParMinute());
+        } else {
+            // Valeurs par défaut sécurisées si limites absent
+            entity.setMaxObjets(-1);
+            entity.setMaxParametres(-1);
+            entity.setMaxAppareils(-1);
+            entity.setRetentionJours(-1);
+            entity.setMaxAlertesParJour(-1);
+            entity.setLimiteRequetesApi(-1);
+        }
         entity.setFonctionnalites(serializeFonctionnalites(dto.fonctionnalites()));
         entity.setEstActif(dto.estActif());
         entity.setEstRecommande(dto.estRecommande() != null ? dto.estRecommande() : false);

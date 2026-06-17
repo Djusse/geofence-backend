@@ -90,7 +90,8 @@ public class UserManagementService implements
                     "Default Individual",
                     BigDecimal.ZERO,
                     Instant.now().plus(java.time.Duration.ofDays(30)),
-                    5 // max 5 objects
+                    5,  // max 5 objects
+                    3   // max 3 parameters per object
             );
         } else if (role == UserRole.DEVELOPER) {
             subscribe_user_use_case.subscribeDeveloper(
@@ -98,8 +99,8 @@ public class UserManagementService implements
                     "Default Developer",
                     BigDecimal.ZERO,
                     Instant.now().plus(java.time.Duration.ofDays(30)),
-                    1, // max 1 platform
-                    5  // max 5 objects per platform
+                    5,  // max 5 objects per platform
+                    3   // max 3 parameters per object
             );
         }
 

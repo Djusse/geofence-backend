@@ -50,6 +50,9 @@ public class PlatformObjectEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "external_user_id")
+    private String externalUserId;
+
     public PlatformObjectEntity() {
     }
 
@@ -62,7 +65,7 @@ public class PlatformObjectEntity {
             Instant createdAt,
             Instant updatedAt
     ) {
-        this(id, platformId, name, externalIdentifier, active, createdAt, updatedAt, null, null);
+        this(id, platformId, name, externalIdentifier, active, createdAt, updatedAt, null, null, null);
     }
 
     public PlatformObjectEntity(
@@ -76,6 +79,21 @@ public class PlatformObjectEntity {
             String description,
             String objectType
     ) {
+        this(id, platformId, name, externalIdentifier, active, createdAt, updatedAt, description, objectType, null);
+    }
+
+    public PlatformObjectEntity(
+            UUID id,
+            UUID platformId,
+            String name,
+            UUID externalIdentifier,
+            boolean active,
+            Instant createdAt,
+            Instant updatedAt,
+            String description,
+            String objectType,
+            String externalUserId
+    ) {
         this.id = id;
         this.platformId = platformId;
         this.name = name;
@@ -85,6 +103,15 @@ public class PlatformObjectEntity {
         this.active = active;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.externalUserId = externalUserId;
+    }
+
+    public String getExternalUserId() {
+        return externalUserId;
+    }
+
+    public void setExternalUserId(String externalUserId) {
+        this.externalUserId = externalUserId;
     }
 
     public UUID getId() {

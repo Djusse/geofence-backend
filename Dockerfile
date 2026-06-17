@@ -3,7 +3,7 @@
 ###############################################################################
 # Build stage : compile the application into an executable jar.
 ###############################################################################
-FROM eclipse-temurin:26-jdk AS build
+FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 
 COPY mvnw ./
@@ -20,7 +20,7 @@ RUN --mount=type=cache,target=/root/.m2 \
 ###############################################################################
 # Runtime stage : slim JRE image running as a non-root user.
 ###############################################################################
-FROM eclipse-temurin:26-jre AS runtime
+FROM eclipse-temurin:21-jre AS runtime
 WORKDIR /app
 
 RUN groupadd --system geofence && useradd --system --gid geofence geofence

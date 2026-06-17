@@ -132,6 +132,15 @@ public class V1RapportService {
         if (role == UserRole.SUPER_ADMIN && !Set.of("global", "plateforme").contains(portee)) {
             throw new IllegalArgumentException("Portée non autorisée pour le super administrateur.");
         }
+        // Un DEVELOPER (AdminPlateforme) ne supervise pas des objets ou utilisateurs
+        // individuels — il configure des templates et reçoit des webhooks.
+        // Seule la portée "plateforme" lui est autorisée.
+        if (role == UserRole.DEVELOPER && !"plateforme".equals(portee)) {
+            throw new IllegalArgumentException(
+                    "Portée \"" + portee + "\" non autorisée pour un administrateur de plateforme. "
+                    + "Utilisez la portée \"plateforme\"."
+            );
+        }
     }
 
     private int countObjectsInScope(List<UUID> platform_ids, List<UUID> objet_ids) {
@@ -159,7 +168,11 @@ public class V1RapportService {
             case "plateforme" -> platform_ids.size() == 1 ? platform_ids.get(0) : null;
             default -> v1_platform_context_service.resolvePlatformId(user_id, role, platform_ids.isEmpty() ? null : platform_ids.get(0));
         };
-        UUID owner_user_id = "utilisateur".equals(portee) || "objet".equals(portee) ? user_id : null;
+        // owner_user_id ne s'applique qu'aux portées "utilisateur" / "objet" pour les INDIVIDUAL.
+        // Un DEVELOPER ne filtre jamais par propriétaire utilisateur — ses alertes sont
+        // scopées à la plateforme uniquement.
+        UUID owner_user_id = ("utilisateur".equals(portee) || "objet".equals(portee))
+                && role == UserRole.INDIVIDUAL ? user_id : null;
         UserRole owner_type = owner_user_id != null ? role : null;
         return new AlertFilter(
                 platform_id,

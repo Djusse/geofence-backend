@@ -32,7 +32,8 @@ public final class SubscriptionPersistenceMapper {
                     individualEntity.getExpirationDate(),
                     individualEntity.getCreatedAt(),
                     individualEntity.getUpdatedAt(),
-                    individualEntity.getMaxObjects()
+                    individualEntity.getMaxObjects(),
+                    individualEntity.getMaxParametersPerObject()
             );
         } else if (entity instanceof DeveloperSubscriptionEntity developerEntity) {
             return new DeveloperSubscription(
@@ -44,8 +45,8 @@ public final class SubscriptionPersistenceMapper {
                     developerEntity.getExpirationDate(),
                     developerEntity.getCreatedAt(),
                     developerEntity.getUpdatedAt(),
-                    developerEntity.getMaxPlatforms(),
-                    developerEntity.getMaxObjectsPerPlatform()
+                    developerEntity.getMaxObjectsPerPlatform(),
+                    developerEntity.getMaxParametersPerObject()
             );
         }
         throw new IllegalArgumentException("Unknown subscription entity class: " + entity.getClass().getName());
@@ -65,7 +66,8 @@ public final class SubscriptionPersistenceMapper {
                     individualDomain.expirationDate(),
                     individualDomain.createdAt(),
                     individualDomain.updatedAt(),
-                    individualDomain.maxObjects()
+                    individualDomain.maxObjects(),
+                    individualDomain.maxParametersPerObject()
             );
         } else if (domain instanceof DeveloperSubscription developerDomain) {
             return new DeveloperSubscriptionEntity(
@@ -77,8 +79,8 @@ public final class SubscriptionPersistenceMapper {
                     developerDomain.expirationDate(),
                     developerDomain.createdAt(),
                     developerDomain.updatedAt(),
-                    developerDomain.maxPlatforms(),
-                    developerDomain.maxObjectsPerPlatform()
+                    developerDomain.maxObjectsPerPlatform(),
+                    developerDomain.maxParametersPerObject()
             );
         }
         throw new IllegalArgumentException("Unknown subscription domain class: " + domain.getClass().getName());

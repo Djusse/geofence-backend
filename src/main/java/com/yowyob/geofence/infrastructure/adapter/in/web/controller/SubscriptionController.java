@@ -71,23 +71,25 @@ public class SubscriptionController {
         Subscription subscription;
         if (user.role() == UserRole.INDIVIDUAL) {
             int maxObjects = request.maxObjects() != null ? request.maxObjects() : 5;
+            int maxParametersPerObject = request.maxParametersPerObject() != null ? request.maxParametersPerObject() : 3;
             subscription = subscribeUserUseCase.subscribeIndividual(
                     userId,
                     name,
                     price,
                     expirationDate,
-                    maxObjects
+                    maxObjects,
+                    maxParametersPerObject
             );
         } else if (user.role() == UserRole.DEVELOPER) {
-            int maxPlatforms = request.maxPlatforms() != null ? request.maxPlatforms() : 1;
             int maxObjectsPerPlatform = request.maxObjectsPerPlatform() != null ? request.maxObjectsPerPlatform() : 5;
+            int maxParametersPerObject = request.maxParametersPerObject() != null ? request.maxParametersPerObject() : 3;
             subscription = subscribeUserUseCase.subscribeDeveloper(
                     userId,
                     name,
                     price,
                     expirationDate,
-                    maxPlatforms,
-                    maxObjectsPerPlatform
+                    maxObjectsPerPlatform,
+                    maxParametersPerObject
             );
         } else {
             throw new IllegalArgumentException("Super administrators cannot have subscriptions");

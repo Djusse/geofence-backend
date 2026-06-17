@@ -31,6 +31,7 @@ public final class Alert {
     private final Instant createdAt;
     private Instant readAt;
     private Instant notifiedAt;
+    private final String externalUserId;
 
     public Alert(
             UUID id,
@@ -53,6 +54,32 @@ public final class Alert {
             Instant createdAt,
             Instant readAt,
             Instant notifiedAt
+    ) {
+        this(id, objectId, externalIdentifier, parameterId, parameterName, parameterType, platformId, ownerUserId, ownerType, ruleType, severity, triggeringValue, message, status, notificationChannel, notificationStatus, deliveryAttempts, createdAt, readAt, notifiedAt, null);
+    }
+
+    public Alert(
+            UUID id,
+            UUID objectId,
+            UUID externalIdentifier,
+            UUID parameterId,
+            String parameterName,
+            ParameterType parameterType,
+            UUID platformId,
+            UUID ownerUserId,
+            UserRole ownerType,
+            RuleType ruleType,
+            Severity severity,
+            String triggeringValue,
+            String message,
+            AlertStatus status,
+            NotificationChannel notificationChannel,
+            NotificationStatus notificationStatus,
+            int deliveryAttempts,
+            Instant createdAt,
+            Instant readAt,
+            Instant notifiedAt,
+            String externalUserId
     ) {
         if (id == null) {
             throw new IllegalArgumentException("Alert ID cannot be null");
@@ -89,6 +116,7 @@ public final class Alert {
         this.createdAt = createdAt;
         this.readAt = readAt;
         this.notifiedAt = notifiedAt;
+        this.externalUserId = externalUserId;
     }
 
     /** Factory for a freshly raised alert (UNREAD, notification PENDING). */
@@ -100,6 +128,19 @@ public final class Alert {
             UUID ownerUserId,
             UserRole ownerType,
             RuleViolation violation
+    ) {
+        return raise(objectId, externalIdentifier, parameter, platformId, ownerUserId, ownerType, violation, null);
+    }
+
+    public static Alert raise(
+            UUID objectId,
+            UUID externalIdentifier,
+            ObjectParameter parameter,
+            UUID platformId,
+            UUID ownerUserId,
+            UserRole ownerType,
+            RuleViolation violation,
+            String externalUserId
     ) {
         return new Alert(
                 UUID.randomUUID(),
@@ -121,7 +162,8 @@ public final class Alert {
                 0,
                 Instant.now(),
                 null,
-                null
+                null,
+                externalUserId
         );
     }
 
@@ -169,4 +211,5 @@ public final class Alert {
     public Instant createdAt() { return createdAt; }
     public Instant readAt() { return readAt; }
     public Instant notifiedAt() { return notifiedAt; }
+    public String externalUserId() { return externalUserId; }
 }

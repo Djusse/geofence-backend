@@ -16,4 +16,5 @@ public interface PlatformApiKeyPersistencePort {
     PlatformApiKey save(PlatformApiKey api_key);
     Optional<PlatformApiKey> findById(UUID id);
     List<PlatformApiKey> findAllByPlatformId(UUID platform_id);
+    Optional<PlatformApiKey> findByApiKey(String api_key);
 }

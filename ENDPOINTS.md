@@ -409,3 +409,47 @@ Les alertes générées sont consultables avec filtres et gestion lu/non-lu.
 | `GET /api/individuals/{individualId}/alerts` | Alertes d'un particulier (propriétaire) | `AlertResponse[]` |
 
 Chacune accepte les query `status`, `page`, `size`.
+
+---
+
+## 14. Rapports & Export (façade `/v1`)
+
+Ces endpoints sont exposés sous le préfixe `/v1` et utilisent l'authentification JWT du frontend.
+
+### `POST /v1/rapports/generer`
+- **Rôle** : générer un rapport à la demande.
+- **Entrée** : `{ "portee", "plageDate": { "debut", "fin" }, "titre"?, "parametreIds"[]?, "objetIds"[]?, "inclureStatistiques"?, "inclureSeries"?, "inclureAlertes"? }`
+- **Portées autorisées par rôle** :
+  - `INDIVIDUAL` → `"utilisateur"`, `"objet"`
+  - `DEVELOPER` (AdminPlateforme) → `"plateforme"` **uniquement** — les portées `"utilisateur"` et `"objet"` sont refusées avec `400`
+  - `SUPER_ADMIN` → `"plateforme"`, `"global"`
+- **Sortie** : `200` `RapportGenereV1`.
+
+### `GET /v1/rapports/planifies`
+- **Rôle** : lister les rapports planifiés de l'utilisateur connecté.
+- **Sortie** : `200` `RapportPlanifieV1[]`.
+
+### `POST /v1/rapports/planifies`
+- **Rôle** : créer un rapport planifié.
+- **Entrée** : `{ "titre", "portee", "frequence" ∈ quotidien|hebdomadaire|mensuel, "format" ∈ csv|json, "emailDestinataire" }`
+- **Portée** : soumise aux mêmes restrictions que `generer` selon le rôle.
+- **Sortie** : `201` `RapportPlanifieV1`.
+
+### `PATCH /v1/rapports/planifies/{reportId}`
+- **Rôle** : modifier un rapport planifié (champs partiels acceptés).
+- **Sortie** : `200` `RapportPlanifieV1`.
+
+### `DELETE /v1/rapports/planifies/{reportId}`
+- **Rôle** : supprimer un rapport planifié.
+- **Sortie** : `204` sans corps.
+
+### `POST /v1/export/mesures`
+- **Rôle** : exporter des mesures brutes.
+- **Entrée** : `{ "parametreIds"[], "plageDate": { "debut", "fin" }, "objetIds"[]?, "format"?, "limite"?, "echantillonnage"? }`
+- **Accès** : `INDIVIDUAL` et `DEVELOPER`. Les `SUPER_ADMIN` n'ont pas accès à cet endpoint.
+- **Sortie** : `200` `ResultatExportV1` `{ mesures[], total, tronque, limiteAppliquee }`.
+
+### `GET /v1/plateforme/statistiques`
+- **Rôle** : statistiques agrégées de la plateforme (objets, mesures du jour, alertes du jour, appareils actifs/inactifs, tendances 7j).
+- **Accès** : `DEVELOPER` uniquement.
+- **Sortie** : `200` `StatistiquesOrganisationV1`.

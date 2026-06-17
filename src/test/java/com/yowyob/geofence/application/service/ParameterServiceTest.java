@@ -9,8 +9,12 @@ import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ParameterType;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.StringParameter;
+import com.yowyob.geofence.domain.model.IndividualSubscription;
+import com.yowyob.geofence.domain.model.Subscription;
+import com.yowyob.geofence.domain.port.in.GetActiveSubscriptionUseCase;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
+import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.when;import static org.mockito.Mockito.when;
 
 /**
  * Exhaustive unit tests for {@link ParameterService}.
@@ -45,7 +49,27 @@ class ParameterServiceTest {
         object_persistence = mock(PlatformObjectPersistencePort.class);
         parameter_persistence = mock(ParameterPersistencePort.class);
         parameter_cache = mock(ParameterCacheService.class);
-        service = new ParameterService(object_persistence, parameter_persistence, parameter_cache);
+        PlatformPersistencePort platform_persistence = mock(PlatformPersistencePort.class);
+        GetActiveSubscriptionUseCase get_active_subscription = mock(GetActiveSubscriptionUseCase.class);
+
+        // Par défaut : pas de limite de paramètres (abonnement illimité)
+        IndividualSubscription unlimited_sub = new IndividualSubscription(
+                UUID.randomUUID(), UUID.randomUUID(), "Unlimited", BigDecimal.ZERO,
+                true, Instant.now().plusSeconds(86400), Instant.now(), Instant.now(), -1, -1
+        );
+        when(get_active_subscription.getActiveSubscription(any())).thenReturn(Optional.of(unlimited_sub));
+        when(platform_persistence.findById(any())).thenAnswer(inv -> {
+            UUID pid = inv.getArgument(0);
+            return Optional.of(new com.yowyob.geofence.domain.model.Platform(
+                    pid, UUID.randomUUID(), "Test", null, true, Instant.now(), Instant.now(), null
+            ));
+        });
+        when(parameter_persistence.countByObjectId(any())).thenReturn(0L);
+
+        service = new ParameterService(
+                object_persistence, parameter_persistence, parameter_cache,
+                platform_persistence, get_active_subscription
+        );
 
         platform_id = UUID.randomUUID();
         object_id = UUID.randomUUID();

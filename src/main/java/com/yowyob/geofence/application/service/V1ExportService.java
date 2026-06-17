@@ -177,6 +177,14 @@ public class V1ExportService {
             return List.of(v1_platform_context_service.ensurePersonalPlatform(user_id).id());
         }
         if (role == UserRole.DEVELOPER) {
+            // Un DEVELOPER n'a accès qu'à la portée "plateforme".
+            // Les portées "utilisateur" et "objet" sont réservées aux INDIVIDUAL.
+            if (!"plateforme".equals(portee)) {
+                throw new IllegalArgumentException(
+                        "Portée \"" + portee + "\" non autorisée pour un administrateur de plateforme. "
+                        + "Utilisez la portée \"plateforme\"."
+                );
+            }
             if (jwt_platform_id != null) {
                 return List.of(jwt_platform_id);
             }

@@ -95,8 +95,14 @@ public class AlertEntity {
     @Column(name = "notified_at")
     private Instant notifiedAt;
 
+    @Column(name = "external_user_id")
+    private String externalUserId;
+
     public AlertEntity() {
     }
+
+    public String getExternalUserId() { return externalUserId; }
+    public void setExternalUserId(String externalUserId) { this.externalUserId = externalUserId; }
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }

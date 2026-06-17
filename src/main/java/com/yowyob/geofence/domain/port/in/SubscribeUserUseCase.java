@@ -18,7 +18,8 @@ public interface SubscribeUserUseCase {
             String name,
             BigDecimal price,
             Instant expirationDate,
-            Integer maxObjects
+            Integer maxObjects,
+            Integer maxParametersPerObject
     );
 
     Subscription subscribeDeveloper(
@@ -26,7 +27,7 @@ public interface SubscribeUserUseCase {
             String name,
             BigDecimal price,
             Instant expirationDate,
-            Integer maxPlatforms,
-            Integer maxObjectsPerPlatform
+            Integer maxObjectsPerPlatform,
+            Integer maxParametersPerObject
     );
 }

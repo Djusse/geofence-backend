@@ -92,6 +92,9 @@ public class V1AbonnementService {
     ) {
         PlanAbonnementV1 plan = v1_plans_catalog.findById(nouveau_plan_id)
                 .orElseThrow(() -> new IllegalArgumentException("Plan inconnu: " + nouveau_plan_id));
+        if (!plan.estActif()) {
+            throw new IllegalArgumentException("Ce plan n'est plus disponible: " + nouveau_plan_id);
+        }
         Instant expiration = Instant.now().plusSeconds(30L * 24 * 3600);
         Subscription subscription;
         if (role == UserRole.INDIVIDUAL) {
@@ -100,7 +103,8 @@ public class V1AbonnementService {
                     plan.nom(),
                     plan.prix(),
                     expiration,
-                    positiveOrDefault(plan.limites().maxObjets(), 5)
+                    positiveOrDefault(plan.limites().maxObjets(), 5),
+                    positiveOrDefault(plan.limites().maxParametresParObjet(), 3)
             );
         } else if (role == UserRole.DEVELOPER) {
             subscription = subscribe_user_use_case.subscribeDeveloper(
@@ -108,8 +112,8 @@ public class V1AbonnementService {
                     plan.nom(),
                     plan.prix(),
                     expiration,
-                    maxPlatformsForPlan(plan.id()),
-                    positiveOrDefault(plan.limites().maxObjets(), 5)
+                    positiveOrDefault(plan.limites().maxObjets(), 5),
+                    positiveOrDefault(plan.limites().maxParametresParObjet(), 3)
             );
         } else {
             throw new IllegalArgumentException("Les super administrateurs n'ont pas d'abonnement.");
@@ -219,13 +223,5 @@ public class V1AbonnementService {
 
     private static int positiveOrDefault(int value, int default_value) {
         return value > 0 ? value : default_value;
-    }
-
-    private static int maxPlatformsForPlan(String plan_id) {
-        return switch (plan_id) {
-            case "plan-plateforme-business" -> 3;
-            case "plan-plateforme-enterprise" -> 999;
-            default -> 1;
-        };
     }
 }

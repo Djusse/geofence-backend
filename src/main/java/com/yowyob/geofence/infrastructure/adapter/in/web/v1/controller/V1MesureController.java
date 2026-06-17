@@ -137,10 +137,20 @@ public class V1MesureController {
     }
 
     private IngestionResult ingestSingle(UUID objet_id, RequeteIngestionMesureV1 body) {
-        ObjectParameter parameter = parameter_persistence_port.findById(body.parametreId())
-                .orElseThrow(() -> new ParameterNotFoundException("Paramètre introuvable: " + body.parametreId()));
-        if (!parameter.object_id().equals(objet_id)) {
-            throw new ParameterNotFoundException("Paramètre non associé à l'objet " + objet_id);
+        ObjectParameter parameter;
+        if (body.parametreId() != null) {
+            parameter = parameter_persistence_port.findById(body.parametreId())
+                    .orElseThrow(() -> new ParameterNotFoundException("Paramètre introuvable: " + body.parametreId()));
+            if (!parameter.object_id().equals(objet_id)) {
+                throw new ParameterNotFoundException("Paramètre non associé à l'objet " + objet_id);
+            }
+        } else if (body.parametreNom() != null) {
+            parameter = parameter_persistence_port.findAllByObjectId(objet_id).stream()
+                    .filter(p -> p.name().equals(body.parametreNom()))
+                    .findFirst()
+                    .orElseThrow(() -> new ParameterNotFoundException("Paramètre introuvable avec le nom: " + body.parametreNom()));
+        } else {
+            throw new IllegalArgumentException("Le parametreId ou parametreNom doit être fourni");
         }
 
         Instant recorded_at = body.timestamp() == null ? Instant.now() : body.timestamp();

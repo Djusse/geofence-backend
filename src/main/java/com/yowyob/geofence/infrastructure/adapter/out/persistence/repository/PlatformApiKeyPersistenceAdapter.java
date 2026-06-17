@@ -48,4 +48,9 @@ public class PlatformApiKeyPersistenceAdapter implements PlatformApiKeyPersisten
                 .map(platform_api_key_persistence_mapper::toDomain)
                 .collect(Collectors.toList());
     }
+
+    @Override
+    public Optional<PlatformApiKey> findByApiKey(String api_key) {
+        return platform_api_key_jpa_repository.findByApiKey(api_key).map(platform_api_key_persistence_mapper::toDomain);
+    }
 }

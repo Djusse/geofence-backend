@@ -1,5 +1,7 @@
 package com.yowyob.geofence.application.service.support;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
@@ -25,6 +27,8 @@ public class MeasurementValueParser {
 
     private final GeometryFactory geometryFactory =
             new GeometryFactory(new PrecisionModel(), SRID_WGS84);
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public BigDecimal parseNumeric(Object raw) {
         if (raw == null) {
@@ -55,6 +59,27 @@ public class MeasurementValueParser {
     public Point parsePoint(Object raw) {
         if (raw == null) {
             throw new IllegalArgumentException("geospatial value is required");
+        }
+        // Si la valeur est une String JSON (ex: "{\"lat\": 3.86, \"lng\": 11.51}"),
+        // on la désérialise d'abord en Map ou List via Jackson.
+        if (raw instanceof String str) {
+            String trimmed = str.trim();
+            if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                try {
+                    if (trimmed.startsWith("{")) {
+                        Map<String, Object> parsed = objectMapper.readValue(trimmed,
+                                new TypeReference<Map<String, Object>>() {});
+                        return parsePoint(parsed);
+                    } else {
+                        List<Object> parsed = objectMapper.readValue(trimmed,
+                                new TypeReference<List<Object>>() {});
+                        return parsePoint(parsed);
+                    }
+                } catch (Exception e) {
+                    throw new IllegalArgumentException("invalid geospatial JSON string: " + str, e);
+                }
+            }
+            throw new IllegalArgumentException("unsupported geospatial string value: " + str);
         }
         if (raw instanceof Map<?, ?> map) {
             Map<String, Object> m = (Map<String, Object>) map;

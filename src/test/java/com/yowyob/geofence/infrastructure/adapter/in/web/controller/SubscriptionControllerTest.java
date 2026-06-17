@@ -59,7 +59,8 @@ class SubscriptionControllerTest {
                 Instant.now().plusSeconds(3600),
                 Instant.now(),
                 Instant.now(),
-                10
+                10,
+                null
         );
 
         when(getActiveSubscriptionUseCase.getActiveSubscription(userId)).thenReturn(Optional.of(sub));
@@ -106,11 +107,12 @@ class SubscriptionControllerTest {
                 Instant.now().plusSeconds(3600),
                 Instant.now(),
                 Instant.now(),
-                50
+                50,
+                null
         );
 
         when(userPersistencePort.findById(userId)).thenReturn(Optional.of(user));
-        when(subscribeUserUseCase.subscribeIndividual(eq(userId), eq("Gold Plan"), eq(BigDecimal.valueOf(9.99)), any(Instant.class), eq(50)))
+        when(subscribeUserUseCase.subscribeIndividual(eq(userId), eq("Gold Plan"), eq(BigDecimal.valueOf(9.99)), any(Instant.class), eq(50), eq(null)))
                 .thenReturn(sub);
 
         String requestBody = """

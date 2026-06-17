@@ -94,7 +94,8 @@ class V1ChiffreAffairesServiceTest {
                 created_at.plusSeconds(86400L * 365),
                 created_at,
                 created_at,
-                10
+                10,
+                null
         );
     }
 }

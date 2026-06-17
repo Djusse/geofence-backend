@@ -61,7 +61,8 @@ public class SubscriptionService implements GetActiveSubscriptionUseCase, Subscr
             String name,
             BigDecimal price,
             Instant expirationDate,
-            Integer maxObjects
+            Integer maxObjects,
+            Integer maxParametersPerObject
     ) {
         UserAccount user = userPersistencePort.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
@@ -88,7 +89,8 @@ public class SubscriptionService implements GetActiveSubscriptionUseCase, Subscr
                 expirationDate,
                 now,
                 now,
-                maxObjects
+                maxObjects,
+                maxParametersPerObject
         );
         return persistencePort.save(newSub);
     }
@@ -99,8 +101,8 @@ public class SubscriptionService implements GetActiveSubscriptionUseCase, Subscr
             String name,
             BigDecimal price,
             Instant expirationDate,
-            Integer maxPlatforms,
-            Integer maxObjectsPerPlatform
+            Integer maxObjectsPerPlatform,
+            Integer maxParametersPerObject
     ) {
         UserAccount user = userPersistencePort.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found: " + userId));
@@ -127,9 +129,9 @@ public class SubscriptionService implements GetActiveSubscriptionUseCase, Subscr
                 expirationDate,
                 now,
                 now,
-                maxPlatforms,
-                maxObjectsPerPlatform
-            );
+                maxObjectsPerPlatform,
+                maxParametersPerObject
+        );
         return persistencePort.save(newSub);
     }
 }

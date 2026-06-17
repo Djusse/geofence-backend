@@ -132,7 +132,8 @@ class V1PlatformStatsServiceTest {
                 now.plusSeconds(86400),
                 now,
                 now,
-                10
+                10,
+                null
         );
     }
 }

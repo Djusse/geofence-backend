@@ -14,4 +14,5 @@ import java.util.UUID;
  */
 public interface PlatformApiKeyJpaRepository extends JpaRepository<PlatformApiKeyEntity, UUID> {
     List<PlatformApiKeyEntity> findAllByPlatformId(UUID platformId);
+    java.util.Optional<PlatformApiKeyEntity> findByApiKey(String apiKey);
 }

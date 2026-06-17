@@ -28,8 +28,8 @@ public record SubscriptionResponse(
         @JsonProperty("created_at") Instant createdAt,
         @JsonProperty("updated_at") Instant updatedAt,
         @JsonProperty("max_objects") Integer maxObjects,
-        @JsonProperty("max_platforms") Integer maxPlatforms,
-        @JsonProperty("max_objects_per_platform") Integer maxObjectsPerPlatform
+        @JsonProperty("max_objects_per_platform") Integer maxObjectsPerPlatform,
+        @JsonProperty("max_parameters_per_object") Integer maxParametersPerObject
 ) {
     public static SubscriptionResponse fromDomain(Subscription domain) {
         if (domain == null) {
@@ -48,7 +48,7 @@ public record SubscriptionResponse(
                     individual.updatedAt(),
                     individual.maxObjects(),
                     null,
-                    null
+                    individual.maxParametersPerObject()
             );
         } else if (domain instanceof DeveloperSubscription developer) {
             return new SubscriptionResponse(
@@ -62,8 +62,8 @@ public record SubscriptionResponse(
                     developer.createdAt(),
                     developer.updatedAt(),
                     null,
-                    developer.maxPlatforms(),
-                    developer.maxObjectsPerPlatform()
+                    developer.maxObjectsPerPlatform(),
+                    developer.maxParametersPerObject()
             );
         }
         throw new IllegalArgumentException("Unknown subscription class: " + domain.getClass().getName());

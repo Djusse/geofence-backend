@@ -190,7 +190,8 @@ class V1DashboardQueryServiceTest {
                 now.plusSeconds(86400),
                 now,
                 now,
-                10
+                10,
+                null
         );
     }
 }

@@ -19,6 +19,7 @@ public final class PlatformObject {
     private boolean active;
     private final Instant created_at;
     private Instant updated_at;
+    private String external_user_id;
 
     public PlatformObject(
             UUID id,
@@ -29,7 +30,7 @@ public final class PlatformObject {
             Instant created_at,
             Instant updated_at
     ) {
-        this(id, platform_id, name, external_identifier, active, created_at, updated_at, null, null);
+        this(id, platform_id, name, external_identifier, active, created_at, updated_at, null, null, null);
     }
 
     public PlatformObject(
@@ -42,6 +43,21 @@ public final class PlatformObject {
             Instant updated_at,
             String description,
             String object_type
+    ) {
+        this(id, platform_id, name, external_identifier, active, created_at, updated_at, description, object_type, null);
+    }
+
+    public PlatformObject(
+            UUID id,
+            UUID platform_id,
+            String name,
+            UUID external_identifier,
+            boolean active,
+            Instant created_at,
+            Instant updated_at,
+            String description,
+            String object_type,
+            String external_user_id
     ) {
         if (id == null) {
             throw new IllegalArgumentException("Object ID cannot be null");
@@ -64,10 +80,11 @@ public final class PlatformObject {
         this.active = active;
         this.created_at = created_at;
         this.updated_at = updated_at;
+        this.external_user_id = external_user_id;
     }
 
     public static PlatformObject create(UUID platform_id, String name, UUID external_identifier) {
-        return create(platform_id, name, external_identifier, null, null);
+        return create(platform_id, name, external_identifier, null, null, null);
     }
 
     public static PlatformObject create(
@@ -76,6 +93,17 @@ public final class PlatformObject {
             UUID external_identifier,
             String description,
             String object_type
+    ) {
+        return create(platform_id, name, external_identifier, description, object_type, null);
+    }
+
+    public static PlatformObject create(
+            UUID platform_id,
+            String name,
+            UUID external_identifier,
+            String description,
+            String object_type,
+            String external_user_id
     ) {
         Instant now = Instant.now();
         return new PlatformObject(
@@ -87,7 +115,8 @@ public final class PlatformObject {
                 now,
                 now,
                 description,
-                object_type
+                object_type,
+                external_user_id
         );
     }
 
@@ -125,6 +154,10 @@ public final class PlatformObject {
 
     public Instant updated_at() {
         return updated_at;
+    }
+
+    public String external_user_id() {
+        return external_user_id;
     }
 
     public void updateName(String name) {

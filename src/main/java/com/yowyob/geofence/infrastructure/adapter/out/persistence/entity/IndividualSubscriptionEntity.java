@@ -21,6 +21,9 @@ public class IndividualSubscriptionEntity extends SubscriptionEntity {
     @Column(name = "max_objects")
     private Integer maxObjects;
 
+    @Column(name = "max_parameters_per_object")
+    private Integer maxParametersPerObject;
+
     public IndividualSubscriptionEntity() {
     }
 
@@ -33,10 +36,12 @@ public class IndividualSubscriptionEntity extends SubscriptionEntity {
             Instant expirationDate,
             Instant createdAt,
             Instant updatedAt,
-            Integer maxObjects
+            Integer maxObjects,
+            Integer maxParametersPerObject
     ) {
         super(id, userId, name, pricePerMonth, active, expirationDate, createdAt, updatedAt);
         this.maxObjects = maxObjects;
+        this.maxParametersPerObject = maxParametersPerObject;
     }
 
     public Integer getMaxObjects() {
@@ -45,5 +50,13 @@ public class IndividualSubscriptionEntity extends SubscriptionEntity {
 
     public void setMaxObjects(Integer maxObjects) {
         this.maxObjects = maxObjects;
+    }
+
+    public Integer getMaxParametersPerObject() {
+        return maxParametersPerObject;
+    }
+
+    public void setMaxParametersPerObject(Integer maxParametersPerObject) {
+        this.maxParametersPerObject = maxParametersPerObject;
     }
 }

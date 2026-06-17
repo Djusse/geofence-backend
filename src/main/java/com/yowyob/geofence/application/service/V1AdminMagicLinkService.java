@@ -85,23 +85,34 @@ public class V1AdminMagicLinkService {
         secure_random.nextBytes(nonce_bytes);
         String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(nonce_bytes);
 
-        long exp = Instant.now().plusSeconds(props.getTtlMinutes() * 60L).getEpochSecond();
+        boolean permanent = props.getTtlMinutes() < 0;
+
+        // exp = far future for permanent links, otherwise sliding TTL
+        long exp = permanent
+                ? Instant.parse("2999-12-31T23:59:59Z").getEpochSecond()
+                : Instant.now().plusSeconds(props.getTtlMinutes() * 60L).getEpochSecond();
 
         String payload = buildPayload(admin.id(), nonce, exp);
         String signature = sign(payload);
         String token = payload + "." + signature;
 
-        // Store nonce → userId with sliding TTL
-        redis.opsForValue().set(
-                NONCE_KEY_PREFIX + nonce,
-                admin.id().toString(),
-                Duration.ofMinutes(props.getTtlMinutes())
-        );
+        // Store nonce → userId: no TTL for permanent links, sliding TTL otherwise
+        if (permanent) {
+            redis.opsForValue().set(NONCE_KEY_PREFIX + nonce, admin.id().toString());
+        } else {
+            redis.opsForValue().set(
+                    NONCE_KEY_PREFIX + nonce,
+                    admin.id().toString(),
+                    Duration.ofMinutes(props.getTtlMinutes())
+            );
+        }
 
         String url = props.getFrontendUrl().stripTrailing() + "/admin-access?token=" + token;
-        Instant expires_at = Instant.now().plusSeconds(props.getTtlMinutes() * 60L);
+        Instant expires_at = permanent ? Instant.parse("2999-12-31T23:59:59Z")
+                : Instant.now().plusSeconds(props.getTtlMinutes() * 60L);
 
-        LOG.info("Magic link generated for super-admin {} (expires {})", admin.id(), expires_at);
+        LOG.info("Magic link generated for super-admin {} ({}, expires {})",
+                admin.id(), permanent ? "PERMANENT" : "TTL=" + props.getTtlMinutes() + "min", expires_at);
         return new MagicLinkResult(url, expires_at);
     }
 
@@ -139,6 +150,7 @@ public class V1AdminMagicLinkService {
         TokenPayload parsed = decodePayload(payload);
 
         // Check expiry from token (secondary guard — Redis TTL is primary)
+        // For permanent links (ttlMinutes < 0), exp is set to year 2999 — effectively never expires
         if (Instant.now().getEpochSecond() > parsed.exp()) {
             LOG.warn("Magic link validation failed: token expired (nonce={}, ip={})", parsed.nonce(), ip);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Lien expiré.");
@@ -157,12 +169,16 @@ public class V1AdminMagicLinkService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token invalide.");
         }
 
-        // Option C — sliding TTL: renew the nonce on each successful use
-        redis.opsForValue().set(
-                NONCE_KEY_PREFIX + parsed.nonce(),
-                stored_user_id,
-                Duration.ofMinutes(props.getTtlMinutes())
-        );
+        // Option C — sliding TTL: renew the nonce on each successful use (no TTL for permanent links)
+        if (props.getTtlMinutes() < 0) {
+            redis.opsForValue().set(NONCE_KEY_PREFIX + parsed.nonce(), stored_user_id);
+        } else {
+            redis.opsForValue().set(
+                    NONCE_KEY_PREFIX + parsed.nonce(),
+                    stored_user_id,
+                    Duration.ofMinutes(props.getTtlMinutes())
+            );
+        }
 
         // Load user and verify still active
         UserAccount admin = users.findById(parsed.userId())

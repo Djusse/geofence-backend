@@ -42,7 +42,7 @@ class SubscriptionServiceTest {
 
         SubscriptionService service = new SubscriptionService(subPersistence, userPersistence);
         Subscription result = service.subscribeIndividual(
-                userId, "Premium Plan", BigDecimal.TEN, Instant.now().plus(Duration.ofDays(30)), 15
+                userId, "Premium Plan", BigDecimal.TEN, Instant.now().plus(Duration.ofDays(30)), 15, null
         );
 
         assertThat(result).isInstanceOf(IndividualSubscription.class);

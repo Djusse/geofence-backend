@@ -1,6 +1,11 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.security;
 
 import com.yowyob.geofence.application.service.V1JwtRevocationService;
+import com.yowyob.geofence.domain.model.Platform;
+import com.yowyob.geofence.domain.model.PlatformApiKey;
+import com.yowyob.geofence.domain.model.UserRole;
+import com.yowyob.geofence.domain.port.out.PlatformApiKeyPersistencePort;
+import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.out.security.JwtTokenProvider;
 import io.jsonwebtoken.JwtException;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -14,8 +19,10 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
+import java.time.Instant;
+
 /**
- * Validates JWT Bearer tokens on protected {@code /v1} routes.
+ * Validates JWT Bearer tokens or Platform API keys on protected {@code /v1} routes.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-06
@@ -29,13 +36,19 @@ public class V1AuthenticationWebFilter implements WebFilter {
 
     private final JwtTokenProvider jwt_token_provider;
     private final V1JwtRevocationService v1_jwt_revocation_service;
+    private final PlatformApiKeyPersistencePort api_key_persistence_port;
+    private final PlatformPersistencePort platform_persistence_port;
 
     public V1AuthenticationWebFilter(
             JwtTokenProvider jwt_token_provider,
-            V1JwtRevocationService v1_jwt_revocation_service
+            V1JwtRevocationService v1_jwt_revocation_service,
+            PlatformApiKeyPersistencePort api_key_persistence_port,
+            PlatformPersistencePort platform_persistence_port
     ) {
         this.jwt_token_provider = jwt_token_provider;
         this.v1_jwt_revocation_service = v1_jwt_revocation_service;
+        this.api_key_persistence_port = api_key_persistence_port;
+        this.platform_persistence_port = platform_persistence_port;
     }
 
     @Override
@@ -53,8 +66,25 @@ public class V1AuthenticationWebFilter implements WebFilter {
         }
 
         String authorization = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        String customApiKeyHeader = exchange.getRequest().getHeaders().getFirst("X-Platform-Api-Key");
+
+        String apiKeyCandidate = null;
+        if (customApiKeyHeader != null && customApiKeyHeader.startsWith("gf_org_")) {
+            apiKeyCandidate = customApiKeyHeader.trim();
+        } else if (authorization != null) {
+            if (authorization.startsWith("Bearer gf_org_")) {
+                apiKeyCandidate = authorization.substring(7).trim();
+            } else if (authorization.startsWith("gf_org_")) {
+                apiKeyCandidate = authorization.trim();
+            }
+        }
+
+        if (apiKeyCandidate != null) {
+            return processApiKey(apiKeyCandidate, exchange, chain);
+        }
+
         if (authorization == null || !authorization.startsWith("Bearer ")) {
-            return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "JWT requis."));
+            return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "JWT ou Clé API requis."));
         }
 
         String token = authorization.substring(7).trim();
@@ -73,6 +103,35 @@ public class V1AuthenticationWebFilter implements WebFilter {
         } catch (JwtException exception) {
             return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "JWT invalide ou expiré."));
         }
+    }
+
+    private Mono<Void> processApiKey(String apiKey, ServerWebExchange exchange, WebFilterChain chain) {
+        return Mono.defer(() -> {
+            var keyOpt = api_key_persistence_port.findByApiKey(apiKey);
+            if (keyOpt.isEmpty()) {
+                return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Clé API invalide."));
+            }
+            PlatformApiKey key = keyOpt.get();
+            if (!key.isActive() || (key.expire_at() != null && key.expire_at().isBefore(Instant.now()))) {
+                return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Clé API inactive ou expirée."));
+            }
+            var platformOpt = platform_persistence_port.findById(key.platform_id());
+            if (platformOpt.isEmpty()) {
+                return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Plateforme introuvable."));
+            }
+            Platform platform = platformOpt.get();
+            if (!platform.isActive()) {
+                return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Plateforme inactive."));
+            }
+
+            V1Authentication authentication = new V1Authentication(
+                    platform.developer_id(),
+                    UserRole.DEVELOPER,
+                    platform.id()
+            );
+            exchange.getAttributes().put(AUTH_ATTRIBUTE, authentication);
+            return chain.filter(exchange);
+        });
     }
 
     public static V1Authentication requireAuthentication(ServerWebExchange exchange) {

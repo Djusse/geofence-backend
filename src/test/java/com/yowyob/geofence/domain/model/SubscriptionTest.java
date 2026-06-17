@@ -23,7 +23,8 @@ class SubscriptionTest {
                 past,
                 Instant.now(),
                 Instant.now(),
-                5
+                5,
+                null
         );
 
         assertThat(sub.isExpired()).isTrue();
@@ -62,7 +63,8 @@ class SubscriptionTest {
                 future,
                 Instant.now(),
                 Instant.now(),
-                5
+                5,
+                null
         );
 
         assertThat(sub.isActive()).isTrue();

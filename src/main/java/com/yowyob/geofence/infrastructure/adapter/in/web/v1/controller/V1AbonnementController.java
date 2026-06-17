@@ -82,6 +82,6 @@ public class V1AbonnementController {
     public Mono<ResponseEntity<List<PlanAbonnementV1>>> listPlans(
             @RequestParam(required = false) String typePlan
     ) {
-        return Mono.just(ResponseEntity.ok(v1_plans_catalog.listByType(typePlan)));
+        return Mono.just(ResponseEntity.ok(v1_plans_catalog.listActive(typePlan)));
     }
 }

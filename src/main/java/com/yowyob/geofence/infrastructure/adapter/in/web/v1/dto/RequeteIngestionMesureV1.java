@@ -12,6 +12,7 @@ import java.util.UUID;
  */
 public record RequeteIngestionMesureV1(
         UUID parametreId,
+        String parametreNom,
         Object valeur,
         Instant timestamp,
         Map<String, Object> metadonnees

@@ -5,14 +5,16 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Subscription class for developers.
+ * Subscription for developers (one platform per developer).
+ * Carries only {@code maxObjectsPerPlatform} and {@code maxParametersPerObject}
+ * — the "max_platforms" concept is removed: one developer = one platform.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-02
  */
 public final class DeveloperSubscription extends Subscription {
-    private final Integer maxPlatforms;
     private final Integer maxObjectsPerPlatform;
+    private final Integer maxParametersPerObject;
 
     public DeveloperSubscription(
             UUID id,
@@ -23,19 +25,19 @@ public final class DeveloperSubscription extends Subscription {
             Instant expirationDate,
             Instant createdAt,
             Instant updatedAt,
-            Integer maxPlatforms,
-            Integer maxObjectsPerPlatform
+            Integer maxObjectsPerPlatform,
+            Integer maxParametersPerObject
     ) {
         super(id, userId, name, pricePerMonth, active, expirationDate, createdAt, updatedAt);
-        this.maxPlatforms = maxPlatforms;
         this.maxObjectsPerPlatform = maxObjectsPerPlatform;
-    }
-
-    public Integer maxPlatforms() {
-        return maxPlatforms;
+        this.maxParametersPerObject = maxParametersPerObject;
     }
 
     public Integer maxObjectsPerPlatform() {
         return maxObjectsPerPlatform;
+    }
+
+    public Integer maxParametersPerObject() {
+        return maxParametersPerObject;
     }
 }

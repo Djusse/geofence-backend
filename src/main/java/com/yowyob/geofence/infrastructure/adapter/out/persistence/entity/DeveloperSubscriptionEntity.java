@@ -10,6 +10,7 @@ import java.util.UUID;
 
 /**
  * Persistence entity for developer subscriptions.
+ * max_platforms is removed: one developer = one platform by design.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-02
@@ -18,11 +19,11 @@ import java.util.UUID;
 @DiscriminatorValue("DEVELOPER")
 public class DeveloperSubscriptionEntity extends SubscriptionEntity {
 
-    @Column(name = "max_platforms")
-    private Integer maxPlatforms;
-
     @Column(name = "max_objects_per_platform")
     private Integer maxObjectsPerPlatform;
+
+    @Column(name = "max_parameters_per_object")
+    private Integer maxParametersPerObject;
 
     public DeveloperSubscriptionEntity() {
     }
@@ -36,20 +37,12 @@ public class DeveloperSubscriptionEntity extends SubscriptionEntity {
             Instant expirationDate,
             Instant createdAt,
             Instant updatedAt,
-            Integer maxPlatforms,
-            Integer maxObjectsPerPlatform
+            Integer maxObjectsPerPlatform,
+            Integer maxParametersPerObject
     ) {
         super(id, userId, name, pricePerMonth, active, expirationDate, createdAt, updatedAt);
-        this.maxPlatforms = maxPlatforms;
         this.maxObjectsPerPlatform = maxObjectsPerPlatform;
-    }
-
-    public Integer getMaxPlatforms() {
-        return maxPlatforms;
-    }
-
-    public void setMaxPlatforms(Integer maxPlatforms) {
-        this.maxPlatforms = maxPlatforms;
+        this.maxParametersPerObject = maxParametersPerObject;
     }
 
     public Integer getMaxObjectsPerPlatform() {
@@ -58,5 +51,13 @@ public class DeveloperSubscriptionEntity extends SubscriptionEntity {
 
     public void setMaxObjectsPerPlatform(Integer maxObjectsPerPlatform) {
         this.maxObjectsPerPlatform = maxObjectsPerPlatform;
+    }
+
+    public Integer getMaxParametersPerObject() {
+        return maxParametersPerObject;
+    }
+
+    public void setMaxParametersPerObject(Integer maxParametersPerObject) {
+        this.maxParametersPerObject = maxParametersPerObject;
     }
 }

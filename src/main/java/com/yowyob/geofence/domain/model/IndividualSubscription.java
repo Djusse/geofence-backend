@@ -5,13 +5,15 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Subscription class for individual users.
+ * Subscription for individual users.
+ * Carries {@code maxObjects} and {@code maxParametersPerObject}.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-02
  */
 public final class IndividualSubscription extends Subscription {
     private final Integer maxObjects;
+    private final Integer maxParametersPerObject;
 
     public IndividualSubscription(
             UUID id,
@@ -22,13 +24,19 @@ public final class IndividualSubscription extends Subscription {
             Instant expirationDate,
             Instant createdAt,
             Instant updatedAt,
-            Integer maxObjects
+            Integer maxObjects,
+            Integer maxParametersPerObject
     ) {
         super(id, userId, name, pricePerMonth, active, expirationDate, createdAt, updatedAt);
         this.maxObjects = maxObjects;
+        this.maxParametersPerObject = maxParametersPerObject;
     }
 
     public Integer maxObjects() {
         return maxObjects;
+    }
+
+    public Integer maxParametersPerObject() {
+        return maxParametersPerObject;
     }
 }

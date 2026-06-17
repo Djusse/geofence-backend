@@ -14,6 +14,6 @@ public record SubscribeUserRequest(
         @JsonProperty("price_per_month") BigDecimal pricePerMonth,
         @JsonProperty("duration_days") Integer durationDays,
         @JsonProperty("max_objects") Integer maxObjects,
-        @JsonProperty("max_platforms") Integer maxPlatforms,
-        @JsonProperty("max_objects_per_platform") Integer maxObjectsPerPlatform
+        @JsonProperty("max_objects_per_platform") Integer maxObjectsPerPlatform,
+        @JsonProperty("max_parameters_per_object") Integer maxParametersPerObject
 ) {}
