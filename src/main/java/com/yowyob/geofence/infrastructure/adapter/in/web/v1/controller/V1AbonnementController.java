@@ -45,7 +45,10 @@ public class V1AbonnementController {
     public Mono<ResponseEntity<AbonnementV1>> getAbonnement(ServerWebExchange exchange) {
         V1Authentication authentication = V1AuthenticationWebFilter.requireAuthentication(exchange);
         AbonnementV1 abonnement = v1_abonnement_service.getAbonnement(
-                authentication.user_id(), authentication.role(), authentication.platform_id()
+                authentication.user_id(),
+                authentication.role(),
+                authentication.platform_id(),
+                authentication.raw_jwt_token()
         );
         return Mono.just(ResponseEntity.ok(abonnement));
     }

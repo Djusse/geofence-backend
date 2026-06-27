@@ -17,6 +17,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+
 /**
  * Stores object image binaries on the local filesystem under a per-object directory.
  * Files are exposed through the static resource handler configured in
@@ -25,6 +27,7 @@ import java.util.stream.Stream;
  * @author Yowyob Geofence Team
  * @since 2026-06-04
  */
+@Qualifier("localFileStorageAdapter")
 @Component
 public class LocalFileStorageAdapter implements FileStoragePort {
 

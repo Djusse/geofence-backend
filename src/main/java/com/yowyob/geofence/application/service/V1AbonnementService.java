@@ -77,7 +77,11 @@ public class V1AbonnementService {
     }
 
     public AbonnementV1 getAbonnement(UUID user_id, UserRole role, UUID jwt_platform_id) {
-        Subscription subscription = get_active_subscription_use_case.getActiveSubscription(user_id)
+        return getAbonnement(user_id, role, jwt_platform_id, null);
+    }
+
+    public AbonnementV1 getAbonnement(UUID user_id, UserRole role, UUID jwt_platform_id, String userToken) {
+        Subscription subscription = get_active_subscription_use_case.getActiveSubscription(user_id, userToken)
                 .orElseThrow(() -> new SubscriptionNotFoundException("No active subscription found for user: " + user_id));
         PlanAbonnementV1 plan = resolvePlan(subscription, role);
         UtilisationAbonnementV1 utilisation = computeUtilisation(user_id, role, jwt_platform_id);

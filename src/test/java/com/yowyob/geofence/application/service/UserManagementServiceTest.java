@@ -41,7 +41,13 @@ class UserManagementServiceTest {
         when(hasher_port.hash("secret")).thenReturn("hashed");
         when(persistence_port.save(any(UserAccount.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        UserManagementService service = new UserManagementService(persistence_port, hasher_port, properties, mock(SubscribeUserUseCase.class));
+        UserManagementService service = new UserManagementService(
+                persistence_port,
+                hasher_port,
+                properties,
+                mock(SubscribeUserUseCase.class),
+                mock(com.yowyob.geofence.domain.port.out.KernelClientPort.class)
+        );
 
         UserAccount account = service.register(
                 "John",
@@ -63,8 +69,27 @@ class UserManagementServiceTest {
         PasswordHasherPort hasher_port = mock(PasswordHasherPort.class);
         SuperAdminProperties properties = propertiesWithLimit(1);
 
-        when(persistence_port.existsByEmail("exists@example.com")).thenReturn(true);
-        UserManagementService service = new UserManagementService(persistence_port, hasher_port, properties, mock(SubscribeUserUseCase.class));
+        UserAccount existingAccount = UserAccount.restoreAccount(
+                UUID.randomUUID(),
+                "Existing",
+                "User",
+                "exists@example.com",
+                "existing",
+                "hash",
+                UserRole.INDIVIDUAL,
+                true,
+                false,
+                java.time.Instant.now(),
+                java.time.Instant.now()
+        );
+        when(persistence_port.findByEmail("exists@example.com")).thenReturn(Optional.of(existingAccount));
+        UserManagementService service = new UserManagementService(
+                persistence_port,
+                hasher_port,
+                properties,
+                mock(SubscribeUserUseCase.class),
+                mock(com.yowyob.geofence.domain.port.out.KernelClientPort.class)
+        );
 
         assertThatThrownBy(() -> service.register(
                 "John",
@@ -85,7 +110,13 @@ class UserManagementServiceTest {
         when(persistence_port.existsByEmail("admin@example.com")).thenReturn(false);
         when(persistence_port.existsByUsername("admin")).thenReturn(false);
         when(persistence_port.countActiveByRole(UserRole.SUPER_ADMIN)).thenReturn(1L);
-        UserManagementService service = new UserManagementService(persistence_port, hasher_port, properties, mock(SubscribeUserUseCase.class));
+        UserManagementService service = new UserManagementService(
+                persistence_port,
+                hasher_port,
+                properties,
+                mock(SubscribeUserUseCase.class),
+                mock(com.yowyob.geofence.domain.port.out.KernelClientPort.class)
+        );
 
         assertThatThrownBy(() -> service.register(
                 "Super",
@@ -119,7 +150,13 @@ class UserManagementServiceTest {
         when(persistence_port.findByEmail("john@example.com")).thenReturn(Optional.of(account));
         when(hasher_port.matches("bad-password", "hashed")).thenReturn(false);
 
-        UserManagementService service = new UserManagementService(persistence_port, hasher_port, properties, mock(SubscribeUserUseCase.class));
+        UserManagementService service = new UserManagementService(
+                persistence_port,
+                hasher_port,
+                properties,
+                mock(SubscribeUserUseCase.class),
+                mock(com.yowyob.geofence.domain.port.out.KernelClientPort.class)
+        );
 
         assertThatThrownBy(() -> service.login("john@example.com", "bad-password"))
                 .isInstanceOf(InvalidCredentialsException.class);
@@ -132,7 +169,13 @@ class UserManagementServiceTest {
         SuperAdminProperties properties = propertiesWithLimit(1);
         when(persistence_port.findByUsername("unknown")).thenReturn(Optional.empty());
 
-        UserManagementService service = new UserManagementService(persistence_port, hasher_port, properties, mock(SubscribeUserUseCase.class));
+        UserManagementService service = new UserManagementService(
+                persistence_port,
+                hasher_port,
+                properties,
+                mock(SubscribeUserUseCase.class),
+                mock(com.yowyob.geofence.domain.port.out.KernelClientPort.class)
+        );
 
         assertThatThrownBy(() -> service.resetPassword("unknown", "new-password"))
                 .isInstanceOf(UserNotFoundException.class);
@@ -159,7 +202,13 @@ class UserManagementServiceTest {
         );
         when(persistence_port.findByEmail("john@example.com")).thenReturn(Optional.of(account));
 
-        UserManagementService service = new UserManagementService(persistence_port, hasher_port, properties, mock(SubscribeUserUseCase.class));
+        UserManagementService service = new UserManagementService(
+                persistence_port,
+                hasher_port,
+                properties,
+                mock(SubscribeUserUseCase.class),
+                mock(com.yowyob.geofence.domain.port.out.KernelClientPort.class)
+        );
 
         assertThatThrownBy(() -> service.login("john@example.com", "secret"))
                 .isInstanceOf(SuspendedAccountException.class);

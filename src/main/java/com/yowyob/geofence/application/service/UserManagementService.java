@@ -39,17 +39,20 @@ public class UserManagementService implements
     private final PasswordHasherPort password_hasher_port;
     private final SuperAdminProperties super_admin_properties;
     private final SubscribeUserUseCase subscribe_user_use_case;
+    private final com.yowyob.geofence.domain.port.out.KernelClientPort kernel_client_port;
 
     public UserManagementService(
             UserPersistencePort user_persistence_port,
             PasswordHasherPort password_hasher_port,
             SuperAdminProperties super_admin_properties,
-            SubscribeUserUseCase subscribe_user_use_case
+            SubscribeUserUseCase subscribe_user_use_case,
+            com.yowyob.geofence.domain.port.out.KernelClientPort kernel_client_port
     ) {
         this.user_persistence_port = user_persistence_port;
         this.password_hasher_port = password_hasher_port;
         this.super_admin_properties = super_admin_properties;
         this.subscribe_user_use_case = subscribe_user_use_case;
+        this.kernel_client_port = kernel_client_port;
     }
 
     @Override
@@ -82,6 +85,49 @@ public class UserManagementService implements
                 role
         );
         UserAccount savedUser = user_persistence_port.save(user_account);
+
+        try {
+            java.util.List<String> emptyStringList = java.util.List.of();
+            java.util.List<java.util.UUID> emptyUuidList = java.util.List.of();
+            com.yowyob.geofence.domain.model.KernelActorOnboarding onboarding = new com.yowyob.geofence.domain.model.KernelActorOnboarding(
+                    null,
+                    first_name.trim(),
+                    last_name.trim(),
+                    first_name.trim() + " " + last_name.trim(),
+                    null,
+                    normalized_email,
+                    null,
+                    "USER",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    role != UserRole.DEVELOPER,
+                    true,
+                    false,
+                    true,
+                    role.name(),
+                    emptyStringList,
+                    emptyStringList,
+                    emptyUuidList,
+                    emptyUuidList,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+            );
+            kernel_client_port.createActor(onboarding, null);
+        } catch (Exception e) {
+            // Log or ignore on failure to prevent registration rollback
+        }
 
         // Assign default subscription if not SUPER_ADMIN
         if (role == UserRole.INDIVIDUAL) {

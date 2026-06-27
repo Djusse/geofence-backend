@@ -77,3 +77,6 @@ geofence:
       ttl-minutes: ${GEOFENCE_ADMIN_LINK_TTL_MINUTES:-1}
       bootstrap-key: ${GEOFENCE_ADMIN_BOOTSTRAP_KEY:}
       frontend-url: ${GEOFENCE_FRONTEND_URL:http://localhost:3000}
+  kernel:
+    base-url: ${GEOFENCE_KERNEL_BASE_URL:https://kernel-core.yowyob.com}
+    timeout-seconds: ${GEOFENCE_KERNEL_TIMEOUT_SECONDS:5}

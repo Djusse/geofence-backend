@@ -3,6 +3,7 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 import com.yowyob.geofence.application.service.V1AdminMagicLinkService;
 import com.yowyob.geofence.application.service.V1JwtRevocationService;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
+import com.yowyob.geofence.domain.model.KernelActor;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.domain.port.in.CreatePlatformUseCase;
@@ -10,6 +11,7 @@ import com.yowyob.geofence.domain.port.in.EnsurePersonalPlatformUseCase;
 import com.yowyob.geofence.domain.port.in.LoginUseCase;
 import com.yowyob.geofence.domain.port.in.ManageAuthTokensUseCase;
 import com.yowyob.geofence.domain.port.in.RegisterUserUseCase;
+import com.yowyob.geofence.domain.port.out.KernelClientPort;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponseAuthentificationV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponseInscriptionV1;
@@ -34,6 +36,7 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -56,6 +59,7 @@ public class V1AuthController {
     private final UserPersistencePort user_persistence_port;
     private final JwtTokenProvider jwt_token_provider;
     private final V1AdminMagicLinkService v1_admin_magic_link_service;
+    private final KernelClientPort kernel_client_port;
 
     public V1AuthController(
             LoginUseCase login_use_case,
@@ -67,7 +71,8 @@ public class V1AuthController {
             V1PlatformContextService v1_platform_context_service,
             UserPersistencePort user_persistence_port,
             JwtTokenProvider jwt_token_provider,
-            V1AdminMagicLinkService v1_admin_magic_link_service
+            V1AdminMagicLinkService v1_admin_magic_link_service,
+            KernelClientPort kernel_client_port
     ) {
         this.login_use_case = login_use_case;
         this.register_user_use_case = register_user_use_case;
@@ -79,6 +84,7 @@ public class V1AuthController {
         this.user_persistence_port = user_persistence_port;
         this.jwt_token_provider = jwt_token_provider;
         this.v1_admin_magic_link_service = v1_admin_magic_link_service;
+        this.kernel_client_port = kernel_client_port;
     }
 
     @PostMapping("/login")
@@ -229,7 +235,18 @@ public class V1AuthController {
         UUID platform_id = v1_platform_context_service.resolvePlatformId(
                 authentication.user_id(), authentication.role(), authentication.platform_id()
         );
-        return Mono.just(ResponseEntity.ok(V1Mapper.toUtilisateur(user, platform_id)));
+
+        // Best-effort enrichment from Kernel — never blocks the response on failure
+        Optional<KernelActor> kernel_actor = Optional.empty();
+        if (authentication.raw_jwt_token() != null) {
+            try {
+                kernel_actor = kernel_client_port.getActorMe(authentication.raw_jwt_token());
+            } catch (Exception ignored) {
+                // Kernel unreachable: return local profile only
+            }
+        }
+
+        return Mono.just(ResponseEntity.ok(V1Mapper.toUtilisateur(user, platform_id, kernel_actor)));
     }
 
     private ReponseAuthentificationV1 buildAuthResponse(UserAccount user) {

@@ -30,7 +30,8 @@ class MeasurementIngestionServiceTest {
     void dispatchesNotificationForEachRaisedAlert() {
         IngestionTransactionService transaction = mock(IngestionTransactionService.class);
         NotificationDispatchService notifications = mock(NotificationDispatchService.class);
-        MeasurementIngestionService service = new MeasurementIngestionService(transaction, notifications);
+        com.yowyob.geofence.domain.port.out.KernelTelemetryPort telemetryPort = mock(com.yowyob.geofence.domain.port.out.KernelTelemetryPort.class);
+        MeasurementIngestionService service = new MeasurementIngestionService(transaction, notifications, telemetryPort);
 
         UUID objectId = UUID.randomUUID();
         ObjectParameter param = new NumericParameter(UUID.randomUUID(), objectId, "temp", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());

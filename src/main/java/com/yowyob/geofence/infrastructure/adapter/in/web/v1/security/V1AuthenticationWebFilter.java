@@ -96,7 +96,8 @@ public class V1AuthenticationWebFilter implements WebFilter {
             V1Authentication authentication = new V1Authentication(
                     jwt_token_provider.extractUserId(claims),
                     jwt_token_provider.extractDomainRole(claims),
-                    jwt_token_provider.extractPlatformId(claims)
+                    jwt_token_provider.extractPlatformId(claims),
+                    token
             );
             exchange.getAttributes().put(AUTH_ATTRIBUTE, authentication);
             return chain.filter(exchange);
@@ -127,7 +128,8 @@ public class V1AuthenticationWebFilter implements WebFilter {
             V1Authentication authentication = new V1Authentication(
                     platform.developer_id(),
                     UserRole.DEVELOPER,
-                    platform.id()
+                    platform.id(),
+                    null   // API-key flow: no user JWT to relay
             );
             exchange.getAttributes().put(AUTH_ATTRIBUTE, authentication);
             return chain.filter(exchange);

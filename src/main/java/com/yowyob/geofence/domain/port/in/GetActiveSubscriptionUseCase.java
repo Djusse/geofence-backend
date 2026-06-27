@@ -13,4 +13,8 @@ import java.util.UUID;
  */
 public interface GetActiveSubscriptionUseCase {
     Optional<Subscription> getActiveSubscription(UUID userId);
+
+    default Optional<Subscription> getActiveSubscription(UUID userId, String userToken) {
+        return getActiveSubscription(userId);
+    }
 }

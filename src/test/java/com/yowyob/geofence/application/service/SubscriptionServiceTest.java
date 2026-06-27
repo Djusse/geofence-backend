@@ -40,7 +40,9 @@ class SubscriptionServiceTest {
         when(subPersistence.findActiveByUserId(userId)).thenReturn(Optional.empty());
         when(subPersistence.save(any(Subscription.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        SubscriptionService service = new SubscriptionService(subPersistence, userPersistence);
+        com.yowyob.geofence.domain.port.out.KernelSubscriptionPort kernelSubPort = mock(com.yowyob.geofence.domain.port.out.KernelSubscriptionPort.class);
+        when(kernelSubPort.getSubscription(any(UUID.class), any())).thenReturn(Optional.empty());
+        SubscriptionService service = new SubscriptionService(subPersistence, userPersistence, kernelSubPort);
         Subscription result = service.subscribeIndividual(
                 userId, "Premium Plan", BigDecimal.TEN, Instant.now().plus(Duration.ofDays(30)), 15, null
         );
@@ -72,7 +74,9 @@ class SubscriptionServiceTest {
         when(subPersistence.findActiveByUserId(userId)).thenReturn(Optional.of(oldSub));
         when(subPersistence.save(any(Subscription.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        SubscriptionService service = new SubscriptionService(subPersistence, userPersistence);
+        com.yowyob.geofence.domain.port.out.KernelSubscriptionPort kernelSubPort = mock(com.yowyob.geofence.domain.port.out.KernelSubscriptionPort.class);
+        when(kernelSubPort.getSubscription(any(UUID.class), any())).thenReturn(Optional.empty());
+        SubscriptionService service = new SubscriptionService(subPersistence, userPersistence, kernelSubPort);
         service.subscribeDeveloper(
                 userId, "New Plan", BigDecimal.TEN, Instant.now().plus(Duration.ofDays(30)), 3, 20
         );
@@ -89,7 +93,9 @@ class SubscriptionServiceTest {
         UUID userId = UUID.randomUUID();
         when(userPersistence.findById(userId)).thenReturn(Optional.empty());
 
-        SubscriptionService service = new SubscriptionService(subPersistence, userPersistence);
+        com.yowyob.geofence.domain.port.out.KernelSubscriptionPort kernelSubPort = mock(com.yowyob.geofence.domain.port.out.KernelSubscriptionPort.class);
+        when(kernelSubPort.getSubscription(any(UUID.class), any())).thenReturn(Optional.empty());
+        SubscriptionService service = new SubscriptionService(subPersistence, userPersistence, kernelSubPort);
 
         assertThatThrownBy(() -> service.getActiveSubscription(userId))
                 .isInstanceOf(UserNotFoundException.class);

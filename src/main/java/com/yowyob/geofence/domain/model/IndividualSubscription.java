@@ -12,8 +12,13 @@ import java.util.UUID;
  * @since 2026-06-02
  */
 public final class IndividualSubscription extends Subscription {
-    private final Integer maxObjects;
-    private final Integer maxParametersPerObject;
+    private Integer maxObjects;
+    private Integer maxParametersPerObject;
+
+    public void updateLimits(Integer maxObjects, Integer maxParametersPerObject) {
+        this.maxObjects = maxObjects;
+        this.maxParametersPerObject = maxParametersPerObject;
+    }
 
     public IndividualSubscription(
             UUID id,

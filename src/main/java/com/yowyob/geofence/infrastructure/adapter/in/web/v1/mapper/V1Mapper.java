@@ -6,6 +6,7 @@ import com.yowyob.geofence.domain.model.CircleZoneRule;
 import com.yowyob.geofence.domain.model.Device;
 import com.yowyob.geofence.domain.model.DynamicThresholdRule;
 import com.yowyob.geofence.domain.model.GeospatialParameter;
+import com.yowyob.geofence.domain.model.KernelActor;
 import com.yowyob.geofence.domain.model.NumericParameter;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ParameterMeasurement;
@@ -74,6 +75,24 @@ public final class V1Mapper {
     }
 
     public static UtilisateurV1 toUtilisateur(UserAccount user, UUID platform_id) {
+        return toUtilisateur(user, platform_id, Optional.empty());
+    }
+
+    /**
+     * Maps a {@link UserAccount} to {@link UtilisateurV1}, optionally enriched with
+     * live data from the Kernel actor profile.
+     *
+     * @param user       the local Geofence user account
+     * @param platform_id the resolved active platform identifier
+     * @param kernel_actor optional Kernel actor data for enrichment
+     * @return the populated V1 DTO
+     */
+    public static UtilisateurV1 toUtilisateur(
+            UserAccount user,
+            UUID platform_id,
+            Optional<KernelActor> kernel_actor
+    ) {
+        KernelActor actor = kernel_actor.orElse(null);
         return new UtilisateurV1(
                 user.id(),
                 user.email(),
@@ -84,7 +103,18 @@ public final class V1Mapper {
                 toPreferences(user),
                 user.createdAt(),
                 user.updatedAt(),
-                user.lastLoginAt()
+                user.lastLoginAt(),
+                // Kernel enrichment — null when actor is absent
+                actor != null ? actor.isVerified() : null,
+                actor != null ? actor.isActive() : null,
+                actor != null ? actor.isAvailable() : null,
+                actor != null ? actor.niu() : null,
+                actor != null ? actor.tradeRegistryNumber() : null,
+                actor != null ? actor.website() : null,
+                actor != null ? actor.contactPhone() : null,
+                actor != null ? actor.privateAddress() : null,
+                actor != null ? actor.businessAddress() : null,
+                actor != null ? actor.biography() : null
         );
     }
 

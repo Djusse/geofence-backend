@@ -13,8 +13,13 @@ import java.util.UUID;
  * @since 2026-06-02
  */
 public final class DeveloperSubscription extends Subscription {
-    private final Integer maxObjectsPerPlatform;
-    private final Integer maxParametersPerObject;
+    private Integer maxObjectsPerPlatform;
+    private Integer maxParametersPerObject;
+
+    public void updateLimits(Integer maxObjectsPerPlatform, Integer maxParametersPerObject) {
+        this.maxObjectsPerPlatform = maxObjectsPerPlatform;
+        this.maxParametersPerObject = maxParametersPerObject;
+    }
 
     public DeveloperSubscription(
             UUID id,

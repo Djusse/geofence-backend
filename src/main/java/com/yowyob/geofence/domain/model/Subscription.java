@@ -13,10 +13,10 @@ import java.util.UUID;
 public abstract class Subscription {
     private final UUID id;
     private final UUID userId;
-    private final String name;
-    private final BigDecimal pricePerMonth;
+    private String name;
+    private BigDecimal pricePerMonth;
     private boolean active;
-    private final Instant expirationDate;
+    private Instant expirationDate;
     private final Instant createdAt;
     private Instant updatedAt;
 
@@ -38,6 +38,21 @@ public abstract class Subscription {
         this.expirationDate = expirationDate;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+    }
+
+    public void updateExpirationDate(Instant expirationDate) {
+        this.expirationDate = expirationDate;
+        this.updatedAt = Instant.now();
+    }
+
+    public void updateDetails(String name, BigDecimal price) {
+        this.name = name;
+        this.pricePerMonth = price;
+        this.updatedAt = Instant.now();
+    }
+
+    public BigDecimal price() {
+        return pricePerMonth;
     }
 
     public UUID id() {
