@@ -21,6 +21,10 @@ public class KernelProperties {
     @Min(1)
     private int timeout_seconds = 5;
 
+    private String client_id;
+    private String api_key;
+    private String tenant_id;
+
     public String getBaseUrl() {
         return base_url;
     }
@@ -35,5 +39,29 @@ public class KernelProperties {
 
     public void setTimeoutSeconds(int timeout_seconds) {
         this.timeout_seconds = timeout_seconds;
+    }
+
+    public String getClientId() {
+        return client_id;
+    }
+
+    public void setClientId(String client_id) {
+        this.client_id = client_id;
+    }
+
+    public String getApiKey() {
+        return api_key;
+    }
+
+    public void setApiKey(String api_key) {
+        this.api_key = api_key;
+    }
+
+    public String getTenantId() {
+        return tenant_id;
+    }
+
+    public void setTenantId(String tenant_id) {
+        this.tenant_id = tenant_id;
     }
 }

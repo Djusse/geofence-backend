@@ -124,9 +124,17 @@ public class UserManagementService implements
                     null,
                     null
             );
-            kernel_client_port.createActor(onboarding, null);
+
+            reactor.core.scheduler.Schedulers.boundedElastic().schedule(() -> {
+                try {
+                    kernel_client_port.createActor(onboarding, null);
+                } catch (Exception e) {
+                    org.slf4j.LoggerFactory.getLogger(UserManagementService.class)
+                            .error("Failed to register actor in Kernel for user email: " + normalized_email, e);
+                }
+            });
         } catch (Exception e) {
-            // Log or ignore on failure to prevent registration rollback
+            // Catch configuration or initialization issues
         }
 
         // Assign default subscription if not SUPER_ADMIN

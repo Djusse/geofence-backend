@@ -236,17 +236,20 @@ public class V1AuthController {
                 authentication.user_id(), authentication.role(), authentication.platform_id()
         );
 
-        // Best-effort enrichment from Kernel — never blocks the response on failure
-        Optional<KernelActor> kernel_actor = Optional.empty();
+        // Best-effort enrichment from Kernel — executed on boundedElastic to avoid blocking Netty I/O thread
+        Mono<Optional<KernelActor>> kernel_actor_mono;
         if (authentication.raw_jwt_token() != null) {
-            try {
-                kernel_actor = kernel_client_port.getActorMe(authentication.raw_jwt_token());
-            } catch (Exception ignored) {
-                // Kernel unreachable: return local profile only
-            }
+            kernel_actor_mono = Mono
+                    .fromCallable(() -> kernel_client_port.getActorMe(authentication.raw_jwt_token()))
+                    .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+                    .onErrorReturn(Optional.empty());
+        } else {
+            kernel_actor_mono = Mono.just(Optional.empty());
         }
 
-        return Mono.just(ResponseEntity.ok(V1Mapper.toUtilisateur(user, platform_id, kernel_actor)));
+        return kernel_actor_mono.map(kernel_actor ->
+                ResponseEntity.ok(V1Mapper.toUtilisateur(user, platform_id, kernel_actor))
+        );
     }
 
     private ReponseAuthentificationV1 buildAuthResponse(UserAccount user) {

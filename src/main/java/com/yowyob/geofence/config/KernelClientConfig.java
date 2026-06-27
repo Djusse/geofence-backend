@@ -32,9 +32,20 @@ public class KernelClientConfig {
                         .addHandlerLast(new ReadTimeoutHandler(properties.getTimeoutSeconds(), TimeUnit.SECONDS))
                         .addHandlerLast(new WriteTimeoutHandler(properties.getTimeoutSeconds(), TimeUnit.SECONDS)));
 
-        return WebClient.builder()
+        WebClient.Builder builder = WebClient.builder()
                 .baseUrl(properties.getBaseUrl())
-                .clientConnector(new ReactorClientHttpConnector(httpClient))
-                .build();
+                .clientConnector(new ReactorClientHttpConnector(httpClient));
+
+        if (properties.getClientId() != null && !properties.getClientId().isBlank()) {
+            builder.defaultHeader("X-Client-Id", properties.getClientId());
+        }
+        if (properties.getApiKey() != null && !properties.getApiKey().isBlank()) {
+            builder.defaultHeader("X-Api-Key", properties.getApiKey());
+        }
+        if (properties.getTenantId() != null && !properties.getTenantId().isBlank()) {
+            builder.defaultHeader("X-Tenant-Id", properties.getTenantId());
+        }
+
+        return builder.build();
     }
 }

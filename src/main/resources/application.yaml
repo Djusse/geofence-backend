@@ -80,3 +80,6 @@ geofence:
   kernel:
     base-url: ${GEOFENCE_KERNEL_BASE_URL:https://kernel-core.yowyob.com}
     timeout-seconds: ${GEOFENCE_KERNEL_TIMEOUT_SECONDS:5}
+    client-id: ${GEOFENCE_KERNEL_CLIENT_ID:dev-platform-backend}
+    api-key: ${GEOFENCE_KERNEL_API_KEY:dev-api-key}
+    tenant-id: ${GEOFENCE_KERNEL_TENANT_ID:11111111-1111-1111-1111-111111111111}
