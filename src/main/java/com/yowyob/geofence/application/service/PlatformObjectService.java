@@ -17,6 +17,9 @@ import com.yowyob.geofence.domain.port.in.ManageObjectImagesUseCase;
 import com.yowyob.geofence.domain.port.in.ManagePlatformObjectUseCase;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
+import com.yowyob.geofence.domain.port.out.SearchPlatformObjectPort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -32,21 +35,33 @@ import java.util.UUID;
 @Service
 public class PlatformObjectService implements ManagePlatformObjectUseCase {
 
+    private static final Logger log = LoggerFactory.getLogger(PlatformObjectService.class);
+
     private final PlatformPersistencePort platform_persistence_port;
     private final PlatformObjectPersistencePort object_persistence_port;
     private final GetActiveSubscriptionUseCase get_active_subscription_use_case;
     private final ManageObjectImagesUseCase manage_object_images_use_case;
+    private final SearchPlatformObjectPort searchPort;
 
     public PlatformObjectService(
             PlatformPersistencePort platform_persistence_port,
             PlatformObjectPersistencePort object_persistence_port,
             GetActiveSubscriptionUseCase get_active_subscription_use_case,
-            ManageObjectImagesUseCase manage_object_images_use_case
+            ManageObjectImagesUseCase manage_object_images_use_case,
+            SearchPlatformObjectPort searchPort
     ) {
         this.platform_persistence_port = platform_persistence_port;
         this.object_persistence_port = object_persistence_port;
         this.get_active_subscription_use_case = get_active_subscription_use_case;
         this.manage_object_images_use_case = manage_object_images_use_case;
+        this.searchPort = searchPort;
+    }
+
+    /** Best-effort non-blocking Elasticsearch index update. */
+    private void indexAsync(PlatformObject object) {
+        searchPort.index(object)
+                .doOnError(e -> log.warn("ES indexing failed for object {}: {}", object.id(), e.getMessage()))
+                .subscribe();
     }
 
     @Override
@@ -82,7 +97,9 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
         PlatformObject object = PlatformObject.create(
                 platform_id, name, external_identifier, description, object_type, external_user_id
         );
-        return object_persistence_port.save(object);
+        PlatformObject saved = object_persistence_port.save(object);
+        indexAsync(saved);
+        return saved;
     }
 
     @Override
@@ -95,14 +112,18 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
     ) {
         PlatformObject object = requireObjectOnPlatform(platform_id, object_id);
         object.updateDetails(name, description, object_type);
-        return object_persistence_port.save(object);
+        PlatformObject saved = object_persistence_port.save(object);
+        indexAsync(saved);
+        return saved;
     }
 
     @Override
     public PlatformObject activateObject(UUID platform_id, UUID object_id) {
         PlatformObject object = requireObjectOnPlatform(platform_id, object_id);
         object.activate();
-        return object_persistence_port.save(object);
+        PlatformObject saved = object_persistence_port.save(object);
+        indexAsync(saved);
+        return saved;
     }
 
     @Override

@@ -1,6 +1,19 @@
 spring:
   application:
     name: geofence
+  elasticsearch:
+    uris: ${GEOFENCE_ELASTICSEARCH_URIS:http://localhost:9200}
+  kafka:
+    bootstrap-servers: ${GEOFENCE_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.yowyob.geofence.*,java.util"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
   mail:
     host: ${GEOFENCE_MAIL_HOST:smtp.gmail.com}
     port: ${GEOFENCE_MAIL_PORT:465}
@@ -80,3 +93,11 @@ geofence:
   kernel:
     base-url: ${GEOFENCE_KERNEL_BASE_URL:https://kernel-core.yowyob.com}
     timeout-seconds: ${GEOFENCE_KERNEL_TIMEOUT_SECONDS:5}
+  kafka:
+    bootstrap-servers: ${GEOFENCE_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    measurements-topic: geofence.measurements
+    objects-topic: geofence.objects
+    ingestion-group-id: geofence-ingestion-group
+  elasticsearch:
+    uris: ${GEOFENCE_ELASTICSEARCH_URIS:http://localhost:9200}
+    objects-index: geofence-objects
