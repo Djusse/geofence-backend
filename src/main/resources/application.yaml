@@ -1,3 +1,35 @@
 spring:
   application:
     name: geofence
+
+  # Configuration de la Datasource PostgreSQL/TimescaleDB
+  datasource:
+    url: jdbc:postgresql://localhost:5432/geofence
+    username: geofence
+    password: geofence_dev
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 30000
+      connection-timeout: 20000
+      max-lifetime: 1800000
+
+  # Configuration JPA / Hibernate Spatiale
+  jpa:
+    hibernate:
+      ddl-auto: none # Les schémas sont gérés par Flyway uniquement
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        # Hibernate 6 détecte automatiquement le dialecte PostgreSQL avec support PostGIS
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # Configuration Flyway automatique pour le schéma global "core"
+  flyway:
+    enabled: true
+    schemas: core
+    default-schema: core
+    locations: classpath:db/migration/core
+    create-schemas: true
