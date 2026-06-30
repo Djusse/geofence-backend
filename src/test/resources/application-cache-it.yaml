@@ -1,0 +1,10 @@
+# Profile for Redis integration tests (Testcontainers + real cache adapter).
+# Re-enable Redis auto-configuration (disabled in the default test application.yaml).
+spring:
+  autoconfigure:
+    exclude: []
+
+geofence:
+  cache:
+    type: redis
+    key-prefix: it-geofence

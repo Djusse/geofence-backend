@@ -1,0 +1,328 @@
+package com.yowyob.geofence.application.service;
+
+import com.yowyob.geofence.config.SuperAdminProperties;
+import com.yowyob.geofence.domain.exception.InactiveAccountException;
+import com.yowyob.geofence.domain.exception.SuspendedAccountException;
+import com.yowyob.geofence.domain.exception.InvalidCredentialsException;
+import com.yowyob.geofence.domain.exception.SuperAdminLimitExceededException;
+import com.yowyob.geofence.domain.exception.UserAlreadyExistsException;
+import com.yowyob.geofence.domain.exception.UserNotFoundException;
+import com.yowyob.geofence.domain.model.UserAccount;
+import com.yowyob.geofence.domain.model.UserRole;
+import com.yowyob.geofence.domain.port.in.DeleteUserUseCase;
+import com.yowyob.geofence.domain.port.in.LoginUseCase;
+import com.yowyob.geofence.domain.port.in.RegisterUserUseCase;
+import com.yowyob.geofence.domain.port.in.ResetPasswordUseCase;
+import com.yowyob.geofence.domain.port.in.UpdateUserProfileUseCase;
+import com.yowyob.geofence.domain.port.out.PasswordHasherPort;
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import com.yowyob.geofence.domain.port.in.SubscribeUserUseCase;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * Application service implementing user management use cases.
+ *
+ * @author Yowyob Geofence Team
+ * @since 2026-06-02
+ */
+@Service
+public class UserManagementService implements
+        RegisterUserUseCase, LoginUseCase, ResetPasswordUseCase, DeleteUserUseCase, UpdateUserProfileUseCase {
+
+    private final UserPersistencePort user_persistence_port;
+    private final PasswordHasherPort password_hasher_port;
+    private final SuperAdminProperties super_admin_properties;
+    private final SubscribeUserUseCase subscribe_user_use_case;
+    private final com.yowyob.geofence.domain.port.out.KernelClientPort kernel_client_port;
+
+    public UserManagementService(
+            UserPersistencePort user_persistence_port,
+            PasswordHasherPort password_hasher_port,
+            SuperAdminProperties super_admin_properties,
+            SubscribeUserUseCase subscribe_user_use_case,
+            com.yowyob.geofence.domain.port.out.KernelClientPort kernel_client_port
+    ) {
+        this.user_persistence_port = user_persistence_port;
+        this.password_hasher_port = password_hasher_port;
+        this.super_admin_properties = super_admin_properties;
+        this.subscribe_user_use_case = subscribe_user_use_case;
+        this.kernel_client_port = kernel_client_port;
+    }
+
+    @Override
+    public UserAccount register(
+            String first_name,
+            String last_name,
+            String email,
+            String username,
+            String raw_password,
+            UserRole role
+    ) {
+        validateRequired("first_name", first_name);
+        validateRequired("last_name", last_name);
+        validateRequired("email", email);
+        validateRequired("username", username);
+        validateRequired("raw_password", raw_password);
+
+        String normalized_email = normalizeEmail(email);
+        String normalized_username = username.trim().toLowerCase(Locale.ROOT);
+        ensureUniqueIdentifiers(normalized_email, normalized_username);
+        enforceSuperAdminLimit(role);
+
+        String password_hash = password_hasher_port.hash(raw_password);
+        UserAccount user_account = UserAccount.createAccount(
+                first_name.trim(),
+                last_name.trim(),
+                normalized_email,
+                normalized_username,
+                password_hash,
+                role
+        );
+        UserAccount savedUser = user_persistence_port.save(user_account);
+
+        try {
+            java.util.List<String> emptyStringList = java.util.List.of();
+            java.util.List<java.util.UUID> emptyUuidList = java.util.List.of();
+            com.yowyob.geofence.domain.model.KernelActorOnboarding onboarding = new com.yowyob.geofence.domain.model.KernelActorOnboarding(
+                    null,
+                    first_name.trim(),
+                    last_name.trim(),
+                    first_name.trim() + " " + last_name.trim(),
+                    null,
+                    normalized_email,
+                    null,
+                    "USER",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    role != UserRole.DEVELOPER,
+                    true,
+                    false,
+                    true,
+                    role.name(),
+                    emptyStringList,
+                    emptyStringList,
+                    emptyUuidList,
+                    emptyUuidList,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+            );
+
+            reactor.core.scheduler.Schedulers.boundedElastic().schedule(() -> {
+                try {
+                    kernel_client_port.createActor(onboarding, null);
+                } catch (Exception e) {
+                    org.slf4j.LoggerFactory.getLogger(UserManagementService.class)
+                            .error("Failed to register actor in Kernel for user email: " + normalized_email, e);
+                }
+            });
+        } catch (Exception e) {
+            // Catch configuration or initialization issues
+        }
+
+        // Assign default subscription if not SUPER_ADMIN
+        if (role == UserRole.INDIVIDUAL) {
+            subscribe_user_use_case.subscribeIndividual(
+                    savedUser.id(),
+                    "Default Individual",
+                    BigDecimal.ZERO,
+                    Instant.now().plus(java.time.Duration.ofDays(30)),
+                    5,  // max 5 objects
+                    3   // max 3 parameters per object
+            );
+        } else if (role == UserRole.DEVELOPER) {
+            subscribe_user_use_case.subscribeDeveloper(
+                    savedUser.id(),
+                    "Default Developer",
+                    BigDecimal.ZERO,
+                    Instant.now().plus(java.time.Duration.ofDays(30)),
+                    5,  // max 5 objects per platform
+                    3   // max 3 parameters per object
+            );
+        }
+
+        return savedUser;
+    }
+
+    @Override
+    public UserAccount login(String email, String raw_password) {
+        validateRequired("email", email);
+        validateRequired("raw_password", raw_password);
+
+        String normalized_email = normalizeEmail(email);
+        UserAccount user_account = user_persistence_port.findByEmail(normalized_email)
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password."));
+
+        if (!user_account.isActive()) {
+            throw new InactiveAccountException("Account is inactive.");
+        }
+
+        if (user_account.isSuspended()) {
+            throw new SuspendedAccountException("Account is suspended.");
+        }
+
+        if (!user_account.isEmailVerified()) {
+            throw new InactiveAccountException("Email non vérifié.");
+        }
+
+        boolean password_matches = password_hasher_port.matches(raw_password, user_account.passwordHash());
+        if (!password_matches) {
+            throw new InvalidCredentialsException("Invalid email or password.");
+        }
+
+        user_account.login();
+        return user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public void resetPassword(String username, String new_raw_password) {
+        validateRequired("username", username);
+        validateRequired("new_raw_password", new_raw_password);
+
+        String normalized_username = username.trim().toLowerCase(Locale.ROOT);
+        UserAccount user_account = user_persistence_port.findByUsername(normalized_username)
+                .orElseThrow(() -> new UserNotFoundException("User not found for username: " + normalized_username));
+
+        if (!user_account.isActive()) {
+            throw new InactiveAccountException("Cannot reset password for inactive account.");
+        }
+
+        user_account.resetPassword(password_hasher_port.hash(new_raw_password));
+        user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public void deleteAccount(UUID user_id) {
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        user_account.deleteAccount();
+        user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public UserAccount updateProfile(UUID user_id, String first_name, String last_name) {
+        validateRequired("first_name", first_name);
+        validateRequired("last_name", last_name);
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        user_account.updateProfile(first_name.trim(), last_name.trim());
+        return user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public UserAccount updatePreferences(
+            UUID user_id,
+            String locale,
+            String timezone,
+            Boolean email_notifications,
+            Boolean daily_summary,
+            String theme
+    ) {
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        if (locale != null) {
+            user_account.setLocale(locale);
+        }
+        if (timezone != null) {
+            user_account.setTimezone(timezone);
+        }
+        if (email_notifications != null) {
+            user_account.setEmailNotifications(email_notifications);
+        }
+        if (daily_summary != null) {
+            user_account.setDailySummary(daily_summary);
+        }
+        if (theme != null) {
+            user_account.setTheme(theme);
+        }
+        return user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public void changePassword(UUID user_id, String current_password, String new_password) {
+        validateRequired("current_password", current_password);
+        validateRequired("new_password", new_password);
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        if (!password_hasher_port.matches(current_password, user_account.passwordHash())) {
+            throw new InvalidCredentialsException("Mot de passe actuel incorrect.");
+        }
+        user_account.resetPassword(password_hasher_port.hash(new_password));
+        user_persistence_port.save(user_account);
+    }
+
+    @Override
+    public UserAccount changeEmail(UUID user_id, String current_password, String new_email) {
+        validateRequired("current_password", current_password);
+        validateRequired("new_email", new_email);
+        String normalized_email = normalizeEmail(new_email);
+        UserAccount user_account = user_persistence_port.findById(user_id)
+                .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        if (!password_hasher_port.matches(current_password, user_account.passwordHash())) {
+            throw new InvalidCredentialsException("Mot de passe actuel incorrect.");
+        }
+        if (user_persistence_port.existsByEmail(normalized_email)
+                && !normalized_email.equals(user_account.email())) {
+            throw new UserAlreadyExistsException("Email already used: " + normalized_email);
+        }
+        user_account.updateEmail(normalized_email);
+        return user_persistence_port.save(user_account);
+    }
+
+    private void ensureUniqueIdentifiers(String normalized_email, String normalized_username) {
+        // Check email — if already taken, give a precise message indicating the account type
+        user_persistence_port.findByEmail(normalized_email).ifPresent(existing -> {
+            String type_label = switch (existing.role()) {
+                case DEVELOPER -> "Plateforme";
+                case SUPER_ADMIN -> "SuperAdmin";
+                default -> "Particulier";
+            };
+            throw new UserAlreadyExistsException(
+                "Cet email est déjà utilisé par un compte " + type_label +
+                ". Veuillez utiliser une autre adresse email ou vous connecter."
+            );
+        });
+        if (user_persistence_port.existsByUsername(normalized_username)) {
+            throw new UserAlreadyExistsException("Username already used: " + normalized_username);
+        }
+    }
+
+    private void enforceSuperAdminLimit(UserRole role) {
+        if (role != UserRole.SUPER_ADMIN) {
+            return;
+        }
+        long active_super_admin_count = user_persistence_port.countActiveByRole(UserRole.SUPER_ADMIN);
+        if (active_super_admin_count >= super_admin_properties.getMaxActive()) {
+            throw new SuperAdminLimitExceededException(
+                    "Super admin limit reached. Current max active: " + super_admin_properties.getMaxActive()
+            );
+        }
+    }
+
+    private static void validateRequired(String field_name, String value) {
+        if (!StringUtils.hasText(value)) {
+            throw new IllegalArgumentException(field_name + " is required.");
+        }
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+}
