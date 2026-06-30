@@ -164,12 +164,15 @@ public class V1AlerteController {
         UUID platform_id = v1_platform_context_service.resolvePlatformId(
                 authentication.user_id(), authentication.role(), authentication.platform_id()
         );
+        // Do NOT filter by ownerType: the stored value may differ from the JWT role
+        // (e.g. DEVELOPER vs INDIVIDUAL). platformId + ownerUserId is sufficient.
         return new AlertFilter(
-                platform_id, authentication.user_id(), authentication.role(),
+                platform_id, authentication.user_id(), null,
                 object_id, parameter_id, toStatus(est_lue), null, toSeverity(severite), null,
                 parseInstant(date_debut), parseInstant(date_fin)
         );
     }
+
 
     private static AlertStatus toStatus(Boolean est_lue) {
         if (est_lue == null) {

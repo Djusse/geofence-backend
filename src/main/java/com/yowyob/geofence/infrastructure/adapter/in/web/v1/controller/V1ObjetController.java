@@ -85,15 +85,17 @@ public class V1ObjetController {
             @RequestParam(required = false) String triPar,
             @RequestParam(defaultValue = "desc") String ordreTri
     ) {
-        UUID platform_id = resolvePlatformId(exchange);
-        UUID owner_user_id = resolveOwnerUserId(platform_id);
-        List<ObjetSurveilleV1> objects = manage_platform_object_use_case.listObjects(platform_id).stream()
-                .filter(obj -> matchesRecherche(obj, recherche))
-                .filter(obj -> matchesStatut(obj, statut))
-                .sorted(buildComparator(triPar, ordreTri))
-                .map(obj -> toObjetSummary(obj, owner_user_id))
-                .toList();
-        return Mono.just(ResponseEntity.ok(ReponsePaginee.of(objects, page, limite)));
+        return Mono.fromCallable(() -> {
+            UUID platform_id = resolvePlatformId(exchange);
+            UUID owner_user_id = resolveOwnerUserId(platform_id);
+            List<ObjetSurveilleV1> objects = manage_platform_object_use_case.listObjects(platform_id).stream()
+                    .filter(obj -> matchesRecherche(obj, recherche))
+                    .filter(obj -> matchesStatut(obj, statut))
+                    .sorted(buildComparator(triPar, ordreTri))
+                    .map(obj -> toObjetSummary(obj, owner_user_id))
+                    .toList();
+            return ResponseEntity.ok(ReponsePaginee.of(objects, page, limite));
+        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
     }
 
     @GetMapping("/{objetId}")
@@ -101,11 +103,13 @@ public class V1ObjetController {
             ServerWebExchange exchange,
             @PathVariable UUID objetId
     ) {
-        UUID platform_id = resolvePlatformId(exchange);
-        UUID owner_user_id = resolveOwnerUserId(platform_id);
-        PlatformObject object = manage_platform_object_use_case.getObject(platform_id, objetId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Objet introuvable."));
-        return Mono.just(ResponseEntity.ok(toObjetDetail(object, owner_user_id)));
+        return Mono.fromCallable(() -> {
+            UUID platform_id = resolvePlatformId(exchange);
+            UUID owner_user_id = resolveOwnerUserId(platform_id);
+            PlatformObject object = manage_platform_object_use_case.getObject(platform_id, objetId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Objet introuvable."));
+            return ResponseEntity.ok(toObjetDetail(object, owner_user_id));
+        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
     }
 
     @PostMapping
@@ -113,30 +117,32 @@ public class V1ObjetController {
             ServerWebExchange exchange,
             @RequestBody Map<String, String> body
     ) {
-        UUID platform_id = resolvePlatformId(exchange);
-        UUID owner_user_id = resolveOwnerUserId(platform_id);
-        String nom = requireField(body, "nom");
-        String description = body.get("description");
-        String type = body.getOrDefault("type", "General");
+        return Mono.fromCallable(() -> {
+            UUID platform_id = resolvePlatformId(exchange);
+            UUID owner_user_id = resolveOwnerUserId(platform_id);
+            String nom = requireField(body, "nom");
+            String description = body.get("description");
+            String type = body.getOrDefault("type", "General");
 
-        PlatformObject object = manage_platform_object_use_case.registerObject(
-                platform_id, nom, UUID.randomUUID(), description, type
-        );
-        Device device = manage_device_use_case.registerDevice(
-                platform_id, object.id(), "Dispositif — " + nom
-        );
-        ObjetSurveilleV1 response = V1Mapper.toObjet(
-                object,
-                owner_user_id,
-                null,
-                null,
-                null,
-                List.of(),
-                List.of(device),
-                List.of(),
-                true
-        );
-        return Mono.just(ResponseEntity.status(HttpStatus.CREATED).body(response));
+            PlatformObject object = manage_platform_object_use_case.registerObject(
+                    platform_id, nom, UUID.randomUUID(), description, type
+            );
+            Device device = manage_device_use_case.registerDevice(
+                    platform_id, object.id(), "Dispositif — " + nom
+            );
+            ObjetSurveilleV1 response = V1Mapper.toObjet(
+                    object,
+                    owner_user_id,
+                    null,
+                    null,
+                    null,
+                    List.of(),
+                    List.of(device),
+                    List.of(),
+                    true
+            );
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
     }
 
     @PutMapping("/{objetId}")
@@ -145,20 +151,22 @@ public class V1ObjetController {
             @PathVariable UUID objetId,
             @RequestBody Map<String, String> body
     ) {
-        UUID platform_id = resolvePlatformId(exchange);
-        UUID owner_user_id = resolveOwnerUserId(platform_id);
-        String nom = body.get("nom");
-        if (nom == null || nom.isBlank()) {
-            throw new IllegalArgumentException("Le nom est requis pour la mise à jour.");
-        }
-        PlatformObject object = manage_platform_object_use_case.updateObject(
-                platform_id,
-                objetId,
-                nom,
-                body.get("description"),
-                body.get("type")
-        );
-        return Mono.just(ResponseEntity.ok(toObjetDetail(object, owner_user_id)));
+        return Mono.fromCallable(() -> {
+            UUID platform_id = resolvePlatformId(exchange);
+            UUID owner_user_id = resolveOwnerUserId(platform_id);
+            String nom = body.get("nom");
+            if (nom == null || nom.isBlank()) {
+                throw new IllegalArgumentException("Le nom est requis pour la mise à jour.");
+            }
+            PlatformObject object = manage_platform_object_use_case.updateObject(
+                    platform_id,
+                    objetId,
+                    nom,
+                    body.get("description"),
+                    body.get("type")
+            );
+            return ResponseEntity.ok(toObjetDetail(object, owner_user_id));
+        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
     }
 
     @DeleteMapping("/{objetId}")
@@ -166,9 +174,11 @@ public class V1ObjetController {
             ServerWebExchange exchange,
             @PathVariable UUID objetId
     ) {
-        UUID platform_id = resolvePlatformId(exchange);
-        manage_platform_object_use_case.deleteObject(platform_id, objetId);
-        return Mono.just(ResponseEntity.noContent().build());
+        return Mono.fromCallable(() -> {
+            UUID platform_id = resolvePlatformId(exchange);
+            manage_platform_object_use_case.deleteObject(platform_id, objetId);
+            return ResponseEntity.noContent().<Void>build();
+        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
     }
 
     private UUID resolvePlatformId(ServerWebExchange exchange) {

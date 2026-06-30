@@ -73,7 +73,8 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
 
         int max_objects = resolveMaxObjectsPerPlatform(platform);
         long current_count = object_persistence_port.countByPlatformId(platform_id);
-        if (current_count >= max_objects) {
+        // -1 means unlimited
+        if (max_objects > 0 && current_count >= max_objects) {
             throw new PlatformObjectLimitExceededException(
                     "Object limit reached for platform (Limit: " + max_objects + ")"
             );

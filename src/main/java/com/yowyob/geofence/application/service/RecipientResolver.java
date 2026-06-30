@@ -53,14 +53,14 @@ public class RecipientResolver {
 
         if (webhookActive) {
             return new ResolvedRecipient(
-                    platform.id(), platform.developer_id(), UserRole.DEVELOPER,
+                    platform.id(), platform.developer_id(), developer.map(UserAccount::role).orElse(UserRole.DEVELOPER),
                     NotificationChannel.WEBHOOK, webhook,
                     developer.map(UserAccount::email).orElse(null)
             );
         }
         return developer
                 .map(dev -> new ResolvedRecipient(
-                        platform.id(), platform.developer_id(), UserRole.DEVELOPER,
+                        platform.id(), platform.developer_id(), dev.role(),
                         NotificationChannel.EMAIL, null, dev.email()
                 ))
                 .orElseGet(() -> ResolvedRecipient.none(platform.id()));

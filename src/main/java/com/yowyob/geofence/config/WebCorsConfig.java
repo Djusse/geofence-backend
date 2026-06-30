@@ -21,7 +21,7 @@ public class WebCorsConfig {
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     CorsWebFilter corsWebFilter(
-            @Value("${geofence.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000}") String allowedOrigins
+            @Value("${geofence.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://172.23.217.138:3000,http://172.23.217.138:8080,http://172.23.217.138,*}") String allowedOrigins
     ) {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOriginPatterns(parseOrigins(allowedOrigins));
