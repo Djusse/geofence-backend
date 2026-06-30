@@ -45,6 +45,7 @@ public class WebClientSubscriptionAdapter implements KernelSubscriptionPort {
                 .bodyToMono(new ParameterizedTypeReference<KernelResponseDto<KernelSubscriptionDto>>() {})
                 .map(response -> Optional.ofNullable(response.getData()).map(KernelSubscriptionDto::toDomain))
                 .onErrorResume(e -> Mono.just(Optional.empty()))
+                .defaultIfEmpty(Optional.empty())
                 .block();
     }
 

@@ -47,6 +47,9 @@ public class V1AdminQueryService {
 
     public List<ComptePlateformeV1> listPlateformes() {
         return platform_persistence_port.findAll().stream()
+                .filter(p -> user_persistence_port.findById(p.developer_id())
+                        .map(user -> user.role() == UserRole.DEVELOPER)
+                        .orElse(false))
                 .map(this::toComptePlateforme)
                 .toList();
     }

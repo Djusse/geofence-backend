@@ -8,12 +8,15 @@ import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponseAuthentificationV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.UtilisateurV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.mapper.V1Mapper;
+import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.AdminMagicLinkNonceEntity;
+import com.yowyob.geofence.infrastructure.adapter.out.persistence.repository.AdminMagicLinkNonceJpaRepository;
 import com.yowyob.geofence.infrastructure.adapter.out.security.JwtTokenProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import javax.crypto.Mac;
@@ -24,8 +27,8 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -35,9 +38,22 @@ import java.util.UUID;
  * {@code payload}   = base64url(JSON{"u":"<userId>","n":"<nonce>","e":<epochSeconds>})<br>
  * {@code signature} = lowercase hex HMAC-SHA256(secret, payload)<br>
  *
- * <p>Nonces are stored in Redis with a sliding TTL (Option C): each successful
- * validation resets the TTL, so the link stays valid as long as the admin
- * uses it at least once per {@code ttlMinutes}.
+ * <h2>Persistence strategy (two-layer)</h2>
+ * <ol>
+ *   <li><b>PostgreSQL</b> — source of truth. Nonces are written to
+ *       {@code admin_magic_link_nonces} at generation time and only
+ *       marked {@code revoked=true} when explicitly revoked via the API.
+ *       A restart of Redis or the backend does NOT invalidate permanent links.</li>
+ *   <li><b>Redis</b> — fast read-through cache. On validation, if the nonce
+ *       is not found in Redis (cold start / eviction / restart), the service
+ *       falls back to PostgreSQL and re-warms the cache transparently.</li>
+ * </ol>
+ *
+ * <p>For permanent links ({@code ttlMinutes = -1}):
+ * <ul>
+ *   <li>PostgreSQL row: {@code expires_at = 2999-12-31}, {@code revoked = false} until explicitly revoked.</li>
+ *   <li>Redis key: stored <em>without</em> TTL — never evicted by time.</li>
+ * </ul>
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-10
@@ -48,11 +64,13 @@ public class V1AdminMagicLinkService {
     private static final Logger LOG = LoggerFactory.getLogger(V1AdminMagicLinkService.class);
     private static final String HMAC_ALGO = "HmacSHA256";
     private static final String NONCE_KEY_PREFIX = "geofence:admin:nonce:";
+    private static final Instant PERMANENT_EXPIRY = Instant.parse("2999-12-31T23:59:59Z");
 
     private final AdminLinkProperties props;
     private final StringRedisTemplate redis;
     private final UserPersistencePort users;
     private final JwtTokenProvider jwt_token_provider;
+    private final AdminMagicLinkNonceJpaRepository nonce_repository;
     private final ObjectMapper object_mapper = new ObjectMapper();
     private final SecureRandom secure_random = new SecureRandom();
 
@@ -60,12 +78,14 @@ public class V1AdminMagicLinkService {
             AdminLinkProperties props,
             StringRedisTemplate redis,
             UserPersistencePort users,
-            JwtTokenProvider jwt_token_provider
+            JwtTokenProvider jwt_token_provider,
+            AdminMagicLinkNonceJpaRepository nonce_repository
     ) {
         this.props = props;
         this.redis = redis;
         this.users = users;
         this.jwt_token_provider = jwt_token_provider;
+        this.nonce_repository = nonce_repository;
     }
 
     // -------------------------------------------------------------------------
@@ -73,10 +93,12 @@ public class V1AdminMagicLinkService {
     // -------------------------------------------------------------------------
 
     /**
-     * Generates a signed magic link for the active SUPER_ADMIN.
+     * Generates a signed magic link for the active SUPER_ADMIN and persists the
+     * nonce in PostgreSQL (source of truth) + Redis (cache).
      *
      * @return a record containing the full URL and its expiry timestamp
      */
+    @Transactional
     public MagicLinkResult generate() {
         UserAccount admin = findActiveSuperAdmin();
 
@@ -86,30 +108,28 @@ public class V1AdminMagicLinkService {
         String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(nonce_bytes);
 
         boolean permanent = props.getTtlMinutes() < 0;
+        Instant expires_at = permanent
+                ? PERMANENT_EXPIRY
+                : Instant.now().plusSeconds(props.getTtlMinutes() * 60L);
 
-        // exp = far future for permanent links, otherwise sliding TTL
-        long exp = permanent
-                ? Instant.parse("2999-12-31T23:59:59Z").getEpochSecond()
-                : Instant.now().plusSeconds(props.getTtlMinutes() * 60L).getEpochSecond();
-
+        long exp = expires_at.getEpochSecond();
         String payload = buildPayload(admin.id(), nonce, exp);
         String signature = sign(payload);
         String token = payload + "." + signature;
 
-        // Store nonce → userId: no TTL for permanent links, sliding TTL otherwise
-        if (permanent) {
-            redis.opsForValue().set(NONCE_KEY_PREFIX + nonce, admin.id().toString());
-        } else {
-            redis.opsForValue().set(
-                    NONCE_KEY_PREFIX + nonce,
-                    admin.id().toString(),
-                    Duration.ofMinutes(props.getTtlMinutes())
-            );
-        }
+        // ── 1. Persist in PostgreSQL (source of truth) ────────────────────────
+        AdminMagicLinkNonceEntity entity = new AdminMagicLinkNonceEntity();
+        entity.setNonce(nonce);
+        entity.setUserId(admin.id());
+        entity.setExpiresAt(expires_at);
+        entity.setRevoked(false);
+        entity.setCreatedAt(Instant.now());
+        nonce_repository.save(entity);
+
+        // ── 2. Warm up Redis cache ────────────────────────────────────────────
+        warmRedisCache(nonce, admin.id().toString(), permanent);
 
         String url = props.getFrontendUrl().stripTrailing() + "/admin-access?token=" + token;
-        Instant expires_at = permanent ? Instant.parse("2999-12-31T23:59:59Z")
-                : Instant.now().plusSeconds(props.getTtlMinutes() * 60L);
 
         LOG.info("Magic link generated for super-admin {} ({}, expires {})",
                 admin.id(), permanent ? "PERMANENT" : "TTL=" + props.getTtlMinutes() + "min", expires_at);
@@ -117,13 +137,20 @@ public class V1AdminMagicLinkService {
     }
 
     /**
-     * Validates a magic-link token, renews the sliding TTL and returns a JWT session.
+     * Validates a magic-link token and returns a JWT session.
+     *
+     * <p>Lookup order:
+     * <ol>
+     *   <li>Redis cache (fast path)</li>
+     *   <li>PostgreSQL fallback — rehydrates Redis on cache miss (e.g. after a restart)</li>
+     * </ol>
      *
      * @param token      the full token string (payload.signature)
      * @param ip         caller IP address for audit (nullable)
      * @param user_agent caller user-agent for audit (nullable)
      * @return a standard auth response containing the JWT
      */
+    @Transactional
     public ReponseAuthentificationV1 validate(String token, String ip, String user_agent) {
         if (token == null || token.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token manquant.");
@@ -149,19 +176,15 @@ public class V1AdminMagicLinkService {
         // Decode and parse payload
         TokenPayload parsed = decodePayload(payload);
 
-        // Check expiry from token (secondary guard — Redis TTL is primary)
-        // For permanent links (ttlMinutes < 0), exp is set to year 2999 — effectively never expires
+        // Check expiry from token (secondary guard)
+        // For permanent links, exp is year 2999 — effectively never expires
         if (Instant.now().getEpochSecond() > parsed.exp()) {
             LOG.warn("Magic link validation failed: token expired (nonce={}, ip={})", parsed.nonce(), ip);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Lien expiré.");
         }
 
-        // Check nonce in Redis
-        String stored_user_id = redis.opsForValue().get(NONCE_KEY_PREFIX + parsed.nonce());
-        if (stored_user_id == null) {
-            LOG.warn("Magic link validation failed: nonce not found in Redis (ip={})", ip);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Lien expiré ou déjà révoqué.");
-        }
+        // ── Nonce lookup: Redis first, PostgreSQL fallback ────────────────────
+        String stored_user_id = resolveNonce(parsed.nonce(), ip);
 
         // Verify userId consistency
         if (!stored_user_id.equals(parsed.userId().toString())) {
@@ -169,16 +192,9 @@ public class V1AdminMagicLinkService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token invalide.");
         }
 
-        // Option C — sliding TTL: renew the nonce on each successful use (no TTL for permanent links)
-        if (props.getTtlMinutes() < 0) {
-            redis.opsForValue().set(NONCE_KEY_PREFIX + parsed.nonce(), stored_user_id);
-        } else {
-            redis.opsForValue().set(
-                    NONCE_KEY_PREFIX + parsed.nonce(),
-                    stored_user_id,
-                    Duration.ofMinutes(props.getTtlMinutes())
-            );
-        }
+        // ── Sliding TTL: renew nonce on each successful use ───────────────────
+        boolean permanent = props.getTtlMinutes() < 0;
+        warmRedisCache(parsed.nonce(), stored_user_id, permanent);
 
         // Load user and verify still active
         UserAccount admin = users.findById(parsed.userId())
@@ -197,18 +213,89 @@ public class V1AdminMagicLinkService {
 
     /**
      * Revokes all active magic-link nonces for the SUPER_ADMIN.
+     * Marks nonces as revoked in PostgreSQL and removes them from Redis.
      */
+    @Transactional
     public void revokeAll() {
-        Set<String> keys = redis.keys(NONCE_KEY_PREFIX + "*");
-        if (keys != null && !keys.isEmpty()) {
-            redis.delete(keys);
-            LOG.info("Revoked {} admin magic-link nonce(s)", keys.size());
+        // ── 1. Collect active nonces from PostgreSQL ──────────────────────────
+        List<AdminMagicLinkNonceEntity> active = nonce_repository.findAllByRevokedFalse();
+
+        // ── 2. Bulk-revoke in PostgreSQL ──────────────────────────────────────
+        int count = nonce_repository.revokeAll();
+
+        // ── 3. Remove from Redis ──────────────────────────────────────────────
+        for (AdminMagicLinkNonceEntity entity : active) {
+            redis.delete(NONCE_KEY_PREFIX + entity.getNonce());
         }
+
+        LOG.info("Revoked {} admin magic-link nonce(s) from PostgreSQL + Redis", count);
     }
 
     // -------------------------------------------------------------------------
-    // Helpers
+    // Private helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Resolves a nonce by checking Redis first, then falling back to PostgreSQL.
+     * On a cache miss, the entry is rehydrated in Redis so subsequent calls are fast.
+     *
+     * @param nonce the raw nonce string
+     * @param ip    caller IP for logging
+     * @return the stored userId string
+     * @throws ResponseStatusException 401 if nonce is unknown or revoked
+     */
+    private String resolveNonce(String nonce, String ip) {
+        // ── Fast path: Redis ──────────────────────────────────────────────────
+        String cached = redis.opsForValue().get(NONCE_KEY_PREFIX + nonce);
+        if (cached != null) {
+            return cached;
+        }
+
+        // ── Fallback: PostgreSQL (handles Redis restarts transparently) ────────
+        LOG.info("Nonce not found in Redis — falling back to PostgreSQL (ip={}). " +
+                "This is normal after a Redis or backend restart.", ip);
+
+        AdminMagicLinkNonceEntity entity = nonce_repository
+                .findByNonceAndRevokedFalse(nonce)
+                .orElse(null);
+
+        if (entity == null) {
+            LOG.warn("Magic link validation failed: nonce not found in PostgreSQL or already revoked (ip={})", ip);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Lien expiré ou déjà révoqué.");
+        }
+
+        // Check PostgreSQL-level expiry (only relevant for TTL links, not permanent ones)
+        if (Instant.now().isAfter(entity.getExpiresAt())) {
+            LOG.warn("Magic link validation failed: nonce expired in DB (ip={})", ip);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Lien expiré.");
+        }
+
+        // Rehydrate Redis cache
+        boolean permanent = props.getTtlMinutes() < 0;
+        String user_id_str = entity.getUserId().toString();
+        warmRedisCache(nonce, user_id_str, permanent);
+        LOG.info("Redis cache rehydrated for nonce (permanent={}).", permanent);
+
+        return user_id_str;
+    }
+
+    /**
+     * Writes a nonce → userId mapping to Redis.
+     * If permanent, no TTL is set (key persists until explicitly deleted).
+     * If sliding, TTL is reset to {@code ttlMinutes}.
+     */
+    private void warmRedisCache(String nonce, String user_id, boolean permanent) {
+        if (permanent) {
+            // No TTL: Redis key lives forever (or until explicit DEL)
+            redis.opsForValue().set(NONCE_KEY_PREFIX + nonce, user_id);
+        } else {
+            redis.opsForValue().set(
+                    NONCE_KEY_PREFIX + nonce,
+                    user_id,
+                    Duration.ofMinutes(props.getTtlMinutes())
+            );
+        }
+    }
 
     private UserAccount findActiveSuperAdmin() {
         return users.findAllByRole(UserRole.SUPER_ADMIN).stream()
