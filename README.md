@@ -614,4 +614,4 @@ Key endpoint groups:
 
 ## License
 
-Proprietary — all rights reserved.
+Proprietary — all rights reserved----.
