@@ -99,7 +99,8 @@ public class V1InstanceController {
                 new ReponseInstanciationV1.DispositifV1(
                         result.deviceApiKey(),
                         result.ingestionUrl()
-                )
+                ),
+                result.configurationMobile()
         );
 
         return Mono.just(ResponseEntity.status(HttpStatus.CREATED).body(response));
