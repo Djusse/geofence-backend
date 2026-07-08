@@ -2,7 +2,7 @@
 
 > A generic, real-time monitoring API — track anything, alert on everything.
 
-Geofence lets you attach sensors to any physical object, define threshold rules, and receive instant alerts the moment a value goes out of bounds. Whether you are monitoring a truck fleet across a city, a greenhouse temperature overnight, or an industrial machine's operating state, Geofence handles the data pipeline so you don't have to.
+Geofence lets you attach sensors to any physical object, define threshold rules, and receive instant alerts the moment a value goes out of bounds. Whether you are monitoring a truck fleet across a city, a greenhouse temperature overnight, or an industrial machine's operating state, Geofence handles the data pipeline so you don't have to .
 
 ---
 
