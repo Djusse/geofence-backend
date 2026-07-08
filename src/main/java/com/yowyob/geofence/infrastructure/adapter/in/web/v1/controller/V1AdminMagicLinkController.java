@@ -70,12 +70,16 @@ public class V1AdminMagicLinkController {
     }
 
     /**
-     * Revokes all active magic-link nonces immediately.
-     * Existing JWT sessions remain valid until they expire naturally.
+     * Revokes all active magic-link nonces immediately (TTL mode only).
+     * In permanent mode ({@code ttl-minutes = -1}), revocation is disabled.
      */
     @DeleteMapping
     public Mono<ResponseEntity<Void>> revoke(ServerWebExchange exchange) {
         requireAdminAccess(exchange);
+        if (props.getTtlMinutes() < 0) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Révocation désactivée : les liens SuperAdmin sont configurés comme permanents.");
+        }
         magic_link_service.revokeAll();
         return Mono.just(ResponseEntity.noContent().build());
     }

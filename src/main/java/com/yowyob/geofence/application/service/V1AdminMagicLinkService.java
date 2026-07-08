@@ -51,8 +51,10 @@ import java.util.UUID;
  *
  * <p>For permanent links ({@code ttlMinutes = -1}):
  * <ul>
- *   <li>PostgreSQL row: {@code expires_at = 2999-12-31}, {@code revoked = false} until explicitly revoked.</li>
- *   <li>Redis key: stored <em>without</em> TTL — never evicted by time.</li>
+ *   <li>Validity is anchored on the HMAC signature and {@code exp} field in the token.</li>
+ *   <li>PostgreSQL/Redis nonces are a cache for audit; if missing or revoked, a valid
+ *       permanent token is auto-restored on use.</li>
+ *   <li>Explicit revocation ({@code DELETE /v1/admin/magic-link}) is disabled in permanent mode.</li>
  * </ul>
  *
  * @author Yowyob Geofence Team
@@ -65,6 +67,8 @@ public class V1AdminMagicLinkService {
     private static final String HMAC_ALGO = "HmacSHA256";
     private static final String NONCE_KEY_PREFIX = "geofence:admin:nonce:";
     private static final Instant PERMANENT_EXPIRY = Instant.parse("2999-12-31T23:59:59Z");
+    /** Tokens with {@code exp} at or beyond this threshold are treated as permanent. */
+    private static final long PERMANENT_EXP_EPOCH = PERMANENT_EXPIRY.getEpochSecond();
 
     private final AdminLinkProperties props;
     private final StringRedisTemplate redis;
@@ -170,7 +174,9 @@ public class V1AdminMagicLinkService {
                 expected_signature.getBytes(StandardCharsets.UTF_8),
                 received_signature.getBytes(StandardCharsets.UTF_8))) {
             LOG.warn("Magic link validation failed: invalid signature (ip={})", ip);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token invalide.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Signature du lien invalide. Vérifiez que l'URL n'a pas été tronquée lors de la copie, "
+                            + "ou que GEOFENCE_ADMIN_LINK_SECRET n'a pas changé depuis la génération.");
         }
 
         // Decode and parse payload
@@ -184,7 +190,7 @@ public class V1AdminMagicLinkService {
         }
 
         // ── Nonce lookup: Redis first, PostgreSQL fallback ────────────────────
-        String stored_user_id = resolveNonce(parsed.nonce(), ip);
+        String stored_user_id = resolveNonce(parsed.nonce(), parsed.userId(), parsed.exp(), ip);
 
         // Verify userId consistency
         if (!stored_user_id.equals(parsed.userId().toString())) {
@@ -217,6 +223,11 @@ public class V1AdminMagicLinkService {
      */
     @Transactional
     public void revokeAll() {
+        if (props.getTtlMinutes() < 0) {
+            LOG.warn("Revocation ignored: admin magic links are configured as permanent (ttl-minutes=-1).");
+            return;
+        }
+
         // ── 1. Collect active nonces from PostgreSQL ──────────────────────────
         List<AdminMagicLinkNonceEntity> active = nonce_repository.findAllByRevokedFalse();
 
@@ -239,12 +250,18 @@ public class V1AdminMagicLinkService {
      * Resolves a nonce by checking Redis first, then falling back to PostgreSQL.
      * On a cache miss, the entry is rehydrated in Redis so subsequent calls are fast.
      *
-     * @param nonce the raw nonce string
-     * @param ip    caller IP for logging
+     * @param nonce          the raw nonce string
+     * @param expectedUserId user id embedded in the signed token
+     * @param tokenExp       expiry epoch seconds from the signed token
+     * @param ip             caller IP for logging
      * @return the stored userId string
-     * @throws ResponseStatusException 401 if nonce is unknown or revoked
+     * @throws ResponseStatusException 401 if nonce is unknown or revoked (TTL links only)
      */
-    private String resolveNonce(String nonce, String ip) {
+    private String resolveNonce(String nonce, UUID expectedUserId, long tokenExp, String ip) {
+        if (isPermanentToken(tokenExp)) {
+            return resolvePermanentNonce(nonce, expectedUserId, ip);
+        }
+
         // ── Fast path: Redis ──────────────────────────────────────────────────
         String cached = redis.opsForValue().get(NONCE_KEY_PREFIX + nonce);
         if (cached != null) {
@@ -264,6 +281,11 @@ public class V1AdminMagicLinkService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Lien expiré ou déjà révoqué.");
         }
 
+        if (!entity.getUserId().equals(expectedUserId)) {
+            LOG.warn("Magic link validation failed: userId mismatch in DB (ip={})", ip);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token invalide.");
+        }
+
         // Check PostgreSQL-level expiry (only relevant for TTL links, not permanent ones)
         if (Instant.now().isAfter(entity.getExpiresAt())) {
             LOG.warn("Magic link validation failed: nonce expired in DB (ip={})", ip);
@@ -271,12 +293,55 @@ public class V1AdminMagicLinkService {
         }
 
         // Rehydrate Redis cache
-        boolean permanent = props.getTtlMinutes() < 0;
         String user_id_str = entity.getUserId().toString();
-        warmRedisCache(nonce, user_id_str, permanent);
-        LOG.info("Redis cache rehydrated for nonce (permanent={}).", permanent);
+        warmRedisCache(nonce, user_id_str, false);
+        LOG.info("Redis cache rehydrated for nonce (permanent=false).");
 
         return user_id_str;
+    }
+
+    /**
+     * Permanent links remain valid as long as the HMAC signature is correct.
+     * Missing or revoked nonces are auto-restored so links survive Redis/DB resets
+     * and accidental revocations.
+     */
+    private String resolvePermanentNonce(String nonce, UUID expectedUserId, String ip) {
+        String expected = expectedUserId.toString();
+
+        String cached = redis.opsForValue().get(NONCE_KEY_PREFIX + nonce);
+        if (expected.equals(cached)) {
+            return expected;
+        }
+
+        AdminMagicLinkNonceEntity entity = nonce_repository.findById(nonce).orElse(null);
+        if (entity != null) {
+            if (!entity.getUserId().equals(expectedUserId)) {
+                LOG.warn("Magic link validation failed: permanent token userId mismatch (ip={})", ip);
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token invalide.");
+            }
+            if (entity.isRevoked()) {
+                entity.setRevoked(false);
+                nonce_repository.save(entity);
+                LOG.info("Permanent magic link nonce auto-restored after revocation (ip={})", ip);
+            }
+            warmRedisCache(nonce, expected, true);
+            return expected;
+        }
+
+        LOG.info("Permanent magic link nonce missing — auto-registering from signed token (ip={})", ip);
+        AdminMagicLinkNonceEntity created = new AdminMagicLinkNonceEntity();
+        created.setNonce(nonce);
+        created.setUserId(expectedUserId);
+        created.setExpiresAt(PERMANENT_EXPIRY);
+        created.setRevoked(false);
+        created.setCreatedAt(Instant.now());
+        nonce_repository.save(created);
+        warmRedisCache(nonce, expected, true);
+        return expected;
+    }
+
+    private static boolean isPermanentToken(long tokenExp) {
+        return tokenExp >= PERMANENT_EXP_EPOCH;
     }
 
     /**

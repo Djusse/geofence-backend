@@ -122,11 +122,7 @@ public class V1ObjetGeoService {
                 ));
 
         Point current = latest.geoPoint();
-        Coordinate[] path = route.path().getCoordinates();
-        Coordinate destination_coord = path[path.length - 1];
-        Point destination = current.getFactory().createPoint(destination_coord);
-
-        double distance_metres = GeoMath.haversineMeters(current, destination);
+        double distance_metres = GeoMath.remainingDistanceAlongLineMeters(current, route.path());
         SpeedEstimate speed = estimateAverageSpeed(parameter.id(), latest.recordedAt());
         double duration_hours = distance_metres / 1000.0 / speed.speed_kmh();
         Instant arrival = latest.recordedAt().plusSeconds(Math.round(duration_hours * 3600));

@@ -1,5 +1,6 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.application.service.support.GeoMath;
 import com.yowyob.geofence.domain.model.GeospatialParameter;
 import com.yowyob.geofence.domain.model.ParameterMeasurement;
 import com.yowyob.geofence.domain.model.PlatformObject;
@@ -107,15 +108,21 @@ class V1ObjetGeoServiceTest {
                 ParameterMeasurement.geospatial(parameterId, point(10.9, 3.0), null, now.minusSeconds(600)),
                 ParameterMeasurement.geospatial(parameterId, current, null, now)
         ));
-        LineString path = line(new Coordinate(11.0, 3.0), new Coordinate(11.5, 3.5));
+        LineString path = line(new Coordinate(11.0, 3.0), new Coordinate(11.2, 3.0), new Coordinate(11.5, 3.5));
         when(geoRules.findRouteByParameterId(parameterId)).thenReturn(Optional.of(
                 PredefinedRoute.create(parameterId, "Entrepôt", path, 100, true)
         ));
 
         EstimationETAV1 eta = service.computeEta(platformId, objectId, null);
 
+        double expectedAlong = GeoMath.haversineMeters(11.0, 3.0, 11.2, 3.0)
+                + GeoMath.haversineMeters(11.2, 3.0, 11.5, 3.5);
+
         assertThat(eta.destination()).isEqualTo("Entrepôt");
-        assertThat(eta.distanceRestanteMetres()).isGreaterThan(0);
+        assertThat(eta.distanceRestanteMetres()).isCloseTo(
+                expectedAlong,
+                org.assertj.core.data.Offset.offset(expectedAlong * 0.02)
+        );
         assertThat(eta.vitesseMoyenneKmh()).isGreaterThan(0);
         assertThat(eta.heureArriveeEstimee()).isAfter(now);
     }
