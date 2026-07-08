@@ -1,4 +1,8 @@
-HELP.md
+### Secrets — never commit ###
+.env
+.env.*
+!.env.example
+
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
@@ -31,3 +35,12 @@ build/
 
 ### VS Code ###
 .vscode/
+schema-hexagon.png
+.cache/
+data/
+
+### Markdown : ignorer tous les .md sauf le README et la documentation publiee ###
+*.md
+!README.md
+!DEPLOIEMENT_LOCAL.md
+!ENDPOINTS.md
