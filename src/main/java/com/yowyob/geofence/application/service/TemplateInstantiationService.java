@@ -95,6 +95,7 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         Device device = manage_device_use_case.registerDevice(platformId, object.id(), "Device for " + objectName);
 
         // 3. Create Parameters and Apply Rules
+        List<MobileQrConfigBuilder.ParameterSource> mobileSources = new ArrayList<>();
         for (ParameterInstantiationInput paramInput : parameters) {
             String type = paramInput.parameterType() != null ? paramInput.parameterType().toUpperCase() : "STRING";
             ObjectParameter parameter = switch (type) {
@@ -110,6 +111,19 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
                 default -> throw new IllegalArgumentException("Type de paramètre inconnu: " + type);
             };
 
+            TemplateParameterHintResolver.Hint hint = TemplateParameterHintResolver.findHint(
+                    template.parameter_types_json(),
+                    paramInput.parameterName()
+            );
+            mobileSources.add(new MobileQrConfigBuilder.ParameterSource(
+                    parameter.id(),
+                    parameter.name(),
+                    parameter.parameter_type(),
+                    hint.capteurMobileId(),
+                    resolveValeursPossibles(paramInput, hint),
+                    hint.unite()
+            ));
+
             // Apply Rules
             if (parameter instanceof NumericParameter) {
                 persistNumericRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
@@ -121,9 +135,36 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         }
 
         // Return Result
-        // Ideally ingestionUrl should be fetched from app properties, hardcoded for now or constructed
         String ingestionUrl = "https://api.geofence.io/v1/mesures/" + object.id() + "?apiKey=" + device.api_key();
-        return new InstantiationResult(object.id(), device.api_key(), ingestionUrl);
+        Map<String, Object> configurationMobile = MobileQrConfigBuilder.build(
+                object.id(),
+                objectName,
+                ingestionUrl,
+                mobileSources
+        );
+        return new InstantiationResult(object.id(), device.api_key(), ingestionUrl, configurationMobile);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> resolveValeursPossibles(
+            ParameterInstantiationInput paramInput,
+            TemplateParameterHintResolver.Hint hint
+    ) {
+        if (paramInput.rulesConfig() != null && paramInput.rulesConfig().containsKey("configuration")) {
+            Object configuration = paramInput.rulesConfig().get("configuration");
+            if (configuration instanceof Map<?, ?> conf) {
+                Object values = conf.get("valeursAutorisees");
+                if (values instanceof List<?> list && !list.isEmpty()) {
+                    return list.stream()
+                            .filter(String.class::isInstance)
+                            .map(String.class::cast)
+                            .map(String::trim)
+                            .filter(value -> !value.isEmpty())
+                            .toList();
+                }
+            }
+        }
+        return hint.valeursAutorisees();
     }
 
     @SuppressWarnings("unchecked")

@@ -292,6 +292,11 @@ assert_http_code "$RESP_CODE" "201" || true
 assert_json_not_null "$RESP_BODY" "objetId" || true
 assert_json_not_null "$RESP_BODY" "dispositif.cleAPI" || true
 assert_json_not_null "$RESP_BODY" "dispositif.lienEnvoi" || true
+assert_json_not_null "$RESP_BODY" "configurationMobile" || true
+assert_json_field "$RESP_BODY" "configurationMobile.schema" "geofence-mobile-config" || true
+assert_json_field "$RESP_BODY" "configurationMobile.v" "1" || true
+assert_json_not_null "$RESP_BODY" "configurationMobile.lienEnvoi" || true
+assert_json_not_null "$RESP_BODY" "configurationMobile.capteursCatalogue" || true
 OBJET_ID=$(echo "$RESP_BODY" | jq -r ".objetId")
 DEVICE_API_KEY=$(echo "$RESP_BODY" | jq -r ".dispositif.cleAPI")
 LIEN_ENVOI=$(echo "$RESP_BODY" | jq -r ".dispositif.lienEnvoi")
