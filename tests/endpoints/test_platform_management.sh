@@ -311,55 +311,78 @@ do_post "${API_PLATFORMS}" "{
 assert_http_code "$RESP_CODE" "409" "1.3 - Limite abonnement" || true
 assert_json_field "$RESP_BODY" "error_code" "PLATFORM_LIMIT_EXCEEDED" || true
 
-# --- 1.4 Echec - Nom en double ---
-test_header "1.4 - Echec creation plateforme (nom duplique)" \
-    "Tentative de creer une plateforme avec un nom deja existant"
+# --- 1.4 Un developer ne peut avoir qu'UNE plateforme (regle V19) ---
+test_header "1.4 - Une seule plateforme par developer" \
+    "Regle posee par V19__subscription_cleanup.sql : max_platforms a ete supprime"
 
-# Upgrade subscription first to allow more platforms, then test name duplicate
+do_post "${API_PLATFORMS}" "{
+    \"developer_id\": \"${DEV_ID}\",
+    \"name\": \"Second Platform\",
+    \"description\": \"Doit echouer : une plateforme par developer\"
+}"
+
+assert_http_code "$RESP_CODE" "409" "1.4 - Seconde plateforme refusee" || true
+assert_json_field "$RESP_BODY" "error_code" "PLATFORM_LIMIT_EXCEEDED" || true
+
+# --- 1.5 L'upgrade d'abonnement ne leve PAS la limite ---
+test_header "1.5 - L'upgrade d'abonnement ne cree pas de slot supplementaire" \
+    "max_platforms n'existe plus en base : l'upgrade ne change pas la regle"
+
 do_post "${API_USERS}/${DEV_ID}/subscription" '{
     "name": "Developer Pro",
     "price_per_month": 15.00,
     "duration_days": 30,
-    "max_platforms": 5,
     "max_objects_per_platform": 10
 }'
 
 do_post "${API_PLATFORMS}" "{
     \"developer_id\": \"${DEV_ID}\",
-    \"name\": \"Production Platform\",
-    \"description\": \"Duplicate name\"
+    \"name\": \"Still Forbidden Platform\",
+    \"description\": \"Doit echouer malgre l'upgrade\"
 }"
 
-assert_http_code "$RESP_CODE" "409" "1.4 - Nom duplique" || true
-assert_json_field "$RESP_BODY" "error_code" "PLATFORM_ALREADY_EXISTS" || true
+assert_http_code "$RESP_CODE" "409" "1.5 - Toujours refuse apres upgrade" || true
 
-# --- 1.5 Creation reussie apres upgrade ---
-test_header "1.5 - Creation reussie apres upgrade abonnement" \
-    "Apres l'upgrade, le developer peut creer une seconde plateforme"
+# --- 1.5b Un AUTRE developer peut creer sa propre plateforme ---
+test_header "1.5b - Un second developer peut creer sa plateforme" \
+    "La limite est par developer, pas globale"
+
+SUFFIX_B=$(date +%s%N)
+do_post "${API_USERS}/register" "{
+    \"first_name\": \"Second\",
+    \"last_name\": \"Developer\",
+    \"email\": \"dev_b_${SUFFIX_B}@test.com\",
+    \"username\": \"dev_b_${SUFFIX_B}\",
+    \"password\": \"Password123!\",
+    \"role\": \"DEVELOPER\"
+}"
+DEV_B_ID=$(echo "$RESP_BODY" | jq -r ".id" 2>/dev/null || echo "")
+[ -n "$DEV_B_ID" ] && [ "$DEV_B_ID" != "null" ] && CREATED_USER_IDS+=("$DEV_B_ID")
 
 do_post "${API_PLATFORMS}" "{
-    \"developer_id\": \"${DEV_ID}\",
+    \"developer_id\": \"${DEV_B_ID}\",
     \"name\": \"Staging Platform\",
     \"description\": \"Staging environment\"
 }"
 
-assert_http_code "$RESP_CODE" "200" "1.5 - Creation apres upgrade" || true
+assert_http_code "$RESP_CODE" "200" "1.5b - Creation pour un autre developer" || true
 assert_json_field "$RESP_BODY" "name" "Staging Platform" || true
 
 PLATFORM_2_ID=$(echo "$RESP_BODY" | jq -r ".id" 2>/dev/null || echo "")
-[ -n "$PLATFORM_2_ID" ] && CREATED_PLATFORM_IDS+=("$PLATFORM_2_ID")
+[ -n "$PLATFORM_2_ID" ] && [ "$PLATFORM_2_ID" != "null" ] && CREATED_PLATFORM_IDS+=("$PLATFORM_2_ID")
 
-# --- 1.5b Creation avec description vide ou absente ---
-test_header "1.5b - Creation plateforme sans description" \
-    "La description peut etre vide ou omise"
+# --- 1.5c Nom duplique autorise entre developers differents ---
+test_header "1.5c - Nom reutilisable par un autre developer" \
+    "L'unicite du nom est par developer, pas globale"
 
 do_post "${API_PLATFORMS}" "{
-    \"developer_id\": \"${DEV_ID}\",
-    \"name\": \"Minimal Platform\"
+    \"developer_id\": \"${DEV_B_ID}\",
+    \"name\": \"Production Platform\",
+    \"description\": \"Meme nom que le developer 1\"
 }"
 
-assert_http_code "$RESP_CODE" "200" "1.5b - Creation sans description" || true
-assert_json_field "$RESP_BODY" "name" "Minimal Platform" || true
+# Le developer B a deja une plateforme -> 409 pour limite, pas pour le nom
+assert_http_code "$RESP_CODE" "409" "1.5c - Limite par developer respectee" || true
 DESC_VALUE=$(echo "$RESP_BODY" | jq -r ".description" 2>/dev/null || echo "PARSE_ERROR")
 if [ "$DESC_VALUE" = "null" ] || [ "$DESC_VALUE" = "" ]; then
     echo -e "    ${GREEN}[PASS]${NC} \$.description est vide ou null"
@@ -402,10 +425,13 @@ do_get "${API_PLATFORMS}?developer_id=${DEV_ID}"
 
 assert_http_code "$RESP_CODE" "200" "2.2 - Liste plateformes developer" || true
 PLATFORM_COUNT=$(echo "$RESP_BODY" | jq 'length' 2>/dev/null || echo "0")
-if [ "$PLATFORM_COUNT" = "3" ]; then
+# V19 : un developer possede exactement une plateforme.
+if [ "$PLATFORM_COUNT" = "1" ]; then
     echo -e "    ${GREEN}[PASS]${NC} Nombre de plateformes = ${PLATFORM_COUNT}"
+    PASSED=$((PASSED + 1))
 else
-    echo -e "    ${RED}[FAIL]${NC} Nombre de plateformes = ${PLATFORM_COUNT} (attendu : 3)"
+    echo -e "    ${RED}[FAIL]${NC} Nombre de plateformes = ${PLATFORM_COUNT} (attendu : 1)"
+    FAILED=$((FAILED + 1))
 fi
 
 # --- 2.3 Plateforme inexistante ---
@@ -547,11 +573,13 @@ test_header "5.1 - Recuperation du resume des plateformes" \
 do_get "${API_DEVELOPERS}/${DEV_ID}/platforms/summary"
 
 assert_http_code "$RESP_CODE" "200" "5.1 - GET summary" || true
-assert_json_field "$RESP_BODY" "total_platforms" "3" || true
-assert_json_field "$RESP_BODY" "active_platforms" "3" || true
+# Un developer = une plateforme (V19) : le developer 1 en a exactement 1.
+assert_json_field "$RESP_BODY" "total_platforms" "1" || true
+assert_json_field "$RESP_BODY" "active_platforms" "1" || true
 assert_json_field "$RESP_BODY" "inactive_platforms" "0" || true
-assert_json_field "$RESP_BODY" "max_platforms_allowed" "5" || true
-assert_json_field "$RESP_BODY" "remaining_slots" "2" || true
+# max_platforms_allowed vaut 1 : la notion de slots multiples n'existe plus.
+assert_json_field "$RESP_BODY" "max_platforms_allowed" "1" || true
+assert_json_field "$RESP_BODY" "remaining_slots" "0" || true
 
 # --- 5.2 Echec summary pour un Individual ---
 test_header "5.2 - Echec summary pour un Individual" \

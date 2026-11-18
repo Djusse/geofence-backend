@@ -1,0 +1,24 @@
+[Unit]
+Description=Geofence API (Spring Boot)
+Documentation=https://github.com/your-org/geofence-backend
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=geofence
+Group=geofence
+WorkingDirectory=/opt/geofence/current/backend
+EnvironmentFile=/etc/geofence/api.env
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -jar /opt/geofence/current/backend/app.jar
+Restart=always
+RestartSec=5
+TimeoutStartSec=300
+SuccessExitStatus=143
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

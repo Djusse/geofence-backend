@@ -23,6 +23,12 @@ spring:
 geofence:
   cache:
     type: none
+  # Explicit test-only secrets: production secrets have no default anymore.
+  jwt:
+    secret: test-jwt-secret-for-unit-tests-only-32chars
+  admin:
+    link:
+      secret: test-admin-link-secret-for-tests-only-32ch
   super-admin:
     max-active: 1
   images:

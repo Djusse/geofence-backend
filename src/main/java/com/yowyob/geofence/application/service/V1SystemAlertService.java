@@ -9,6 +9,7 @@ import com.yowyob.geofence.domain.port.out.EmailSenderPort;
 import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
 import com.yowyob.geofence.domain.port.out.SystemAlertPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.AlerteSystemeV1;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -35,19 +36,24 @@ public class V1SystemAlertService {
     private final ManageAlertsUseCase manage_alerts_use_case;
     private final SystemAlertPersistencePort system_alert_persistence_port;
     private final EmailSenderPort email_sender_port;
+    private final String frontend_url;
 
     public V1SystemAlertService(
             V1SystemSettingsService v1_system_settings_service,
             ParameterMeasurementPersistencePort measurement_persistence_port,
             ManageAlertsUseCase manage_alerts_use_case,
             SystemAlertPersistencePort system_alert_persistence_port,
-            EmailSenderPort email_sender_port
+            EmailSenderPort email_sender_port,
+            @Value("${geofence.frontend-url:http://localhost:3000}") String frontend_url
     ) {
         this.v1_system_settings_service = v1_system_settings_service;
         this.measurement_persistence_port = measurement_persistence_port;
         this.manage_alerts_use_case = manage_alerts_use_case;
         this.system_alert_persistence_port = system_alert_persistence_port;
         this.email_sender_port = email_sender_port;
+        this.frontend_url = frontend_url == null || frontend_url.isBlank()
+                ? "http://localhost:3000"
+                : frontend_url.replaceAll("/+$", "");
     }
 
     public List<AlerteSystemeV1> listAndEvaluate() {
@@ -176,7 +182,7 @@ public class V1SystemAlertService {
                 "Une limite système a été dépassée. Action requise de la part de l'administration.",
                 htmlContent,
                 "Gérer l'alerte",
-                "http://localhost:3000/"
+                frontend_url + "/"
         );
 
         email_sender_port.sendHtml(settings.emailAlerteSysteme(), subject, htmlBody, textFallback);

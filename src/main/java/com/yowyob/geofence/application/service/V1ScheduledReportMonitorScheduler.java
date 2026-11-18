@@ -8,6 +8,7 @@ import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.RapportGenereV1;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -26,17 +27,22 @@ public class V1ScheduledReportMonitorScheduler {
     private final UserPersistencePort user_persistence_port;
     private final V1RapportService rapport_service;
     private final EmailSenderPort email_sender_port;
+    private final String frontend_url;
 
     public V1ScheduledReportMonitorScheduler(
             ScheduledReportPersistencePort persistence_port,
             UserPersistencePort user_persistence_port,
             V1RapportService rapport_service,
-            EmailSenderPort email_sender_port
+            EmailSenderPort email_sender_port,
+            @Value("${geofence.frontend-url:http://localhost:3000}") String frontend_url
     ) {
         this.persistence_port = persistence_port;
         this.user_persistence_port = user_persistence_port;
         this.rapport_service = rapport_service;
         this.email_sender_port = email_sender_port;
+        this.frontend_url = frontend_url == null || frontend_url.isBlank()
+                ? "http://localhost:3000"
+                : frontend_url.replaceAll("/+$", "");
     }
 
     @Scheduled(fixedDelayString = "${geofence.scheduled-reports.poll-interval-ms:300000}")
@@ -96,7 +102,7 @@ public class V1ScheduledReportMonitorScheduler {
                         "Voici le résumé de votre rapport planifié généré le " + genere.genereLe() + " (Portée : " + genere.portee() + ").",
                         htmlContent,
                         "Consulter les rapports",
-                        "http://localhost:3000/statistiques"
+                        frontend_url + "/statistiques"
                 );
 
                 email_sender_port.sendHtml(report.emailDestinataire(), subject, htmlBody, textFallback);

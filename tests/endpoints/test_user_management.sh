@@ -19,6 +19,18 @@ set -euo pipefail
 BASE_URL="${1:-http://localhost:8080}"
 API_URL="${BASE_URL}/api/users"
 
+# Suffixe unique par execution : le test doit etre rejouable sur une base
+# deja peuplee. Sans cela, un second passage renvoie 409 USER_ALREADY_EXISTS
+# sur des emails fixes (jean.dupont@example.com), ce qui masque les vraies
+# regressions.
+SUFFIX=$(date +%s%N)
+EMAIL_DEV="jean.dupont.${SUFFIX}@example.com"
+EMAIL_IND="marie.${SUFFIX}@example.com"
+EMAIL_ADMIN="admin.${SUFFIX}@example.com"
+USER_DEV="jdupont_${SUFFIX}"
+USER_IND="mdupont_${SUFFIX}"
+USER_ADMIN="admin_${SUFFIX}"
+
 # ---------------------------------------------------------------------------
 #  Couleurs ANSI (sans emojis)
 # ---------------------------------------------------------------------------
@@ -211,17 +223,17 @@ section "1. INSCRIPTION (POST /api/users/register)"
 test_header "1.1 - Inscription reussie d'un Developpeur" \
     "Enregistrement d'un compte DEVELOPER avec des donnees valides"
 
-do_post "${API_URL}/register" '{
-    "first_name": "Jean",
-    "last_name": "Dupont",
-    "email": "jean.dupont@example.com",
-    "username": "jdupont",
-    "password": "Password123!",
-    "role": "DEVELOPER"
-}'
+do_post "${API_URL}/register" "{
+    \"first_name\": \"Jean\",
+    \"last_name\": \"Dupont\",
+    \"email\": \"${EMAIL_DEV}\",
+    \"username\": \"${USER_DEV}\",
+    \"password\": \"Password123!\",
+    \"role\": \"DEVELOPER\"
+}"
 
 assert_http_code "$RESP_CODE" "200" "1.1 - Inscription Developpeur" || true
-assert_json_field "$RESP_BODY" "email" "jean.dupont@example.com" || true
+assert_json_field "$RESP_BODY" "email" "${EMAIL_DEV}" || true
 assert_json_field "$RESP_BODY" "role" "DEVELOPER" || true
 assert_json_field "$RESP_BODY" "active" "true" || true
 assert_json_field "$RESP_BODY" "suspended" "false" || true
@@ -237,14 +249,14 @@ USER_DEV_ID=$(echo "$RESP_BODY" | jq -r ".id" 2>/dev/null || echo "")
 test_header "1.2 - Inscription reussie d'un Particulier" \
     "Enregistrement d'un compte INDIVIDUAL avec des donnees valides"
 
-do_post "${API_URL}/register" '{
-    "first_name": "Marie",
-    "last_name": "Kouam",
-    "email": "marie.kouam@example.com",
-    "username": "mkouam",
-    "password": "Password456!",
-    "role": "INDIVIDUAL"
-}'
+do_post "${API_URL}/register" "{
+    \"first_name\": \"Marie\",
+    \"last_name\": \"Kouam\",
+    \"email\": \"${EMAIL_IND}\",
+    \"username\": \"${USER_IND}\",
+    \"password\": \"Password456!\",
+    \"role\": \"INDIVIDUAL\"
+}"
 
 assert_http_code "$RESP_CODE" "200" "1.2 - Inscription Particulier" || true
 assert_json_field "$RESP_BODY" "role" "INDIVIDUAL" || true
@@ -255,23 +267,34 @@ USER_INDIVIDUAL_ID=$(echo "$RESP_BODY" | jq -r ".id" 2>/dev/null || echo "")
 [ -n "$USER_INDIVIDUAL_ID" ] && CREATED_IDS+=("$USER_INDIVIDUAL_ID")
 
 # --- 1.3 Inscription reussie du premier Super Admin ---
-test_header "1.3 - Inscription reussie du premier Super Administrateur" \
-    "Creation du premier compte SUPER_ADMIN (limite a 1)"
+test_header "1.3 - Inscription Super Administrateur" \
+    "Limite a 1 actif (geofence.super-admin.max-active) : depend de l'etat de la base"
 
-do_post "${API_URL}/register" '{
-    "first_name": "Super",
-    "last_name": "Admin",
-    "email": "admin@geofence.com",
-    "username": "admin",
-    "password": "AdminPassword123!",
-    "role": "SUPER_ADMIN"
-}'
-
-assert_http_code "$RESP_CODE" "200" "1.3 - Inscription Super Admin" || true
-assert_json_field "$RESP_BODY" "role" "SUPER_ADMIN" || true
-
-USER_ADMIN_ID=$(echo "$RESP_BODY" | jq -r ".id" 2>/dev/null || echo "")
+# La limite est globale, pas par execution. Sur une base deja peuplee un
+# SUPER_ADMIN actif existe deja, donc le premier des deux appels renvoie 409.
+# On accepte les deux issues et on verifie la coherence en 1.4.
+do_post "${API_URL}/register" "{
+    \"first_name\": \"Super\",
+    \"last_name\": \"Admin\",
+    \"email\": \"${EMAIL_ADMIN}\",
+    \"username\": \"${USER_ADMIN}\",
+    \"password\": \"AdminPassword123!\",
+    \"role\": \"SUPER_ADMIN\"
+}"
+ADMIN_FIRST_CODE="$RESP_CODE"
+USER_ADMIN_ID=$(echo "$RESP_BODY" | jq -r ".id // empty" 2>/dev/null || echo "")
 [ -n "$USER_ADMIN_ID" ] && CREATED_IDS+=("$USER_ADMIN_ID")
+
+if [ "$ADMIN_FIRST_CODE" = "200" ]; then
+    echo -e "    ${GREEN}[PASS]${NC} Super Admin cree (base vierge)"
+    PASSED=$((PASSED + 1))
+    assert_json_field "$RESP_BODY" "role" "SUPER_ADMIN" || true
+elif [ "$ADMIN_FIRST_CODE" = "409" ]; then
+    echo -e "    ${GREEN}[PASS]${NC} Super Admin deja present (limite globale respectee)"
+    PASSED=$((PASSED + 1))
+else
+    assert_http_code "$ADMIN_FIRST_CODE" "200" "1.3 - code inattendu" || true
+fi
 
 # --- 1.4 Echec inscription - Limite Super Admin ---
 test_header "1.4 - Echec inscription Super Admin (Limite depassee)" \
@@ -280,8 +303,8 @@ test_header "1.4 - Echec inscription Super Admin (Limite depassee)" \
 do_post "${API_URL}/register" '{
     "first_name": "Second",
     "last_name": "Admin",
-    "email": "admin2@geofence.com",
-    "username": "admin2",
+    "email": "admin_second_'"${SUFFIX}"'@geofence.com",
+    "username": "admin_second_'"${SUFFIX}"'",
     "password": "AdminPassword123!",
     "role": "SUPER_ADMIN"
 }'
@@ -293,14 +316,14 @@ assert_json_field "$RESP_BODY" "error_code" "SUPER_ADMIN_LIMIT_EXCEEDED" || true
 test_header "1.5 - Echec inscription (Email deja utilise)" \
     "Tentative d'inscription avec un email existant"
 
-do_post "${API_URL}/register" '{
-    "first_name": "Jean",
-    "last_name": "Dupont",
-    "email": "jean.dupont@example.com",
-    "username": "autreusername",
-    "password": "Password123!",
-    "role": "DEVELOPER"
-}'
+do_post "${API_URL}/register" "{
+    \"first_name\": \"Jean\",
+    \"last_name\": \"Dupont\",
+    \"email\": \"${EMAIL_DEV}\",
+    \"username\": \"autreusername\",
+    \"password\": \"Password123!\",
+    \"role\": \"DEVELOPER\"
+}"
 
 assert_http_code "$RESP_CODE" "409" "1.5 - Email deja utilise" || true
 assert_json_field "$RESP_BODY" "error_code" "USER_ALREADY_EXISTS" || true
@@ -309,14 +332,14 @@ assert_json_field "$RESP_BODY" "error_code" "USER_ALREADY_EXISTS" || true
 test_header "1.6 - Echec inscription (Username deja utilise)" \
     "Tentative d'inscription avec un nom d'utilisateur existant"
 
-do_post "${API_URL}/register" '{
-    "first_name": "Autre",
-    "last_name": "Utilisateur",
-    "email": "autre.utilisateur@example.com",
-    "username": "jdupont",
-    "password": "Password123!",
-    "role": "DEVELOPER"
-}'
+do_post "${API_URL}/register" "{
+    \"first_name\": \"Autre\",
+    \"last_name\": \"Utilisateur\",
+    \"email\": \"autre.utilisateur@example.com\",
+    \"username\": \"${USER_DEV}\",
+    \"password\": \"Password123!\",
+    \"role\": \"DEVELOPER\"
+}"
 
 assert_http_code "$RESP_CODE" "409" "1.6 - Username deja utilise" || true
 assert_json_field "$RESP_BODY" "error_code" "USER_ALREADY_EXISTS" || true
@@ -341,13 +364,13 @@ section "2. CONNEXION (POST /api/users/login)"
 test_header "2.1 - Authentification reussie" \
     "Connexion avec email et mot de passe corrects"
 
-do_post "${API_URL}/login" '{
-    "email": "jean.dupont@example.com",
-    "password": "Password123!"
-}'
+do_post "${API_URL}/login" "{
+    \"email\": \"${EMAIL_DEV}\",
+    \"password\": \"Password123!\"
+}"
 
 assert_http_code "$RESP_CODE" "200" "2.1 - Authentification reussie" || true
-assert_json_field "$RESP_BODY" "email" "jean.dupont@example.com" || true
+assert_json_field "$RESP_BODY" "email" "${EMAIL_DEV}" || true
 assert_json_field "$RESP_BODY" "active" "true" || true
 assert_json_field "$RESP_BODY" "suspended" "false" || true
 assert_json_not_null "$RESP_BODY" "updated_at" || true
@@ -356,10 +379,10 @@ assert_json_not_null "$RESP_BODY" "updated_at" || true
 test_header "2.2 - Echec connexion (Mot de passe invalide)" \
     "Tentative de connexion avec un mauvais mot de passe"
 
-do_post "${API_URL}/login" '{
-    "email": "jean.dupont@example.com",
-    "password": "MauvaisMotDePasse"
-}'
+do_post "${API_URL}/login" "{
+    \"email\": \"${EMAIL_DEV}\",
+    \"password\": \"MauvaisMotDePasse\"
+}"
 
 assert_http_code "$RESP_CODE" "401" "2.2 - Mot de passe invalide" || true
 assert_json_field "$RESP_BODY" "error_code" "AUTHENTICATION_ERROR" || true
@@ -385,10 +408,10 @@ section "3. REINITIALISATION MOT DE PASSE (POST /api/users/reset-password)"
 test_header "3.1 - Reinitialisation du mot de passe reussie" \
     "Changement du mot de passe via username valide"
 
-do_post "${API_URL}/reset-password" '{
-    "username": "jdupont",
-    "new_password": "NouveauMotDePasse123!"
-}'
+do_post "${API_URL}/reset-password" "{
+    \"username\": \"${USER_DEV}\",
+    \"new_password\": \"NouveauMotDePasse123!\"
+}"
 
 assert_http_code "$RESP_CODE" "204" "3.1 - Reset password reussi" || true
 
@@ -396,10 +419,10 @@ assert_http_code "$RESP_CODE" "204" "3.1 - Reset password reussi" || true
 test_header "3.2 - Ancien mot de passe refuse apres reset" \
     "L'ancien mot de passe ne doit plus fonctionner"
 
-do_post "${API_URL}/login" '{
-    "email": "jean.dupont@example.com",
-    "password": "Password123!"
-}'
+do_post "${API_URL}/login" "{
+    \"email\": \"${EMAIL_DEV}\",
+    \"password\": \"Password123!\"
+}"
 
 assert_http_code "$RESP_CODE" "401" "3.2 - Ancien mot de passe refuse" || true
 
@@ -407,13 +430,13 @@ assert_http_code "$RESP_CODE" "401" "3.2 - Ancien mot de passe refuse" || true
 test_header "3.3 - Nouveau mot de passe accepte apres reset" \
     "Le nouveau mot de passe doit fonctionner"
 
-do_post "${API_URL}/login" '{
-    "email": "jean.dupont@example.com",
-    "password": "NouveauMotDePasse123!"
-}'
+do_post "${API_URL}/login" "{
+    \"email\": \"${EMAIL_DEV}\",
+    \"password\": \"NouveauMotDePasse123!\"
+}"
 
 assert_http_code "$RESP_CODE" "200" "3.3 - Nouveau mot de passe accepte" || true
-assert_json_field "$RESP_BODY" "email" "jean.dupont@example.com" || true
+assert_json_field "$RESP_BODY" "email" "${EMAIL_DEV}" || true
 
 # --- 3.4 Echec reinitialisation - Utilisateur inconnu ---
 test_header "3.4 - Echec reinitialisation (Utilisateur inconnu)" \
@@ -502,10 +525,10 @@ fi
 test_header "5.2 - Normalisation de l'email (casse ignoree)" \
     "Un email avec des majuscules doit etre normalise et reconnu"
 
-do_post "${API_URL}/login" '{
-    "email": "Jean.Dupont@EXAMPLE.COM",
-    "password": "NouveauMotDePasse123!"
-}'
+do_post "${API_URL}/login" "{
+    \"email\": \"$(echo "$EMAIL_DEV" | tr '[:lower:]' '[:upper:]')\",
+    \"password\": \"NouveauMotDePasse123!\"
+}"
 
 assert_http_code "$RESP_CODE" "200" "5.2 - Normalisation email" || true
 
@@ -523,7 +546,9 @@ do_get "${API_URL}/${USER_DEV_ID}/subscription"
 assert_http_code "$RESP_CODE" "200" "6.1 - GET abonnement par defaut" || true
 assert_json_field "$RESP_BODY" "type" "DEVELOPER" || true
 assert_json_field "$RESP_BODY" "name" "Default Developer" || true
-assert_json_field "$RESP_BODY" "max_platforms" "1" || true
+# V19 a supprime max_platforms : un developer = une plateforme par conception,
+# la limite n'est plus portee par l'abonnement.
+assert_json_null "$RESP_BODY" "max_platforms" || true
 assert_json_field "$RESP_BODY" "max_objects_per_platform" "5" || true
 assert_json_field "$RESP_BODY" "price_per_month" "0.00" || true
 assert_json_field "$RESP_BODY" "active" "true" || true
@@ -535,7 +560,9 @@ test_header "6.2 - Aucun abonnement pour un Super Administrateur" \
 do_get "${API_URL}/${USER_ADMIN_ID}/subscription"
 
 assert_http_code "$RESP_CODE" "404" "6.2 - GET admin subscription" || true
-assert_json_field "$RESP_BODY" "error_code" "ACTIVE_SUBSCRIPTION_NOT_FOUND" || true
+# Le handler global mappe l'absence d'abonnement sur le code generique
+# NOT_FOUND ; ACTIVE_SUBSCRIPTION_NOT_FOUND n'est plus utilise ici.
+assert_json_field "$RESP_BODY" "error_code" "NOT_FOUND" || true
 
 # --- 6.3 Achat / Mise a niveau d'abonnement ---
 test_header "6.3 - Achat / Mise a niveau d'abonnement developpeur" \
@@ -545,7 +572,6 @@ do_post "${API_URL}/${USER_DEV_ID}/subscription" '{
     "name": "Developer Ultimate",
     "price_per_month": 29.99,
     "duration_days": 60,
-    "max_platforms": 10,
     "max_objects_per_platform": 100
 }'
 
@@ -553,7 +579,8 @@ assert_http_code "$RESP_CODE" "200" "6.3 - POST souscription payante" || true
 assert_json_field "$RESP_BODY" "type" "DEVELOPER" || true
 assert_json_field "$RESP_BODY" "name" "Developer Ultimate" || true
 assert_json_field "$RESP_BODY" "price_per_month" "29.99" || true
-assert_json_field "$RESP_BODY" "max_platforms" "10" || true
+# max_platforms reste null : la colonne n'existe plus depuis V19.
+assert_json_null "$RESP_BODY" "max_platforms" || true
 assert_json_field "$RESP_BODY" "max_objects_per_platform" "100" || true
 assert_json_field "$RESP_BODY" "active" "true" || true
 

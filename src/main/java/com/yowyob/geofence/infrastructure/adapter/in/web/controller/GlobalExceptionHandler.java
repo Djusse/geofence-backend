@@ -1,6 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
 
 import com.yowyob.geofence.domain.exception.AlertNotFoundException;
+import com.yowyob.geofence.domain.exception.ParameterLimitExceededException;
 import com.yowyob.geofence.domain.exception.InactiveAccountException;
 import com.yowyob.geofence.domain.exception.SuspendedAccountException;
 import com.yowyob.geofence.domain.exception.InvalidCredentialsException;
@@ -159,6 +160,19 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.CONFLICT, "INACTIVE_RESOURCE", exception.getMessage(), exchange);
+    }
+
+    /**
+     * Quota de parametres atteint pour un objet : violation de regle metier,
+     * donc 409 et non 500. Le client peut ainsi afficher un message d'upgrade
+     * d'abonnement au lieu d'une erreur serveur generique.
+     */
+    @ExceptionHandler(ParameterLimitExceededException.class)
+    public ResponseEntity<Object> handleParameterLimitExceeded(
+            ParameterLimitExceededException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "PARAMETER_LIMIT_EXCEEDED", exception.getMessage(), exchange);
     }
 
     @ExceptionHandler(AlertNotFoundException.class)

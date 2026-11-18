@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# Point d'entrée STABLE installé sur EC2 : /opt/geofence/bin/geofence-deploy
+#
+# Ne contient aucune logique de déploiement : il met à jour le clone ops puis
+# exécute le script versionné. Ainsi, faire évoluer deploy/deploy.sh ne
+# nécessite jamais de réinstaller ce fichier.
+#
+# `exec` est volontaire : bash lit le script APRÈS le checkout, ce qui évite
+# d'exécuter un fichier partiellement réécrit.
+#
+# IMPORTANT : ce wrapper s'exécute en ROOT (seule entrée sudoers autorisée).
+# deploy.sh a besoin de systemctl ; il abandonne lui-même les privilèges pour
+# les étapes de build via `runuser -u geofence`. Ne pas passer ce script en
+# `sudo -u geofence`, sinon `systemctl restart` échouerait.
+# ---------------------------------------------------------------------------
+set -Eeuo pipefail
+
+APP_ROOT="${GEOFENCE_APP_ROOT:-/opt/geofence}"
+REPO="${GEOFENCE_REPO_BACKEND:-$APP_ROOT/repos/geofence-backend}"
+OPS_REF="${GEOFENCE_OPS_REF:-main}"
+SERVICE_USER="${GEOFENCE_SERVICE_USER:-geofence}"
+
+[[ -d "$REPO/.git" ]] || { echo "dépôt ops introuvable : $REPO" >&2; exit 2; }
+
+runuser -u "$SERVICE_USER" -- git -C "$REPO" fetch --quiet --tags --prune origin \
+    || { echo "git fetch a échoué dans $REPO" >&2; exit 2; }
+runuser -u "$SERVICE_USER" -- git -C "$REPO" checkout --quiet --force --detach "origin/$OPS_REF" \
+    || { echo "checkout de origin/$OPS_REF impossible" >&2; exit 2; }
+
+exec bash "$REPO/deploy/deploy.sh" "$@"

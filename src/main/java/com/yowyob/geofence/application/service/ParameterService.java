@@ -1,6 +1,7 @@
 package com.yowyob.geofence.application.service;
 
 import com.yowyob.geofence.domain.exception.InactivePlatformObjectException;
+import com.yowyob.geofence.domain.exception.ParameterLimitExceededException;
 import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
 import com.yowyob.geofence.domain.exception.PlatformObjectNotFoundException;
 import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
@@ -212,7 +213,10 @@ public class ParameterService implements ManageParameterUseCase {
 
         long current_count = parameter_persistence_port.countByObjectId(object_id);
         if (current_count >= max_parameters) {
-            throw new IllegalStateException(
+            // Exception metier dediee : mappee en 409 par le handler global.
+            // Un IllegalStateException generique produisait un 500 INTERNAL_ERROR,
+            // indiscernable d'un vrai incident serveur cote client.
+            throw new ParameterLimitExceededException(
                     "Parameter limit reached for object " + object_id
                     + " (limit: " + max_parameters + "). Upgrade your subscription to add more parameters."
             );

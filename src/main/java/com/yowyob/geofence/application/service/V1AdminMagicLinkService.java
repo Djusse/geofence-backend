@@ -13,6 +13,7 @@ import com.yowyob.geofence.infrastructure.adapter.out.persistence.repository.Adm
 import com.yowyob.geofence.infrastructure.adapter.out.security.JwtTokenProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -71,7 +72,13 @@ public class V1AdminMagicLinkService {
     private static final long PERMANENT_EXP_EPOCH = PERMANENT_EXPIRY.getEpochSecond();
 
     private final AdminLinkProperties props;
-    private final StringRedisTemplate redis;
+    /**
+     * Redis is an <em>optional</em> accelerator: PostgreSQL is the source of
+     * truth for nonces. Using an {@link ObjectProvider} keeps the application
+     * bootable when {@code geofence.cache.type=none} or when Redis is down,
+     * instead of failing at startup or on the first request.
+     */
+    private final ObjectProvider<StringRedisTemplate> redis_provider;
     private final UserPersistencePort users;
     private final JwtTokenProvider jwt_token_provider;
     private final AdminMagicLinkNonceJpaRepository nonce_repository;
@@ -80,13 +87,13 @@ public class V1AdminMagicLinkService {
 
     public V1AdminMagicLinkService(
             AdminLinkProperties props,
-            StringRedisTemplate redis,
+            ObjectProvider<StringRedisTemplate> redis_provider,
             UserPersistencePort users,
             JwtTokenProvider jwt_token_provider,
             AdminMagicLinkNonceJpaRepository nonce_repository
     ) {
         this.props = props;
-        this.redis = redis;
+        this.redis_provider = redis_provider;
         this.users = users;
         this.jwt_token_provider = jwt_token_provider;
         this.nonce_repository = nonce_repository;
@@ -234,9 +241,9 @@ public class V1AdminMagicLinkService {
         // ── 2. Bulk-revoke in PostgreSQL ──────────────────────────────────────
         int count = nonce_repository.revokeAll();
 
-        // ── 3. Remove from Redis ──────────────────────────────────────────────
+        // ── 3. Remove from Redis (best effort; PG is authoritative) ───────────
         for (AdminMagicLinkNonceEntity entity : active) {
-            redis.delete(NONCE_KEY_PREFIX + entity.getNonce());
+            redisDelete(NONCE_KEY_PREFIX + entity.getNonce());
         }
 
         LOG.info("Revoked {} admin magic-link nonce(s) from PostgreSQL + Redis", count);
@@ -262,8 +269,8 @@ public class V1AdminMagicLinkService {
             return resolvePermanentNonce(nonce, expectedUserId, ip);
         }
 
-        // ── Fast path: Redis ──────────────────────────────────────────────────
-        String cached = redis.opsForValue().get(NONCE_KEY_PREFIX + nonce);
+        // ── Fast path: Redis (skipped when unavailable) ───────────────────────
+        String cached = redisGet(NONCE_KEY_PREFIX + nonce);
         if (cached != null) {
             return cached;
         }
@@ -308,7 +315,7 @@ public class V1AdminMagicLinkService {
     private String resolvePermanentNonce(String nonce, UUID expectedUserId, String ip) {
         String expected = expectedUserId.toString();
 
-        String cached = redis.opsForValue().get(NONCE_KEY_PREFIX + nonce);
+        String cached = redisGet(NONCE_KEY_PREFIX + nonce);
         if (expected.equals(cached)) {
             return expected;
         }
@@ -350,15 +357,63 @@ public class V1AdminMagicLinkService {
      * If sliding, TTL is reset to {@code ttlMinutes}.
      */
     private void warmRedisCache(String nonce, String user_id, boolean permanent) {
-        if (permanent) {
-            // No TTL: Redis key lives forever (or until explicit DEL)
-            redis.opsForValue().set(NONCE_KEY_PREFIX + nonce, user_id);
-        } else {
-            redis.opsForValue().set(
-                    NONCE_KEY_PREFIX + nonce,
-                    user_id,
-                    Duration.ofMinutes(props.getTtlMinutes())
-            );
+        StringRedisTemplate redis = redis();
+        if (redis == null) {
+            return;
+        }
+        try {
+            if (permanent) {
+                // No TTL: Redis key lives forever (or until explicit DEL)
+                redis.opsForValue().set(NONCE_KEY_PREFIX + nonce, user_id);
+            } else {
+                redis.opsForValue().set(
+                        NONCE_KEY_PREFIX + nonce,
+                        user_id,
+                        Duration.ofMinutes(props.getTtlMinutes())
+                );
+            }
+        } catch (RuntimeException e) {
+            // Cache write failures must never break authentication.
+            LOG.warn("Redis cache write failed (nonce warm-up ignored): {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Returns the Redis template when available, otherwise {@code null}.
+     */
+    private StringRedisTemplate redis() {
+        return redis_provider.getIfAvailable();
+    }
+
+    /**
+     * Best-effort cache read. Returns {@code null} on miss <em>or</em> failure,
+     * which always falls back to the PostgreSQL lookup.
+     */
+    private String redisGet(String key) {
+        StringRedisTemplate redis = redis();
+        if (redis == null) {
+            return null;
+        }
+        try {
+            return redis.opsForValue().get(key);
+        } catch (RuntimeException e) {
+            LOG.warn("Redis cache read failed, falling back to PostgreSQL: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Best-effort cache invalidation.
+     */
+    private void redisDelete(String key) {
+        StringRedisTemplate redis = redis();
+        if (redis == null) {
+            return;
+        }
+        try {
+            redis.delete(key);
+        } catch (RuntimeException e) {
+            LOG.warn("Redis cache delete failed (ignored): {}", e.getMessage());
         }
     }
 

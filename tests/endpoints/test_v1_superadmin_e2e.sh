@@ -383,10 +383,10 @@ do_post "${V1}/admin/plans" "{
   \"limites\": {
     \"maxObjets\": 5,
     \"maxParametresParObjet\": 3,
-    \"maxAppareilsParObjet\": 2,
-    \"retentionDonneesJours\": 30,
+    \"maxAppareils\": 2,
+    \"retentionDonneeJours\": 30,
     \"maxAlertesParJour\": 50,
-    \"limiteRequetesApiParMinute\": 60
+    \"limiteTauxApiParMinute\": 60
   },
   \"fonctionnalites\": [\"Test\"],
   \"estActif\": true,
@@ -408,10 +408,10 @@ do_put "${V1}/admin/plans/${CUSTOM_PLAN_ID}" "{
   \"limites\": {
     \"maxObjets\": 5,
     \"maxParametresParObjet\": 3,
-    \"maxAppareilsParObjet\": 2,
-    \"retentionDonneesJours\": 30,
+    \"maxAppareils\": 2,
+    \"retentionDonneeJours\": 30,
     \"maxAlertesParJour\": 50,
-    \"limiteRequetesApiParMinute\": 60
+    \"limiteTauxApiParMinute\": 60
   },
   \"fonctionnalites\": [\"Test\"],
   \"estActif\": true,

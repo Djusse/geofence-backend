@@ -18,10 +18,17 @@ import java.util.List;
 @Configuration
 public class WebCorsConfig {
 
+    /**
+     * CORS filter.
+     *
+     * <p>Only explicit origins are accepted: a wildcard must never be combined
+     * with {@code allowCredentials(true)}. In production set
+     * {@code GEOFENCE_CORS_ALLOWED_ORIGINS} to the public frontend origin.
+     */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     CorsWebFilter corsWebFilter(
-            @Value("${geofence.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://172.23.217.138:3000,http://172.23.217.138:8080,http://172.23.217.138,*}") String allowedOrigins
+            @Value("${geofence.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000}") String allowedOrigins
     ) {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOriginPatterns(parseOrigins(allowedOrigins));
