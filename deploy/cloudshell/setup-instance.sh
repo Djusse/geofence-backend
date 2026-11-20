@@ -44,6 +44,9 @@ REPO_FRONTEND="$APP_ROOT/repos/geofence-frontend"
 REPO_BACKEND_URL="${GEOFENCE_REPO_BACKEND_URL:-https://github.com/Djusse/geofence-backend.git}"
 REPO_FRONTEND_URL="${GEOFENCE_REPO_FRONTEND_URL:-https://github.com/Djusse/geofence-frontend.git}"
 REPO_TOKEN="${GEOFENCE_REPO_TOKEN:-}"
+# GEOFENCE_SKIP_GIT=1 : ne touche pas aux dépôts (utile quand le clone est déjà
+# à jour et que le dépôt privé n'est pas accessible sans token).
+SKIP_GIT="${GEOFENCE_SKIP_GIT:-0}"
 
 log() { printf '%s [setup] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 ok()  { log "OK   $*"; }
@@ -120,19 +123,32 @@ ok "arborescence prête"
 log "3/8 clone / mise à jour des dépôts..."
 
 clone_or_update() {
-    local url="$1" dir="$2" ref="$3" name="$4" clone_url="$url"
+    # ATTENTION : ne pas écrire `local ... clone_url="$url"` dans la même
+    # déclaration. bash évalue TOUTES les expansions avant d'assigner les
+    # variables : `$url` y est encore indéfini, et `set -u` interrompt le
+    # script (« url: unbound variable »).
+    local url="$1" dir="$2" ref="$3" name="$4"
+    local clone_url="$url"
     if [[ -n "$REPO_TOKEN" ]]; then
         clone_url="https://${REPO_TOKEN}@${url#https://}"
     fi
     if [[ -d "$dir/.git" ]]; then
+        if (( SKIP_GIT )); then
+            ok "     $name : mise à jour Git ignorée (GEOFENCE_SKIP_GIT=1)"
+            return 0
+        fi
         # Le token éventuellement présent est retiré après chaque opération.
         runuser -u "$SERVICE_USER" -- git -C "$dir" remote set-url origin "$clone_url" 2>/dev/null || true
         if runuser -u "$SERVICE_USER" -- git -C "$dir" fetch --quiet --prune --tags origin; then
             # `fetch` ne modifie PAS l'arbre de travail : sans cette remise à
             # niveau, `install` copierait les binaires de l'ancien clone (c'est
             # exactement ce qui a laissé un geofence-deploy obsolète sur place).
+            # Toutes les commandes git tournent en tant que propriétaire du
+            # dépôt : en root, git refuse l'arbre (« dubious ownership »).
             if runuser -u "$SERVICE_USER" -- git -C "$dir" reset --hard --quiet "origin/$ref"; then
-                ok "     $name : mis à jour sur origin/$ref ($(git -C "$dir" rev-parse --short HEAD))"
+                local sha
+                sha="$(runuser -u "$SERVICE_USER" -- git -C "$dir" rev-parse --short HEAD 2>/dev/null || echo '?')"
+                ok "     $name : mis à jour sur origin/$ref ($sha)"
             else
                 warn "     $name : reset vers origin/$ref impossible (ref absente ?)"
             fi
@@ -141,7 +157,7 @@ clone_or_update() {
         fi
     else
         if runuser -u "$SERVICE_USER" -- git clone --quiet --branch "$ref" "$clone_url" "$dir"; then
-            ok "     $name : clone OK"
+            ok "     $name : clone OK ($(runuser -u "$SERVICE_USER" -- git -C "$dir" rev-parse --short HEAD 2>/dev/null || echo '?'))"
         else
             die "clone de $name impossible ($url, ref $ref)"
         fi
