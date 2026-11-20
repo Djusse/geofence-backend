@@ -18,14 +18,29 @@ set -Eeuo pipefail
 
 APP_ROOT="${GEOFENCE_APP_ROOT:-/opt/geofence}"
 REPO="${GEOFENCE_REPO_BACKEND:-$APP_ROOT/repos/geofence-backend}"
-OPS_REF="${GEOFENCE_OPS_REF:-main}"
+OPS_REF="${GEOFENCE_OPS_REF:-feat/deploiement-ec2-plateforme}"
 SERVICE_USER="${GEOFENCE_SERVICE_USER:-geofence}"
 
 [[ -d "$REPO/.git" ]] || { echo "dépôt ops introuvable : $REPO" >&2; exit 2; }
 
 runuser -u "$SERVICE_USER" -- git -C "$REPO" fetch --quiet --tags --prune origin \
     || { echo "git fetch a échoué dans $REPO" >&2; exit 2; }
+
 runuser -u "$SERVICE_USER" -- git -C "$REPO" checkout --quiet --force --detach "origin/$OPS_REF" \
     || { echo "checkout de origin/$OPS_REF impossible" >&2; exit 2; }
+
+# Garde-fou explicite : sur certaines branches (ex. `main` historique), le
+# dossier deploy/ n'existe pas. Sans ce message, l'échec se présente comme
+# « bash: .../deploy.sh: No such file or directory » (exit 127), très opaque.
+if [[ ! -f "$REPO/deploy/deploy.sh" ]]; then
+    {
+        echo "deploy/deploy.sh introuvable sur origin/$OPS_REF"
+        echo "  La branche '$OPS_REF' ne porte pas le code de déploiement."
+        echo "  Correctif : GEOFENCE_OPS_REF=<branche-avec-deploy> $0 $*"
+        echo "  Branches distantes disponibles :"
+        git -C "$REPO" branch -r --no-color 2>/dev/null | sed 's/^/    /'
+    } >&2
+    exit 2
+fi
 
 exec bash "$REPO/deploy/deploy.sh" "$@"

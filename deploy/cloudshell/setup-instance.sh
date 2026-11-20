@@ -210,9 +210,22 @@ log "6/8 configuration /etc/geofence..."
 
 PUBLIC_HOST="${GEOFENCE_PUBLIC_HOST:-}"
 if [[ -z "$PUBLIC_HOST" ]]; then
-    PUBLIC_HOST="$(curl -fsS --max-time 3 http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || true)"
+    # L'instance est provisionnée avec HttpTokens=required : IMDSv1 (GET direct)
+    # est refusé. Il faut d'abord obtenir un jeton de session (IMDSv2).
+    IMDS_TOKEN="$(curl -fsS --max-time 3 -X PUT \
+        -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' \
+        http://169.254.169.254/latest/api/token 2>/dev/null || true)"
+    if [[ -n "$IMDS_TOKEN" ]]; then
+        PUBLIC_HOST="$(curl -fsS --max-time 3 \
+            -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" \
+            http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || true)"
+    fi
 fi
-[[ -n "$PUBLIC_HOST" ]] || PUBLIC_HOST="_"
+if [[ -z "$PUBLIC_HOST" ]]; then
+    # Dernier recours : IP locale de l'interface principale
+    PUBLIC_HOST="$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1)"
+fi
+[[ -n "$PUBLIC_HOST" ]] || die "impossible de déterminer l'hôte public (utiliser GEOFENCE_PUBLIC_HOST)" 2
 log "     hôte public : $PUBLIC_HOST"
 
 API_ENV="$ETC_ROOT/api.env"
