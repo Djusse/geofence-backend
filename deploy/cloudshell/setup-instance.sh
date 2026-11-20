@@ -221,6 +221,24 @@ if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB
     ok "rôle PostgreSQL '$DB_USER' créé"
 fi
 
+# Le mot de passe est resynchronisé avec celui de api.env À CHAQUE exécution.
+# Nécessaire quand api.env préexiste (généré lors d'un passage antérieur) :
+# sans cela le rôle garde un mot de passe différent et psql renvoie
+# « password authentication failed » au démarrage de l'API.
+sync_db_password() {
+    local env_file="$ETC_ROOT/api.env" pass
+    [[ -r "$env_file" ]] || return 0
+    pass="$(grep -E '^GEOFENCE_DB_PASSWORD=' "$env_file" | head -1 | cut -d= -f2-)"
+    [[ -n "$pass" ]] || return 0
+    runuser -u postgres -- psql -c "ALTER ROLE $DB_USER WITH PASSWORD '$pass'" >/dev/null
+    if PGPASSWORD="$pass" psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" \
+            -tAc 'SELECT 1' >/dev/null 2>&1; then
+        ok "mot de passe PostgreSQL synchronisé avec api.env"
+    else
+        warn "mot de passe PostgreSQL non validé (vérifier pg_hba.conf)"
+    fi
+}
+
 if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1; then
     runuser -u postgres -- createdb -O "$DB_USER" "$DB_NAME"
     ok "base '$DB_NAME' créée"
@@ -304,12 +322,13 @@ EOF
     chown root:"$SERVICE_USER" "$API_ENV"
     chmod 640 "$API_ENV"
 
-    # Appliquer le mot de passe au rôle PostgreSQL
-    runuser -u postgres -- psql -c "ALTER ROLE $DB_USER WITH PASSWORD '$DB_PASS'" >/dev/null
-    ok "api.env créé (secrets générés, mot de passe appliqué en base)"
+    ok "api.env créé (secrets générés)"
 else
     ok "api.env déjà présent (inchangé)"
 fi
+
+# Dans les deux cas, on aligne le rôle PostgreSQL sur le mot de passe du fichier.
+sync_db_password
 
 DEPLOY_ENV="$ETC_ROOT/deploy.env"
 if [[ ! -f "$DEPLOY_ENV" ]]; then
