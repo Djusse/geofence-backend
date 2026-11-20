@@ -128,7 +128,14 @@ clone_or_update() {
         # Le token éventuellement présent est retiré après chaque opération.
         runuser -u "$SERVICE_USER" -- git -C "$dir" remote set-url origin "$clone_url" 2>/dev/null || true
         if runuser -u "$SERVICE_USER" -- git -C "$dir" fetch --quiet --prune --tags origin; then
-            ok "     $name : fetch OK"
+            # `fetch` ne modifie PAS l'arbre de travail : sans cette remise à
+            # niveau, `install` copierait les binaires de l'ancien clone (c'est
+            # exactement ce qui a laissé un geofence-deploy obsolète sur place).
+            if runuser -u "$SERVICE_USER" -- git -C "$dir" reset --hard --quiet "origin/$ref"; then
+                ok "     $name : mis à jour sur origin/$ref ($(git -C "$dir" rev-parse --short HEAD))"
+            else
+                warn "     $name : reset vers origin/$ref impossible (ref absente ?)"
+            fi
         else
             warn "     $name : fetch impossible (dépôt privé sans credential ?)"
         fi
