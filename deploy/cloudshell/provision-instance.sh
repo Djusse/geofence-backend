@@ -310,17 +310,33 @@ log "📝 Préparation du script d'initialisation..."
 
 cat > /tmp/user-data.sh <<'USERDATA'
 #!/bin/bash
-set -e
+# Log complet du provisionnement (utile pour le debug via SSM)
+exec > >(tee -a /var/log/geofence-provision.log) 2>&1
+set -Eeuo pipefail
 
 # Mise à jour du système
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
 
 # Installation des dépendances de base
+# NOTE : Ubuntu 24.04 (Noble) ne propose pas postgresql-14 : on utilise
+# postgresql-16. Si l'instance tourne sur une autre version d'Ubuntu,
+# on détecte automatiquement le paquet disponible.
+PG_PACKAGE="postgresql-16"
+if ! apt-cache show "$PG_PACKAGE" >/dev/null 2>&1; then
+    for candidate in postgresql-17 postgresql-15 postgresql-14; do
+        if apt-cache show "$candidate" >/dev/null 2>&1; then
+            PG_PACKAGE="$candidate"
+            break
+        fi
+    done
+fi
+echo ">>> Provisionnement : paquet PostgreSQL sélectionné = $PG_PACKAGE"
+
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    curl wget git unzip \
+    curl wget git unzip openssl \
     openjdk-21-jdk \
-    postgresql-14 postgresql-contrib \
+    "$PG_PACKAGE" postgresql-contrib \
     nginx \
     ca-certificates gnupg
 
@@ -351,16 +367,82 @@ chown -R geofence:geofence /var/log/geofence
 chown root:geofence /etc/geofence
 chmod 750 /etc/geofence
 
+# ---------------------------------------------------------------------------
+# Dépôt ops + binaires installés dans /opt/geofence/bin
+# Le dépôt peut être privé : GEOFENCE_REPO_TOKEN (PAT GitHub) est injecté
+# au moment du lancement via la variable GEOFENCE_REPO_TOKEN du user-data
+# finalisé par le script de provisionnement.
+# ---------------------------------------------------------------------------
+REPO_URL="${GEOFENCE_REPO_URL:-https://github.com/Djusse/geofence-backend.git}"
+REPO_REF="${GEOFENCE_REPO_REF:-feat/deploiement-ec2-plateforme}"
+TOKEN_FILE="/etc/geofence/.repo-token"
+
+if [[ -n "${GEOFENCE_REPO_TOKEN:-}" ]]; then
+    CLONE_URL="https://${GEOFENCE_REPO_TOKEN}@${REPO_URL#https://}"
+else
+    CLONE_URL="$REPO_URL"
+fi
+
+if [[ ! -d /opt/geofence/repos/geofence-backend/.git ]]; then
+    echo ">>> Clonage du dépôt ops ($REPO_URL, ref $REPO_REF)..."
+    runuser -u geofence -- git clone --branch "$REPO_REF" \
+        "$CLONE_URL" /opt/geofence/repos/geofence-backend \
+        || echo ">>> WARN: clonage échoué (dépôt privé sans token ?). À faire manuellement."
+fi
+
+# Retirer le token de l'URL distante (il reste dans .git/config sinon)
+if [[ -d /opt/geofence/repos/geofence-backend/.git && -n "${GEOFENCE_REPO_TOKEN:-}" ]]; then
+    git -C /opt/geofence/repos/geofence-backend remote set-url origin "$REPO_URL"
+fi
+
+# Installer les binaires depuis le dépôt cloné
+if [[ -f /opt/geofence/repos/geofence-backend/deploy/bin/geofence-deploy ]]; then
+    install -o root -g geofence -m 750 \
+        /opt/geofence/repos/geofence-backend/deploy/bin/geofence-deploy \
+        /opt/geofence/bin/geofence-deploy
+    install -o root -g geofence -m 750 \
+        /opt/geofence/repos/geofence-backend/deploy/bin/geofence-init-env \
+        /opt/geofence/bin/geofence-init-env
+    echo ">>> Binaires installés dans /opt/geofence/bin/"
+else
+    echo ">>> WARN: binaires absents du dépôt cloné (installation manuelle requise)"
+fi
+
 # Marquer l'initialisation comme terminée
 touch /var/lib/geofence/.provisioned
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /var/lib/geofence/.provisioned
 
-# SSM Agent est déjà installé sur Ubuntu 24.04 AMI
-systemctl enable amazon-ssm-agent
-systemctl restart amazon-ssm-agent
+# SSM Agent : sur Ubuntu 24.04 il est fourni via snap (amazon-ssm-agent.snap).
+# On gère les deux cas : service systemd classique OU snap.
+if systemctl list-unit-files | grep -q '^amazon-ssm-agent.service'; then
+    systemctl enable amazon-ssm-agent
+    systemctl restart amazon-ssm-agent
+elif snap list amazon-ssm-agent >/dev/null 2>&1; then
+    snap restart amazon-ssm-agent || true
+    echo ">>> SSM Agent géré via snap (pas d'unité systemd classique)"
+else
+    # Dernier recours : installation via snap
+    snap install amazon-ssm-agent --classic || echo ">>> WARN: installation SSM Agent échouée"
+    snap restart amazon-ssm-agent || true
+fi
 
-echo "✅ Provisionnement terminé"
+echo ">>> Provisionnement terminé"
 USERDATA
+
+# ---------------------------------------------------------------------------
+# Finalisation du user-data : injection du token GitHub (dépôt privé)
+# Le token est passé via la variable d'environnement GEOFENCE_REPO_TOKEN
+# (facultatif si le dépôt est public).
+# ---------------------------------------------------------------------------
+log "📝 Finalisation du user-data..."
+
+REPO_TOKEN="${GEOFENCE_REPO_TOKEN:-}"
+if [[ -n "$REPO_TOKEN" ]]; then
+    echo "export GEOFENCE_REPO_TOKEN=\"$REPO_TOKEN\"" >> /tmp/user-data.sh
+    log "🔑 Token GitHub injecté dans le user-data (clonage du dépôt privé)"
+else
+    log "ℹ️  Pas de GEOFENCE_REPO_TOKEN : le clonage ne réussira que si le dépôt est public"
+fi
 
 # ---------------------------------------------------------------------------
 # Lancement de l'instance
