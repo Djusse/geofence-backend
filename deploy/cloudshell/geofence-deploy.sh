@@ -118,30 +118,57 @@ CMD_ID="$(aws ssm send-command \
     --query 'Command.CommandId' --output text)"
 
 echo "📤 Commande SSM envoyée : $CMD_ID"
-echo "⏳ Attente de l'exécution..."
+echo "⏳ Attente de l'exécution (le premier build prend 10-20 min)..."
 echo ""
 
+# NOTE : ne JAMAIS utiliser ((DOTS++)) ici. Sous `set -e`, quand DOTS vaut 0,
+# l'expression arithmétique renvoie le statut 1 (valeur 0 = faux) et le script
+# s'arrête silencieusement après avoir affiché un seul point.
 STATUS="Pending"
 DOTS=0
+START_TS=$SECONDS
+LAST_LOG_LINES=0
 while :; do
     STATUS="$(aws ssm get-command-invocation --command-id "$CMD_ID" \
         --instance-id "$GEOFENCE_INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)"
     case "$STATUS" in
-        Pending|InProgress|Delayed) 
+        Pending|InProgress|Delayed)
             printf "."
-            ((DOTS++))
-            if [[ $DOTS -ge 50 ]]; then
+            DOTS=$((DOTS + 1))
+            if [[ $DOTS -ge 60 ]]; then
                 echo ""
                 DOTS=0
+                printf '   … %ds écoulées\n' "$((SECONDS - START_TS))"
             fi
-            sleep "$POLL_SECONDS" 
+
+            # Relais périodique de la sortie distante : sans cela, l'utilisateur
+            # ne voit rien pendant 20 minutes (SSM ne remonte le stdout qu'à la fin).
+            if (( ${GEOFENCE_LIVE_LOG:-1} )); then
+                CURRENT_LINES=$(aws ssm get-command-invocation --command-id "$CMD_ID" \
+                    --instance-id "$GEOFENCE_INSTANCE_ID" \
+                    --query 'length(StandardOutputContent)' --output text 2>/dev/null || echo 0)
+                if [[ "$CURRENT_LINES" =~ ^[0-9]+$ ]] && (( CURRENT_LINES > LAST_LOG_LINES )); then
+                    echo ""
+                    printf '   ── progression (release/build) ──\n'
+                    aws ssm get-command-invocation --command-id "$CMD_ID" \
+                        --instance-id "$GEOFENCE_INSTANCE_ID" \
+                        --query StandardOutputContent --output text 2>/dev/null \
+                        | tail -n 5 | sed 's/^/   /'
+                    LAST_LOG_LINES=$CURRENT_LINES
+                    echo ""
+                fi
+            fi
+
+            sleep "$POLL_SECONDS"
             ;;
-        *) 
+        *)
             [[ $DOTS -gt 0 ]] && echo ""
-            break 
+            break
             ;;
     esac
 done
+
+printf '   ⏱  durée totale : %ds\n' "$((SECONDS - START_TS))"
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
