@@ -1,9 +1,39 @@
-# Référence des endpoints — Geofence API
+# Référence des endpoints — Geofence API (façade historique `/api`)
 
-Base : `http://localhost:8080`. Tous les corps JSON utilisent le **snake_case**.
+> ⚠️ **Ce document décrit la façade historique `/api`, pas le contrat public.**
+>
+> | Surface | Préfixe | Statut | Documentation de référence |
+> |---|---|---|---|
+> | Façade publique `/v1` | `/v1/**` | **Contrat d'intégration B2B** — stable, destiné aux plateformes tierces | Page `/documentation-api` (export OpenAPI 3.1 + Markdown) |
+> | Façade historique | `/api/**` | Interne / compatibilité — **ne pas utiliser** pour une nouvelle intégration | Ce fichier |
+>
+> Les deux surfaces ne partagent **ni les mêmes chemins, ni les mêmes corps, ni la même
+> enveloppe d'erreur**. Points de divergence à connaître avant de migrer :
+>
+> - **Authentification** — `/v1` accepte un JWT utilisateur (`Authorization: Bearer <jwt>`),
+>   une **clé plateforme** (`X-Platform-Api-Key: gf_org_…` ou `Authorization: Bearer gf_org_…`)
+>   et une **clé dispositif** (`X-Api-Key: dev_…` ou `?apiKey=dev_…`). La façade `/api` ne
+>   connaît que le JWT utilisateur.
+> - **Nommage des champs** — `/v1` est en **camelCase** (`parametreId`, `plageDate`,
+>   `derniereValeur`, `estLue`, `timestamp`) ; `/api` est en **snake_case** (`parameter_id`,
+>   `external_identifier`, …). Un corps `/v1` envoyé à `/api` échoue en `400` sans explication
+>   exploitable, et inversement.
+> - **Enveloppe d'erreur** — `/v1` renvoie `{ "message", "code", "statut", "details" }` ;
+>   `/api` renvoie `ErrorResponse { "error_code", "message", "timestamp", "path" }`.
+> - **Pagination** — `/v1` utilise `page` (**1-based**, défaut `1`) + `limite` et renvoie
+>   `{ elements, total, page, limite, totalPages, aSuivant, aPrecedent }` ; `/api` utilise
+>   `page` (**0-based**, défaut `0`) + `size` (défaut `20`). Réutiliser un `page` 0-based sur
+>   `/v1` renvoie donc silencieusement la 1re page au lieu de la 1re page *suivante*.
+> - **Instanciation B2B** (`POST /v1/instances`), **templates** (`/v1/plateforme/templates`),
+>   **clés API** (`/v1/plateforme/cles-api`), **export** (`/v1/export/mesures`) et
+>   **rapports** (`/v1/rapports/**`) **n'existent que sur `/v1`**.
+>
+> Les sections qui suivent sont conservées pour la maintenance interne de la façade `/api`.
+
+Base : `http://localhost:8080`. Tous les corps JSON de la façade `/api` utilisent le **snake_case**.
 Documentation interactive : `/swagger-ui.html` — schéma OpenAPI : `/v3/api-docs`.
 
-Conventions :
+Conventions (façade `/api` uniquement) :
 - Les identifiants de chemin sont des UUID.
 - Les erreurs renvoient un corps `ErrorResponse` : `{ "error_code", "message", "timestamp", "path" }`.
 - Codes d'erreur fréquents : `400 BAD_REQUEST` (validation), `404 *_NOT_FOUND`,
