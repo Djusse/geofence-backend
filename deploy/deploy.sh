@@ -229,6 +229,10 @@ preflight() {
     fi
 
     install -d "$RELEASES" "$M2_CACHE" 2>/dev/null || die 2 "répertoires non inscriptibles: $RELEASES"
+    # $M2_CACHE est créé ici par root mais alimenté par Maven exécuté en tant
+    # qu'utilisateur de service (as_service) : sans ce chown, le premier build
+    # ne peut pas écrire le dépôt local.
+    chown -R "$SERVICE_USER":"$SERVICE_USER" "$M2_CACHE" 2>/dev/null || true
     local free_mb
     free_mb="$(df -Pm "$APP_ROOT" | awk 'NR==2 {print $4}')"
     (( free_mb >= MIN_FREE_MB )) \
@@ -502,6 +506,13 @@ do_deploy() {
         || die 3 "extraction backend échouée"
     git -C "$REPO_FRONTEND" archive "$FRONTEND_SHA" | tar -x -C "$RELEASE_DIR/frontend" \
         || die 3 "extraction frontend échouée"
+
+    # L'extraction tourne en root : la release doit appartenir à l'utilisateur de
+    # service AVANT les builds, sinon Maven et npm (exécutés via as_service) ne
+    # peuvent créer ni target/classes ni node_modules/.next
+    # (« Cannot create resource output directory »).
+    chown -R "$SERVICE_USER":"$SERVICE_USER" "$RELEASE_DIR" \
+        || die 3 "chown de la release échoué"
 
     build_backend
     build_frontend
