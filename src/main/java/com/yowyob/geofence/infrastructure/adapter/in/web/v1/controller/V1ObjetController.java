@@ -2,6 +2,7 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.domain.model.Device;
+import com.yowyob.geofence.domain.model.DeviceType;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformObject;
@@ -127,8 +128,12 @@ public class V1ObjetController {
             PlatformObject object = manage_platform_object_use_case.registerObject(
                     platform_id, nom, UUID.randomUUID(), description, type
             );
+            // An object created from the V1 API is monitored through the mobile
+            // application, hence a `mobile_app` device paired by QR code. The
+            // interval is not supplied by this endpoint: the documented default
+            // applies and is carried by the QR payload (L6).
             Device device = manage_device_use_case.registerDevice(
-                    platform_id, object.id(), "Dispositif — " + nom
+                    platform_id, object.id(), "Dispositif — " + nom, DeviceType.MOBILE_APP, null
             );
             ObjetSurveilleV1 response = V1Mapper.toObjet(
                     object,

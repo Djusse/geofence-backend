@@ -178,6 +178,12 @@ public class V1AuthenticationWebFilter implements WebFilter {
         if ("DELETE".equals(method) && path.equals("/v1/admin/magic-link")) {
             return true;
         }
+        // L8 : the pairing token IS the capability. The mobile app has no
+        // credentials before pairing, so this route must stay anonymous. The
+        // token is 32 random bytes, always expires and is revocable.
+        if ("GET".equals(method) && path.matches("/v1/config-mobile/[A-Za-z0-9_-]+")) {
+            return true;
+        }
         if ("POST".equals(method) && path.matches("/v1/mesures/[0-9a-fA-F-]{36}")) {
             return true;
         }

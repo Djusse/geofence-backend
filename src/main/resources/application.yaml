@@ -63,8 +63,25 @@ geofence:
     refresh-grace-hours: 24
   super-admin:
     max-active: 1
+  mobile-config:
+    # Absolute base URL of THIS API (not the web frontend): it is embedded in
+    # every pairing QR code, so the phone must be able to reach it. Empty means
+    # relative URLs, in which case the caller supplies its own API base.
+    # In production: GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL=https://api.your-domain.tld
+    public-base-url: ${GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL:http://localhost:8080}
+    path: /v1/config-mobile
+    # Lifetime applied when the console mints a token without an explicit one.
+    default-validity-days: 30
+    # Older tokens are revoked on each mint, so a device cannot accumulate an
+    # unbounded set of usable pairing links.
+    max-active-tokens-per-device: 5
   ingestion:
     geospatial-min-distance-meters: 10
+    # Absolute base URL of the measurement ingestion endpoint (including the
+    # /mesures segment). It is embedded in every mobile QR payload, so it must
+    # point to the instance that actually receives measurements. In production:
+    # GEOFENCE_INGESTION_BASE_URL=https://api.your-domain.tld/v1/mesures
+    base-url: ${GEOFENCE_INGESTION_BASE_URL:http://localhost:8080/v1/mesures}
   images:
     storage-root: ${GEOFENCE_IMAGE_STORAGE_ROOT:./data/object-images}
     url-path-prefix: /media/object-images

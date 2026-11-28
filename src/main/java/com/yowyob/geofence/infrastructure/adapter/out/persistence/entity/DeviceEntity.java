@@ -31,6 +31,14 @@ public class DeviceEntity {
     @Column(name = "api_key")
     private String apiKey;
 
+    /** Kind of device (`mobile_app` / `hardware_sensor`), see V21 migration. */
+    @Column(name = "device_type", nullable = false)
+    private String deviceType = "mobile_app";
+
+    /** Interval between two batches in seconds, see V22 migration (L6). */
+    @Column(name = "transmission_interval_seconds", nullable = false)
+    private int transmissionIntervalSeconds = 30;
+
     @Column(name = "active", nullable = false)
     private boolean active;
 
@@ -43,6 +51,10 @@ public class DeviceEntity {
     public DeviceEntity() {
     }
 
+    /**
+     * Legacy-friendly constructor: an entity built without an explicit kind is a
+     * {@code mobile_app} device (same default as the V21 column default).
+     */
     public DeviceEntity(
             UUID id,
             UUID objectId,
@@ -52,10 +64,39 @@ public class DeviceEntity {
             Instant createdAt,
             Instant updatedAt
     ) {
+        this(id, objectId, name, apiKey, "mobile_app", active, createdAt, updatedAt);
+    }
+
+    public DeviceEntity(
+            UUID id,
+            UUID objectId,
+            String name,
+            String apiKey,
+            String deviceType,
+            boolean active,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, objectId, name, apiKey, deviceType, 30, active, createdAt, updatedAt);
+    }
+
+    public DeviceEntity(
+            UUID id,
+            UUID objectId,
+            String name,
+            String apiKey,
+            String deviceType,
+            int transmissionIntervalSeconds,
+            boolean active,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
         this.id = id;
         this.objectId = objectId;
         this.name = name;
         this.apiKey = apiKey;
+        this.deviceType = deviceType == null ? "mobile_app" : deviceType;
+        this.transmissionIntervalSeconds = transmissionIntervalSeconds;
         this.active = active;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -91,6 +132,22 @@ public class DeviceEntity {
 
     public void setApiKey(String apiKey) {
         this.apiKey = apiKey;
+    }
+
+    public String getDeviceType() {
+        return deviceType;
+    }
+
+    public void setDeviceType(String deviceType) {
+        this.deviceType = deviceType;
+    }
+
+    public int getTransmissionIntervalSeconds() {
+        return transmissionIntervalSeconds;
+    }
+
+    public void setTransmissionIntervalSeconds(int transmissionIntervalSeconds) {
+        this.transmissionIntervalSeconds = transmissionIntervalSeconds;
     }
 
     public boolean isActive() {

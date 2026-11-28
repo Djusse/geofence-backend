@@ -22,6 +22,12 @@ public final class MobileQrConfigBuilder {
     public static final String SCHEMA = "geofence-mobile-config";
     public static final int VERSION = 1;
 
+    /** Device kind attached to every generated payload (décision A5). */
+    public static final String DEVICE_KIND_MOBILE_APP = "mobile_app";
+    public static final String DEVICE_KIND_HARDWARE_SENSOR = "hardware_sensor";
+    /** Kind of the device that may consume a mobile QR config (décision A8). */
+    public static final String MOBILE_QR_CONSUMER_KIND = DEVICE_KIND_MOBILE_APP;
+
     private static final Set<String> MOBILE_CATALOG_SENSOR_IDS = Set.of(
             "gps_position",
             "gps_vitesse",
@@ -72,13 +78,28 @@ public final class MobileQrConfigBuilder {
             new AliasRule("reseau_type", "CHAINE", List.of("reseau", "network", "connexion", "network_type"))
     );
 
+    /** Default interval emitted when a caller does not supply one, in seconds. */
+    public static final int DEFAULT_TRANSMISSION_INTERVAL_SECONDS = 30;
+
     public static Map<String, Object> build(
             UUID objectId,
             String objectName,
             String lienEnvoi,
             List<ParameterSource> parameters
     ) {
-        return build(objectId, objectName, lienEnvoi, parameters, Instant.now());
+        return build(objectId, objectName, lienEnvoi, parameters, MOBILE_QR_CONSUMER_KIND,
+                DEFAULT_TRANSMISSION_INTERVAL_SECONDS, Instant.now());
+    }
+
+    public static Map<String, Object> build(
+            UUID objectId,
+            String objectName,
+            String lienEnvoi,
+            List<ParameterSource> parameters,
+            String deviceKind
+    ) {
+        return build(objectId, objectName, lienEnvoi, parameters, deviceKind,
+                DEFAULT_TRANSMISSION_INTERVAL_SECONDS, Instant.now());
     }
 
     public static Map<String, Object> build(
@@ -88,7 +109,55 @@ public final class MobileQrConfigBuilder {
             List<ParameterSource> parameters,
             Instant generatedAt
     ) {
+        return build(objectId, objectName, lienEnvoi, parameters, MOBILE_QR_CONSUMER_KIND,
+                DEFAULT_TRANSMISSION_INTERVAL_SECONDS, generatedAt);
+    }
+
+    public static Map<String, Object> build(
+            UUID objectId,
+            String objectName,
+            String lienEnvoi,
+            List<ParameterSource> parameters,
+            String deviceKind,
+            Instant generatedAt
+    ) {
+        return build(objectId, objectName, lienEnvoi, parameters, deviceKind,
+                DEFAULT_TRANSMISSION_INTERVAL_SECONDS, generatedAt);
+    }
+
+    /**
+     * Builds the QR payload with the device transmission interval (L6).
+     *
+     * <p>The interval is mandatory in the payload: without it the mobile app
+     * silently keeps its local frequency, so the operator's intent is lost.
+     * A non-positive or absent value falls back on
+     * {@link #DEFAULT_TRANSMISSION_INTERVAL_SECONDS}.</p>
+     */
+    public static Map<String, Object> build(
+            UUID objectId,
+            String objectName,
+            String lienEnvoi,
+            List<ParameterSource> parameters,
+            String deviceKind,
+            int transmissionIntervalSeconds
+    ) {
+        return build(objectId, objectName, lienEnvoi, parameters, deviceKind,
+                transmissionIntervalSeconds, Instant.now());
+    }
+
+    public static Map<String, Object> build(
+            UUID objectId,
+            String objectName,
+            String lienEnvoi,
+            List<ParameterSource> parameters,
+            String deviceKind,
+            int transmissionIntervalSeconds,
+            Instant generatedAt
+    ) {
         MobileQrResolution resolution = resolveMappings(parameters);
+        String resolvedDeviceKind = deviceKind == null || deviceKind.isBlank()
+                ? MOBILE_QR_CONSUMER_KIND
+                : deviceKind.trim();
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("v", VERSION);
@@ -99,7 +168,23 @@ public final class MobileQrConfigBuilder {
         objet.put("id", objectId.toString());
         objet.put("nom", resolveObjectName(objectId, objectName));
         payload.put("objet", objet);
+
+        // Décision A8 : le mobile refuse tout QR dont le dispositif cible n'est
+        // pas `mobile_app`. Le type est donc porté explicitement par le payload.
+        Map<String, Object> dispositif = new LinkedHashMap<>();
+        dispositif.put("typeAppareil", resolvedDeviceKind);
+        dispositif.put("appairage", MOBILE_QR_CONSUMER_KIND.equals(resolvedDeviceKind)
+                ? "qr_code"
+                : "hardware_provisioning");
+        payload.put("dispositif", dispositif);
+
         payload.put("lienEnvoi", lienEnvoi);
+        // L6 : l'intervalle est toujours porte par le payload, il n'est plus
+        // optionnel cote application web. Le mobile l'applique sans le modifier.
+        payload.put("transmissionIntervalSeconds",
+                transmissionIntervalSeconds > 0
+                        ? transmissionIntervalSeconds
+                        : DEFAULT_TRANSMISSION_INTERVAL_SECONDS);
         payload.put("capteursCatalogue", resolution.catalogue());
         payload.put("capteursFictifs", resolution.fictifs());
         return payload;

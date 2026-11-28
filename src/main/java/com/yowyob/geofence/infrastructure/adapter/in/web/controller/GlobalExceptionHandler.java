@@ -17,7 +17,11 @@ import com.yowyob.geofence.domain.exception.PlatformObjectLimitExceededException
 import com.yowyob.geofence.domain.exception.PlatformObjectAlreadyExistsException;
 import com.yowyob.geofence.domain.exception.InactivePlatformException;
 import com.yowyob.geofence.domain.exception.InactivePlatformObjectException;
+import com.yowyob.geofence.domain.exception.DeviceAlreadyAssociatedException;
 import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
+import com.yowyob.geofence.domain.exception.MobileConfigTokenExpiredException;
+import com.yowyob.geofence.domain.exception.MobileConfigTokenNotFoundException;
+import com.yowyob.geofence.domain.exception.MobileConfigUnavailableException;
 import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
 import com.yowyob.geofence.domain.exception.RuleNotFoundException;
 import com.yowyob.geofence.domain.exception.RuleTypeConflictException;
@@ -144,6 +148,51 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.NOT_FOUND, "DEVICE_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    /**
+     * L8 : unknown pairing token. The message stays deliberately vague because
+     * the endpoint is public — it must not confirm which tokens ever existed.
+     */
+    @ExceptionHandler(MobileConfigTokenNotFoundException.class)
+    public ResponseEntity<Object> handleMobileConfigTokenNotFound(
+            MobileConfigTokenNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "MOBILE_CONFIG_TOKEN_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    /**
+     * L8 : the token exists but is expired or revoked. {@code 410 Gone} tells the
+     * mobile app to ask for a fresh QR instead of retrying the same URL.
+     */
+    @ExceptionHandler(MobileConfigTokenExpiredException.class)
+    public ResponseEntity<Object> handleMobileConfigTokenExpired(
+            MobileConfigTokenExpiredException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.GONE, "MOBILE_CONFIG_TOKEN_EXPIRED", exception.getMessage(), exchange);
+    }
+
+    /** L8 : the token is fine but the device can no longer be paired right now. */
+    @ExceptionHandler(MobileConfigUnavailableException.class)
+    public ResponseEntity<Object> handleMobileConfigUnavailable(
+            MobileConfigUnavailableException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "MOBILE_CONFIG_UNAVAILABLE", exception.getMessage(), exchange);
+    }
+
+    /**
+     * Un objet ne porte qu'un seul et unique dispositif (decision A6). Tenter d'en
+     * enregistrer un second est une violation de regle metier : 409 et non 500.
+     */
+    @ExceptionHandler(DeviceAlreadyAssociatedException.class)
+    public ResponseEntity<Object> handleDeviceAlreadyAssociated(
+            DeviceAlreadyAssociatedException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "DEVICE_ALREADY_ASSOCIATED", exception.getMessage(), exchange);
     }
 
     @ExceptionHandler(ParameterNotFoundException.class)

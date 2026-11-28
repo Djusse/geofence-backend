@@ -1,6 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
 
 import com.yowyob.geofence.domain.model.Device;
+import com.yowyob.geofence.domain.model.DeviceType;
 import com.yowyob.geofence.domain.port.in.ManageDeviceUseCase;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.CreateDeviceRequest;
 import com.yowyob.geofence.infrastructure.adapter.in.web.dto.DeviceResponse;
@@ -35,13 +36,28 @@ public class DeviceController {
         this.manage_device_use_case = manage_device_use_case;
     }
 
+    /**
+     * Registers the single device carried by the object.
+     *
+     * <p>An absent {@code typeAppareil} falls back on {@code mobile_app}. An
+     * unknown value is rejected before it reaches the persistence layer.</p>
+     */
     @PostMapping
     public Mono<ResponseEntity<DeviceResponse>> registerDevice(
             @PathVariable("platformId") UUID platform_id,
             @PathVariable("objectId") UUID object_id,
             @Valid @RequestBody CreateDeviceRequest request
     ) {
-        Device device = manage_device_use_case.registerDevice(platform_id, object_id, request.name());
+        DeviceType type = request.typeAppareil() == null
+                ? DeviceType.defaultType()
+                : DeviceType.parse(request.typeAppareil());
+        Device device = manage_device_use_case.registerDevice(
+                platform_id,
+                object_id,
+                request.name(),
+                type,
+                request.transmissionIntervalSeconds()
+        );
         return Mono.just(ResponseEntity.ok(DeviceResponse.fromDomain(device)));
     }
 

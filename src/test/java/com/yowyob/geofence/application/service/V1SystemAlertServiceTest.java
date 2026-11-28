@@ -47,7 +47,8 @@ class V1SystemAlertServiceTest {
                 measurement_persistence_port,
                 manage_alerts_use_case,
                 system_alert_persistence_port,
-                email_sender_port
+                email_sender_port,
+                "http://localhost:3000"
         );
     }
 
