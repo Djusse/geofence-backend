@@ -68,9 +68,9 @@ public class DeviceService implements ManageDeviceUseCase, RegenerateDeviceApiKe
         DeviceType resolved_type = requireSupportedDeviceType(type);
         int resolved_interval = requireSupportedInterval(transmission_interval_seconds);
 
-        if (device_persistence_port.countByObjectId(object.id()) > 0L) {
+        if (device_persistence_port.countByObjectIdAndActive(object.id(), true) > 0L) {
             throw new DeviceAlreadyAssociatedException(
-                    "Object " + object_id + " already carries a device; an object holds exactly one device."
+                    "Object " + object_id + " already carries an active device; an object holds exactly one active device."
             );
         }
 
