@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.util.List;
 import java.util.Map;
@@ -44,22 +45,20 @@ public class V1AbonnementController {
     @GetMapping("/abonnement")
     public Mono<ResponseEntity<AbonnementV1>> getAbonnement(ServerWebExchange exchange) {
         V1Authentication authentication = V1AuthenticationWebFilter.requireAuthentication(exchange);
-        AbonnementV1 abonnement = v1_abonnement_service.getAbonnement(
+        return Mono.fromCallable(() -> v1_abonnement_service.getAbonnement(
                 authentication.user_id(),
                 authentication.role(),
                 authentication.platform_id(),
                 authentication.raw_jwt_token()
-        );
-        return Mono.just(ResponseEntity.ok(abonnement));
+        )).map(ResponseEntity::ok).subscribeOn(Schedulers.boundedElastic());
     }
 
     @GetMapping("/abonnement/historique")
     public Mono<ResponseEntity<List<EntreeHistoriqueAbonnementV1>>> getHistorique(ServerWebExchange exchange) {
         V1Authentication authentication = V1AuthenticationWebFilter.requireAuthentication(exchange);
-        List<EntreeHistoriqueAbonnementV1> historique = v1_abonnement_service.getHistorique(
+        return Mono.fromCallable(() -> v1_abonnement_service.getHistorique(
                 authentication.user_id(), authentication.role()
-        );
-        return Mono.just(ResponseEntity.ok(historique));
+        )).map(ResponseEntity::ok).subscribeOn(Schedulers.boundedElastic());
     }
 
     @PostMapping("/abonnement/changer-plan")
@@ -72,19 +71,21 @@ public class V1AbonnementController {
         if (nouveau_plan_id == null || nouveau_plan_id.isBlank()) {
             throw new IllegalArgumentException("nouveauPlanId est requis.");
         }
-        AbonnementV1 abonnement = v1_abonnement_service.changerPlan(
+        String plan_id = nouveau_plan_id.trim();
+        return Mono.fromCallable(() -> v1_abonnement_service.changerPlan(
                 authentication.user_id(),
                 authentication.role(),
                 authentication.platform_id(),
-                nouveau_plan_id.trim()
-        );
-        return Mono.just(ResponseEntity.ok(abonnement));
+                plan_id
+        )).map(ResponseEntity::ok).subscribeOn(Schedulers.boundedElastic());
     }
 
     @GetMapping("/plans")
     public Mono<ResponseEntity<List<PlanAbonnementV1>>> listPlans(
             @RequestParam(required = false) String typePlan
     ) {
-        return Mono.just(ResponseEntity.ok(v1_plans_catalog.listActive(typePlan)));
+        return Mono.fromCallable(() -> v1_plans_catalog.listActive(typePlan))
+                .map(ResponseEntity::ok)
+                .subscribeOn(Schedulers.boundedElastic());
     }
 }
