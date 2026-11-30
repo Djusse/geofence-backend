@@ -207,4 +207,23 @@ public final class Device {
         this.api_key = generateApiKey();
         this.updated_at = Instant.now();
     }
+
+    /**
+     * Returns a new Device instance with updated type, interval and/or name.
+     * Used by PATCH /v1/objets/{id}/appareil — avoids delete+recreate which
+     * would violate the uq_devices_one_per_object unique constraint.
+     */
+    public Device withSettings(DeviceType new_type, int new_interval, String new_name) {
+        return new Device(
+                this.id,
+                this.object_id,
+                new_name != null ? new_name : this.name,
+                this.api_key,
+                new_type != null ? new_type : this.type,
+                new_interval,
+                this.active,
+                this.created_at,
+                Instant.now()
+        );
+    }
 }

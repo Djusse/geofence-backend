@@ -48,19 +48,22 @@ public class V1AppareilController {
     private final RegenerateDeviceApiKeyUseCase regenerate_device_api_key_use_case;
     private final ManageMobileConfigTokenUseCase manage_mobile_config_token_use_case;
     private final V1PlatformContextService v1_platform_context_service;
+    private final com.yowyob.geofence.domain.port.out.DevicePersistencePort device_persistence_port;
 
     public V1AppareilController(
             ManagePlatformObjectUseCase manage_platform_object_use_case,
             ManageDeviceUseCase manage_device_use_case,
             RegenerateDeviceApiKeyUseCase regenerate_device_api_key_use_case,
             ManageMobileConfigTokenUseCase manage_mobile_config_token_use_case,
-            V1PlatformContextService v1_platform_context_service
+            V1PlatformContextService v1_platform_context_service,
+            com.yowyob.geofence.domain.port.out.DevicePersistencePort device_persistence_port
     ) {
         this.manage_platform_object_use_case = manage_platform_object_use_case;
         this.manage_device_use_case = manage_device_use_case;
         this.regenerate_device_api_key_use_case = regenerate_device_api_key_use_case;
         this.manage_mobile_config_token_use_case = manage_mobile_config_token_use_case;
         this.v1_platform_context_service = v1_platform_context_service;
+        this.device_persistence_port = device_persistence_port;
     }
 
     @GetMapping
@@ -198,34 +201,13 @@ public class V1AppareilController {
                 }
             }
 
-            // Apply: update name if needed, then register new device type by
-            // replacing the existing device (delete + re-create preserves the
-            // one-device-per-object invariant while allowing type changes).
-            //
-            // Simple update path: if only the interval or name changes (same type),
-            // we can update in-place without breaking any QR tokens.
-            if (requested_type == device.type()) {
-                Device updated = manage_device_use_case.updateDevice(
-                        platform_id, objetId, device.id(), device_name
-                );
-                // Interval change requires a new Device instance (field is final).
-                // We re-create if the interval changed.
-                if (requested_interval != device.transmission_interval_seconds()) {
-                    manage_device_use_case.deactivateDevice(platform_id, objetId, device.id());
-                    Device replacement = manage_device_use_case.registerDevice(
-                            platform_id, objetId, device_name, requested_type, requested_interval
-                    );
-                    return ResponseEntity.ok(V1Mapper.toAppareil(replacement));
-                }
-                return ResponseEntity.ok(V1Mapper.toAppareil(updated));
-            }
-
-            // Type change: deactivate old device, register new one.
-            manage_device_use_case.deactivateDevice(platform_id, objetId, device.id());
-            Device replacement = manage_device_use_case.registerDevice(
-                    platform_id, objetId, device_name, requested_type, requested_interval
-            );
-            return ResponseEntity.ok(V1Mapper.toAppareil(replacement));
+            // Apply all changes in a single save — no delete+recreate needed.
+            // withSettings() returns a new Device instance preserving the same id
+            // and api_key, so the unique constraint uq_devices_one_per_object is
+            // never violated.
+            Device updated = device.withSettings(requested_type, requested_interval, device_name);
+            Device saved = device_persistence_port.save(updated);
+            return ResponseEntity.ok(V1Mapper.toAppareil(saved));
 
         }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
     }
