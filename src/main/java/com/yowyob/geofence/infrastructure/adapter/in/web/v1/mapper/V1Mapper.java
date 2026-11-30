@@ -412,7 +412,7 @@ public final class V1Mapper {
     public static Severity fromSeveriteV1(String severite) {
         return switch (severite) {
             case "info" -> Severity.INFO;
-            case "critique" -> Severity.WARNING;
+            case "avertissement" -> Severity.WARNING;
             case "critique" -> Severity.CRITICAL;
             default -> throw new IllegalArgumentException("Sévérité inconnue: " + severite);
         };
