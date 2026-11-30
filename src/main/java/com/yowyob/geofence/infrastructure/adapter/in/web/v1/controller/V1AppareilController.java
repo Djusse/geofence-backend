@@ -2,6 +2,7 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.domain.model.Device;
+import com.yowyob.geofence.domain.model.DeviceType;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.port.in.ManageDeviceUseCase;
 import com.yowyob.geofence.domain.port.in.ManageMobileConfigTokenUseCase;
@@ -16,8 +17,10 @@ import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1Authentic
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +30,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -117,6 +121,113 @@ public class V1AppareilController {
                 platform_id, objetId, device.id(), validity, authentication.user_id()
         );
         return Mono.just(ResponseEntity.ok(JetonConfigMobileV1.fromDomain(issued)));
+    }
+
+    /**
+     * Updates the device settings for an object : device type and/or transmission
+     * interval.
+     *
+     * <p>Two use cases are covered by this single endpoint:</p>
+     * <ul>
+     *   <li>Switching from {@code mobile_app} to {@code hardware_sensor} (or back)
+     *       — the user chose a physical device after initially picking the mobile
+     *       app, or the reverse.</li>
+     *   <li>Changing the transmission interval for a mobile device — the new value
+     *       is reflected in the next QR token so the app adopts it on the next
+     *       scan.</li>
+     * </ul>
+     *
+     * <p>Body (all fields optional, at least one required):</p>
+     * <pre>
+     * {
+     *   "typeAppareil": "mobile_app" | "hardware_sensor",
+     *   "transmissionIntervalSeconds": 30,
+     *   "cleActivation": "GF-XXXX-XXXX-XXXX"   // hardware only, stored as device name for now
+     * }
+     * </pre>
+     */
+    @PatchMapping
+    public Mono<ResponseEntity<AppareilV1>> updateDeviceSettings(
+            ServerWebExchange exchange,
+            @PathVariable UUID objetId,
+            @RequestBody Map<String, Object> body
+    ) {
+        return Mono.fromCallable(() -> {
+            UUID platform_id = resolvePlatformId(exchange);
+            requireObject(platform_id, objetId);
+
+            Device device = manage_device_use_case.listDevices(platform_id, objetId).stream()
+                    .findFirst()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appareil introuvable."));
+
+            // Resolve requested device type (optional field)
+            DeviceType requested_type = device.type();
+            if (body.containsKey("typeAppareil")) {
+                String raw_type = String.valueOf(body.get("typeAppareil"));
+                requested_type = DeviceType.fromValue(raw_type)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "typeAppareil inconnu : '" + raw_type + "'. Valeurs acceptées : mobile_app, hardware_sensor."
+                        ));
+            }
+
+            // Resolve requested interval (optional field)
+            int requested_interval = device.transmission_interval_seconds();
+            if (body.containsKey("transmissionIntervalSeconds")) {
+                try {
+                    requested_interval = Integer.parseInt(String.valueOf(body.get("transmissionIntervalSeconds")));
+                } catch (NumberFormatException e) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "transmissionIntervalSeconds doit être un entier.");
+                }
+                if (requested_interval < Device.MIN_TRANSMISSION_INTERVAL_SECONDS
+                        || requested_interval > Device.MAX_TRANSMISSION_INTERVAL_SECONDS) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "transmissionIntervalSeconds doit être entre "
+                                    + Device.MIN_TRANSMISSION_INTERVAL_SECONDS + " et "
+                                    + Device.MAX_TRANSMISSION_INTERVAL_SECONDS + ".");
+                }
+            }
+
+            // For hardware devices, the activation key is stored as the device name
+            // so it appears in the management UI and audit logs.
+            String device_name = device.name();
+            if (requested_type == DeviceType.HARDWARE_SENSOR && body.containsKey("cleActivation")) {
+                String cle = String.valueOf(body.get("cleActivation")).trim();
+                if (!cle.isEmpty()) {
+                    device_name = "Boîtier — " + cle;
+                }
+            }
+
+            // Apply: update name if needed, then register new device type by
+            // replacing the existing device (delete + re-create preserves the
+            // one-device-per-object invariant while allowing type changes).
+            //
+            // Simple update path: if only the interval or name changes (same type),
+            // we can update in-place without breaking any QR tokens.
+            if (requested_type == device.type()) {
+                Device updated = manage_device_use_case.updateDevice(
+                        platform_id, objetId, device.id(), device_name
+                );
+                // Interval change requires a new Device instance (field is final).
+                // We re-create if the interval changed.
+                if (requested_interval != device.transmission_interval_seconds()) {
+                    manage_device_use_case.deactivateDevice(platform_id, objetId, device.id());
+                    Device replacement = manage_device_use_case.registerDevice(
+                            platform_id, objetId, device_name, requested_type, requested_interval
+                    );
+                    return ResponseEntity.ok(V1Mapper.toAppareil(replacement));
+                }
+                return ResponseEntity.ok(V1Mapper.toAppareil(updated));
+            }
+
+            // Type change: deactivate old device, register new one.
+            manage_device_use_case.deactivateDevice(platform_id, objetId, device.id());
+            Device replacement = manage_device_use_case.registerDevice(
+                    platform_id, objetId, device_name, requested_type, requested_interval
+            );
+            return ResponseEntity.ok(V1Mapper.toAppareil(replacement));
+
+        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
     }
 
     private UUID resolvePlatformId(ServerWebExchange exchange) {

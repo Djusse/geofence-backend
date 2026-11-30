@@ -116,35 +116,52 @@ public class V1ObjetController {
     @PostMapping
     public Mono<ResponseEntity<ObjetSurveilleV1>> create(
             ServerWebExchange exchange,
-            @RequestBody Map<String, String> body
+            @RequestBody Map<String, Object> body
     ) {
         return Mono.fromCallable(() -> {
             UUID platform_id = resolvePlatformId(exchange);
             UUID owner_user_id = resolveOwnerUserId(platform_id);
-            String nom = requireField(body, "nom");
-            String description = body.get("description");
-            String type = body.getOrDefault("type", "General");
+            String nom = requireStringField(body, "nom");
+            String description = body.get("description") != null ? String.valueOf(body.get("description")) : null;
+            String type = body.containsKey("type") ? String.valueOf(body.get("type")) : "General";
+
+            // Device type — defaults to mobile_app when absent (backward compat).
+            DeviceType device_type = DeviceType.MOBILE_APP;
+            if (body.containsKey("typeAppareil")) {
+                String raw = String.valueOf(body.get("typeAppareil"));
+                device_type = DeviceType.fromValue(raw).orElseThrow(() ->
+                        new IllegalArgumentException("typeAppareil inconnu : '" + raw + "'."));
+            }
+
+            // Transmission interval — defaults to Device.DEFAULT when absent (L6).
+            Integer transmission_interval = null;
+            if (body.containsKey("transmissionIntervalSeconds")) {
+                try {
+                    transmission_interval = Integer.parseInt(
+                            String.valueOf(body.get("transmissionIntervalSeconds")));
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("transmissionIntervalSeconds doit être un entier.");
+                }
+            }
+
+            // Activation key for hardware devices — stored as part of device name.
+            String device_name = "Dispositif — " + nom;
+            if (device_type == DeviceType.HARDWARE_SENSOR && body.containsKey("cleActivation")) {
+                String cle = String.valueOf(body.get("cleActivation")).trim();
+                if (!cle.isEmpty()) {
+                    device_name = "Boîtier — " + cle;
+                }
+            }
 
             PlatformObject object = manage_platform_object_use_case.registerObject(
                     platform_id, nom, UUID.randomUUID(), description, type
             );
-            // An object created from the V1 API is monitored through the mobile
-            // application, hence a `mobile_app` device paired by QR code. The
-            // interval is not supplied by this endpoint: the documented default
-            // applies and is carried by the QR payload (L6).
             Device device = manage_device_use_case.registerDevice(
-                    platform_id, object.id(), "Dispositif — " + nom, DeviceType.MOBILE_APP, null
+                    platform_id, object.id(), device_name, device_type, transmission_interval
             );
             ObjetSurveilleV1 response = V1Mapper.toObjet(
-                    object,
-                    owner_user_id,
-                    null,
-                    null,
-                    null,
-                    List.of(),
-                    List.of(device),
-                    List.of(),
-                    true
+                    object, owner_user_id, null, null, null,
+                    List.of(), List.of(device), List.of(), true
             );
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
@@ -262,5 +279,13 @@ public class V1ObjetController {
             throw new IllegalArgumentException(field + " est requis.");
         }
         return value.trim();
+    }
+
+    private static String requireStringField(Map<String, Object> body, String field) {
+        Object value = body.get(field);
+        if (value == null || String.valueOf(value).isBlank()) {
+            throw new IllegalArgumentException(field + " est requis.");
+        }
+        return String.valueOf(value).trim();
     }
 }
