@@ -32,8 +32,8 @@ public final class SubscriptionPersistenceMapper {
                     individualEntity.getExpirationDate(),
                     individualEntity.getCreatedAt(),
                     individualEntity.getUpdatedAt(),
-                    individualEntity.getMaxObjects(),
-                    individualEntity.getMaxParametersPerObject()
+                    individualEntity.getMaxObjects() != null ? individualEntity.getMaxObjects() : 10,
+                    individualEntity.getMaxParametersPerObject() != null ? individualEntity.getMaxParametersPerObject() : 10
             );
         } else if (entity instanceof DeveloperSubscriptionEntity developerEntity) {
             return new DeveloperSubscription(
@@ -45,11 +45,23 @@ public final class SubscriptionPersistenceMapper {
                     developerEntity.getExpirationDate(),
                     developerEntity.getCreatedAt(),
                     developerEntity.getUpdatedAt(),
-                    developerEntity.getMaxObjectsPerPlatform(),
-                    developerEntity.getMaxParametersPerObject()
+                    developerEntity.getMaxObjectsPerPlatform() != null ? developerEntity.getMaxObjectsPerPlatform() : 100,
+                    developerEntity.getMaxParametersPerObject() != null ? developerEntity.getMaxParametersPerObject() : 10
             );
         }
-        throw new IllegalArgumentException("Unknown subscription entity class: " + entity.getClass().getName());
+        // Fallback : entité de base sans discriminateur connu — traiter comme particulier
+        return new IndividualSubscription(
+                entity.getId(),
+                entity.getUserId(),
+                entity.getName(),
+                entity.getPricePerMonth(),
+                entity.isActive(),
+                entity.getExpirationDate(),
+                entity.getCreatedAt(),
+                entity.getUpdatedAt(),
+                10,
+                10
+        );
     }
 
     public static SubscriptionEntity toEntity(Subscription domain) {
