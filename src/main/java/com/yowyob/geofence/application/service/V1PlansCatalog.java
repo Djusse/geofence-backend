@@ -73,7 +73,7 @@ public class V1PlansCatalog {
         if (nom == null || nom.isBlank()) {
             return Optional.empty();
         }
-        return repository.findByNomIgnoreCase(nom.trim()).map(mapper::toDto);
+        return repository.findByNomIgnoreCaseAndEstActifTrue(nom.trim()).map(mapper::toDto);
     }
 
     public PlanAbonnementV1 create(PlanAbonnementV1 plan) {
