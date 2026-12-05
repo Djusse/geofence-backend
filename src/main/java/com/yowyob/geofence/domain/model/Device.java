@@ -212,6 +212,7 @@ public final class Device {
      * Returns a new Device instance with updated type, interval and/or name.
      * Used by PATCH /v1/objets/{id}/appareil — avoids delete+recreate which
      * would violate the uq_devices_one_per_object unique constraint.
+     * The device remains active regardless of its previous state.
      */
     public Device withSettings(DeviceType new_type, int new_interval, String new_name) {
         return new Device(
@@ -221,7 +222,7 @@ public final class Device {
                 this.api_key,
                 new_type != null ? new_type : this.type,
                 new_interval,
-                this.active,
+                true,   // always keep active — PATCH never deactivates a device
                 this.created_at,
                 Instant.now()
         );
