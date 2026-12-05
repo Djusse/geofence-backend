@@ -4,8 +4,9 @@ spring:
   mail:
     host: ${GEOFENCE_MAIL_HOST:smtp.gmail.com}
     port: ${GEOFENCE_MAIL_PORT:465}
-    username: ${GEOFENCE_MAIL_USERNAME:maternicareiot@gmail.com}
-    password: ${GEOFENCE_MAIL_PASSWORD:dxtafenfprvykjxj}
+    # No default: credentials must come from the environment (never from Git).
+    username: ${GEOFENCE_MAIL_USERNAME}
+    password: ${GEOFENCE_MAIL_PASSWORD}
     properties:
       mail:
         smtp:
@@ -48,17 +49,39 @@ spring:
       max-parts: 8
 
 geofence:
+  # Public base URL of the frontend. Used to build every action link sent by
+  # email (account verification, password reset, scheduled reports, system
+  # alerts). Must be an absolute URL reachable by the recipient.
+  frontend-url: ${GEOFENCE_FRONTEND_URL:http://localhost:3000}
   cache:
     type: redis
     key-prefix: geofence
   jwt:
-    secret: ${GEOFENCE_JWT_SECRET:change-me-in-production-use-env-var}
+    # No default: the application must refuse to start without a real secret.
+    secret: ${GEOFENCE_JWT_SECRET}
     expiration-days: 7
     refresh-grace-hours: 24
   super-admin:
     max-active: 1
+  mobile-config:
+    # Absolute base URL of THIS API (not the web frontend): it is embedded in
+    # every pairing QR code, so the phone must be able to reach it. Empty means
+    # relative URLs, in which case the caller supplies its own API base.
+    # In production: GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL=https://api.your-domain.tld
+    public-base-url: ${GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL:http://localhost:8080}
+    path: /v1/config-mobile
+    # Lifetime applied when the console mints a token without an explicit one.
+    default-validity-days: 30
+    # Older tokens are revoked on each mint, so a device cannot accumulate an
+    # unbounded set of usable pairing links.
+    max-active-tokens-per-device: 5
   ingestion:
     geospatial-min-distance-meters: 10
+    # Absolute base URL of the measurement ingestion endpoint (including the
+    # /mesures segment). It is embedded in every mobile QR payload, so it must
+    # point to the instance that actually receives measurements. In production:
+    # GEOFENCE_INGESTION_BASE_URL=https://api.your-domain.tld/v1/mesures
+    base-url: ${GEOFENCE_INGESTION_BASE_URL:http://localhost:8080/v1/mesures}
   images:
     storage-root: ${GEOFENCE_IMAGE_STORAGE_ROOT:./data/object-images}
     url-path-prefix: /media/object-images
@@ -68,12 +91,15 @@ geofence:
     # Empty list => any image/* content type is accepted.
     allowed-content-types: []
   cors:
-    allowed-origins: ${GEOFENCE_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://172.23.217.138:3000,http://172.23.217.138:8080,http://172.23.217.138,*}
+    # Explicit origins only. Never use "*" together with credentials.
+    # In production: GEOFENCE_CORS_ALLOWED_ORIGINS=https://your-domain.tld
+    allowed-origins: ${GEOFENCE_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   system-alerts:
     poll-interval-ms: 60000
   admin:
     link:
-      secret: ${GEOFENCE_ADMIN_LINK_SECRET:change-me-admin-link-secret-min-32-chars}
+      # No default: HMAC signing key for super-admin magic links.
+      secret: ${GEOFENCE_ADMIN_LINK_SECRET}
       ttl-minutes: ${GEOFENCE_ADMIN_LINK_TTL_MINUTES:-1}
       bootstrap-key: ${GEOFENCE_ADMIN_BOOTSTRAP_KEY:}
       frontend-url: ${GEOFENCE_FRONTEND_URL:http://localhost:3000}

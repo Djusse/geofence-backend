@@ -201,21 +201,61 @@ public class PlatformService implements
                 "message", "Geofence webhook test ping"
         );
 
-        return web_client.post()
+        // Le corps doit etre signe exactement comme pour une vraie alerte, afin que
+        // le ping valide la meme verification cote client. Auparavant le secret
+        // etait transmis EN CLAIR dans l'en-tete X-Geofence-Secret : toute
+        // interception du ping livrait la cle de signature, et le client ne
+        // pouvait pas tester sa verification HMAC.
+        final String body;
+        try {
+            body = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(payload);
+        } catch (Exception e) {
+            return Mono.just(new WebhookPingResult("FAILED", 0,
+                    "Serialisation du ping impossible : " + e.getMessage()));
+        }
+
+        WebClient.RequestBodySpec request = web_client.post()
                 .uri(webhook.url())
-                .header("X-Geofence-Event", "ping")
-                .header("X-Geofence-Secret", webhook.secret())
-                .bodyValue(payload)
+                .header("Content-Type", "application/json")
+                .header("X-Geofence-Event", "ping");
+
+        if (webhook.secret() != null && !webhook.secret().isBlank()) {
+            request = request.header("X-Geofence-Signature", "sha256=" + hmacSha256Hex(body, webhook.secret()));
+        }
+
+        return request
+                .bodyValue(body)
                 .exchangeToMono(response -> {
                     int status = response.statusCode().value();
                     if (response.statusCode().is2xxSuccessful()) {
                         return Mono.just(new WebhookPingResult("SUCCESS", status, "Webhook pinged successfully."));
-                    } else {
-                        return Mono.just(new WebhookPingResult("FAILED", status, "Webhook returned non-2xx status code."));
                     }
+                    return Mono.just(new WebhookPingResult("FAILED", status,
+                            "Webhook returned non-2xx status code."));
                 })
                 .timeout(java.time.Duration.ofSeconds(5))
-                .onErrorResume(ex -> Mono.just(new WebhookPingResult("FAILED", 500, "Connection failed: " + ex.getMessage())));
+                .onErrorResume(ex -> Mono.just(new WebhookPingResult("FAILED", 500,
+                        "Connection failed: " + ex.getMessage())));
+    }
+
+    /**
+     * HMAC-SHA256 du corps, encode en hexadecimal minuscule.
+     * Doit rester aligne sur {@code WebhookDispatchAdapter#sign}.
+     */
+    private static String hmacSha256Hex(String body, String secret) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(
+                    secret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] digest = mac.doFinal(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("HMAC-SHA256 indisponible", e);
+        }
     }
 
     @Override

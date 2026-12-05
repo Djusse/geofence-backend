@@ -187,14 +187,14 @@ public final class V1Mapper {
             if (r.alertIfBelow() && r.minThreshold() != null) {
                 regles.add(new SeuilSimpleV1(
                         "SEUIL_SIMPLE", r.id(), r.numericParameterId(),
-                        "min", r.minThreshold(), "avertissement", true,
+                        "min", r.minThreshold(), "critique", true,
                         r.createdAt(), r.updatedAt()
                 ));
             }
             if (r.alertIfAbove() && r.maxThreshold() != null) {
                 regles.add(new SeuilSimpleV1(
                         "SEUIL_SIMPLE", r.id(), r.numericParameterId(),
-                        "max", r.maxThreshold(), "avertissement", true,
+                        "max", r.maxThreshold(), "critique", true,
                         r.createdAt(), r.updatedAt()
                 ));
             }
@@ -211,7 +211,7 @@ public final class V1Mapper {
                     .toList();
             regles.add(new SeuilDynamiqueV1(
                     "SEUIL_DYNAMIQUE", r.id(), r.numericParameterId(),
-                    plages, "avertissement", true,
+                    plages, "critique", true,
                     r.createdAt(), r.updatedAt()
             ));
         });
@@ -221,7 +221,7 @@ public final class V1Mapper {
                 r.trendType().name().toLowerCase(Locale.ROOT),
                 r.percentage(),
                 r.durationMinutes() * 60,  // convert minutes -> seconds for frontend
-                "avertissement", true,
+                "critique", true,
                 r.createdAt(), r.updatedAt()
         )));
 
@@ -254,7 +254,7 @@ public final class V1Mapper {
 
         circleRule.ifPresent(r -> {
             String zoneType = mapZoneRuleType(r.zoneRuleType());
-            List<RegleZoneV1> regles = List.of(new RegleZoneV1(zoneType, "ALERTE", "avertissement"));
+            List<RegleZoneV1> regles = List.of(new RegleZoneV1(zoneType, "ALERTE", "critique"));
             double[] coords = { r.center().getX(), r.center().getY() }; // [lng, lat]
             zonesCercle.add(new ZoneCercleV1(
                     r.id(),
@@ -270,7 +270,7 @@ public final class V1Mapper {
 
         polygonRule.ifPresent(r -> {
             String zoneType = mapZoneRuleType(r.zoneRuleType());
-            List<RegleZoneV1> regles = List.of(new RegleZoneV1(zoneType, "ALERTE", "avertissement"));
+            List<RegleZoneV1> regles = List.of(new RegleZoneV1(zoneType, "ALERTE", "critique"));
             Coordinate[] jtsCoords = r.area().getExteriorRing().getCoordinates();
             List<double[]> ring = new ArrayList<>();
             for (Coordinate c : jtsCoords) {
@@ -338,7 +338,7 @@ public final class V1Mapper {
                 .toList();
 
         ConfigurationChaineV1 configuration = new ConfigurationChaineV1(
-                valeursAutorisees, valeursDeclenchantes, "avertissement"
+                valeursAutorisees, valeursDeclenchantes, "critique"
         );
 
         return new ParametreChaineCompletV1(
@@ -371,7 +371,8 @@ public final class V1Mapper {
                 device.id(),
                 device.object_id(),
                 device.name(),
-                "GENERIC",
+                device.type().wireValue(),
+                device.transmission_interval_seconds(),
                 device.api_key(),
                 device.isActive() ? "actif" : "inactif",
                 device.created_at(),
@@ -403,7 +404,7 @@ public final class V1Mapper {
     public static String toSeveriteV1(Severity severity) {
         return switch (severity) {
             case INFO -> "info";
-            case WARNING -> "avertissement";
+            case WARNING -> "critique";
             case CRITICAL -> "critique";
         };
     }

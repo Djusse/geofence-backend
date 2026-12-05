@@ -14,6 +14,8 @@ public record AppareilV1(
         UUID objetId,
         String nom,
         String typeAppareil,
+        /** Interval between two batches in seconds (L6), always present. */
+        int transmissionIntervalSeconds,
         String cleApi,
         String statut,
         Instant createdAt,

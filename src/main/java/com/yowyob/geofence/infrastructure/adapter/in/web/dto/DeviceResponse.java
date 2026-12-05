@@ -22,6 +22,15 @@ public record DeviceResponse(
         @JsonProperty("name")
         String name,
 
+        @JsonProperty("typeAppareil")
+        String typeAppareil,
+
+        @JsonProperty("transmissionIntervalSeconds")
+        int transmissionIntervalSeconds,
+
+        @JsonProperty("supportsQrCode")
+        boolean supportsQrCode,
+
         @JsonProperty("active")
         boolean active,
 
@@ -36,6 +45,9 @@ public record DeviceResponse(
                 device.id(),
                 device.object_id(),
                 device.name(),
+                device.type().wireValue(),
+                device.transmission_interval_seconds(),
+                device.supportsQrCode(),
                 device.isActive(),
                 device.created_at(),
                 device.updated_at()

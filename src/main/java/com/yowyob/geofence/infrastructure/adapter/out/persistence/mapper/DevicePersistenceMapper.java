@@ -1,6 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.out.persistence.mapper;
 
 import com.yowyob.geofence.domain.model.Device;
+import com.yowyob.geofence.domain.model.DeviceType;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.DeviceEntity;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +23,8 @@ public class DevicePersistenceMapper {
                 entity.getObjectId(),
                 entity.getName(),
                 entity.getApiKey(),
+                DeviceType.fromValue(entity.getDeviceType()).orElse(DeviceType.MOBILE_APP),
+                entity.getTransmissionIntervalSeconds(),
                 entity.isActive(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
@@ -37,6 +40,8 @@ public class DevicePersistenceMapper {
                 domain.object_id(),
                 domain.name(),
                 domain.api_key(),
+                domain.type().wireValue(),
+                domain.transmission_interval_seconds(),
                 domain.isActive(),
                 domain.created_at(),
                 domain.updated_at()

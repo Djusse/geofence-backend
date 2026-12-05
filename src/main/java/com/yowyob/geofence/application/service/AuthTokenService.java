@@ -11,6 +11,7 @@ import com.yowyob.geofence.domain.port.out.UserActionTokenPersistencePort;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,18 +44,28 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
     private final UserActionTokenPersistencePort user_action_token_persistence_port;
     private final PasswordHasherPort password_hasher_port;
     private final EmailSenderPort email_sender_port;
+    /**
+     * Public base URL of the frontend, used to build the action links embedded
+     * in emails. Hard-coding {@code http://localhost:3000} made every link
+     * unusable outside a developer machine.
+     */
+    private final String frontend_url;
     private final SecureRandom secure_random = new SecureRandom();
 
     public AuthTokenService(
             UserPersistencePort user_persistence_port,
             UserActionTokenPersistencePort user_action_token_persistence_port,
             PasswordHasherPort password_hasher_port,
-            EmailSenderPort email_sender_port
+            EmailSenderPort email_sender_port,
+            @Value("${geofence.frontend-url:http://localhost:3000}") String frontend_url
     ) {
         this.user_persistence_port = user_persistence_port;
         this.user_action_token_persistence_port = user_action_token_persistence_port;
         this.password_hasher_port = password_hasher_port;
         this.email_sender_port = email_sender_port;
+        this.frontend_url = frontend_url == null || frontend_url.isBlank()
+                ? "http://localhost:3000"
+                : frontend_url.replaceAll("/+$", "");
     }
 
     @Override
@@ -65,25 +76,26 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
         // persistence could return a stale cached instance.  We always (re-)issue
         // a verification token here.
         String raw_token = issueToken(user.id(), UserActionTokenType.EMAIL_VERIFICATION, EMAIL_TOKEN_HOURS);
-        
-        String encoded_token = URLEncoder.encode(raw_token, StandardCharsets.UTF_8);
-        String url = "http://localhost:3000/verify-email?token=" + encoded_token;
-        String textFallback = "Bienvenue sur Geofence !\n\nMerci de vous être inscrit. "
-                + "Veuillez vérifier votre email en utilisant ce token : " + raw_token 
-                + "\nOu en cliquant sur ce lien : " + url;
 
-        String htmlContent = """
-            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0; text-align: center;">
-                <p style="margin: 0 0 10px 0; font-size: 14px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">Votre code de validation</p>
-                <div style="font-size: 24px; font-weight: 800; color: #061939; letter-spacing: 1px; font-family: monospace; background: #ffffff; padding: 12px; border-radius: 8px; border: 1px dashed #cbd5e1; display: inline-block;">%s</div>
-            </div>
-            """.formatted(raw_token);
+        String encoded_token = URLEncoder.encode(raw_token, StandardCharsets.UTF_8);
+        String url = frontend_url + "/verify-email?token=" + encoded_token;
+
+        // Le jeton n'apparaît nulle part dans l'email : le bouton (et le lien
+        // de repli texte) sont les seuls moyens de l'utiliser. Cela évite qu'un
+        // code copié à la main soit transmis par erreur ou indexé.
+        String textFallback = "Bienvenue sur Geofence !\n\n"
+                + "Merci de vous être inscrit. Pour valider votre adresse e-mail et "
+                + "activer votre compte, ouvrez ce lien :\n\n"
+                + url + "\n\n"
+                + "Ce lien expire dans 48 heures. Si vous n'êtes pas à l'origine de "
+                + "cette inscription, ignorez cet e-mail.";
 
         String htmlBody = EmailTemplateHelper.buildHtmlEmail(
                 "Activez votre compte Geofence",
                 "Bienvenue sur Geofence !",
-                "Merci de vous être inscrit. Veuillez valider votre adresse e-mail pour activer pleinement votre compte Geofence.",
-                htmlContent,
+                "Merci de vous être inscrit. Cliquez sur le bouton ci-dessous pour "
+                        + "valider votre adresse e-mail et activer votre compte.",
+                "",
                 "Activer mon compte",
                 url
         );
@@ -129,25 +141,24 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
         user_persistence_port.findByEmail(normalizedEmail).ifPresent(user -> {
             LOG.info("User found for password reset: userId={} email={}", user.id(), user.email());
             String raw_token = issueToken(user.id(), UserActionTokenType.PASSWORD_RESET, RESET_TOKEN_HOURS);
-            
-            String encoded_token = URLEncoder.encode(raw_token, StandardCharsets.UTF_8);
-            String url = "http://localhost:3000/reset-password?token=" + encoded_token;
-            String textFallback = "Bonjour,\n\nVous avez demandé la réinitialisation de votre mot de passe Geofence. "
-                    + "Utilisez ce token de sécurité : " + raw_token
-                    + "\nOu cliquez sur ce lien : " + url;
 
-            String htmlContent = """
-                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0; text-align: center;">
-                    <p style="margin: 0 0 10px 0; font-size: 14px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">Votre code de sécurité</p>
-                    <div style="font-size: 24px; font-weight: 800; color: #061939; letter-spacing: 1px; font-family: monospace; background: #ffffff; padding: 12px; border-radius: 8px; border: 1px dashed #cbd5e1; display: inline-block;">%s</div>
-                </div>
-                """.formatted(raw_token);
+            String encoded_token = URLEncoder.encode(raw_token, StandardCharsets.UTF_8);
+            String url = frontend_url + "/reset-password?token=" + encoded_token;
+
+            // Même principe : aucun code affiché, uniquement le bouton.
+            String textFallback = "Bonjour,\n\n"
+                    + "Vous avez demandé la réinitialisation de votre mot de passe Geofence. "
+                    + "Pour choisir un nouveau mot de passe, ouvrez ce lien :\n\n"
+                    + url + "\n\n"
+                    + "Ce lien expire dans 2 heures. Si vous n'êtes pas à l'origine de "
+                    + "cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.";
 
             String htmlBody = EmailTemplateHelper.buildHtmlEmail(
                     "Réinitialisation de votre mot de passe",
                     "Demande de réinitialisation",
-                    "Vous avez demandé la réinitialisation de votre mot de passe Geofence. Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail en toute sécurité.",
-                    htmlContent,
+                    "Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe. "
+                            + "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+                    "",
                     "Réinitialiser le mot de passe",
                     url
             );

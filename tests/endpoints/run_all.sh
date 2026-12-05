@@ -1,5 +1,18 @@
 #!/usr/bin/env bash
 # Lance tous les tests fonctionnels HTTP (serveur requis sur :8080 par defaut).
+#
+# Variables d'environnement optionnelles :
+#   GEOFENCE_E2E_SUPERADMIN_EMAIL     compte SUPER_ADMIN actif deja en base
+#   GEOFENCE_E2E_SUPERADMIN_PASSWORD  son mot de passe
+#
+# La suite test_v1_superadmin_e2e.sh a besoin d'un SuperAdmin existant : la
+# limite geofence.super-admin.max-active=1 empeche d'en creer un nouveau si la
+# base en contient deja un. Sans ces variables, elle tente le compte par
+# defaut (admin@geofence.com) et echoue si celui-ci a ete desactive.
+#
+# Exemple :
+#   GEOFENCE_E2E_SUPERADMIN_EMAIL=admin2@geofence.com \
+#   GEOFENCE_E2E_SUPERADMIN_PASSWORD='...' bash run_all.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -6,7 +6,8 @@ stages:
 
 check:
   stage: check
-  image: eclipse-temurin:26-jdk
+  # Java 21 is the project target (see pom.xml <java.version>); keep CI aligned.
+  image: eclipse-temurin:21-jdk
   variables:
     MAVEN_OPTS: "-Dmaven.repo.local=${CI_PROJECT_DIR}/.cache/m2"
   cache:

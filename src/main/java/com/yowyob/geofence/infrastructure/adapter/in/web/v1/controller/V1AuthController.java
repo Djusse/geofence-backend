@@ -217,8 +217,26 @@ public class V1AuthController {
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "JWT requis.");
         }
-        var claims = jwt_token_provider.parseClaimsAllowExpired(authorization.substring(7).trim());
-        UUID user_id = jwt_token_provider.extractUserId(claims);
+
+        // Une signature invalide ou un jeton malformé doit produire un 401, pas
+        // un 500 : `parseClaimsAllowExpired` lève une JwtException, désormais
+        // convertie explicitement. Sans cela, un jeton corrompu côté client
+        // remontait en erreur serveur et polluait les alertes système.
+        final io.jsonwebtoken.Claims claims;
+        try {
+            claims = jwt_token_provider.parseClaimsAllowExpired(authorization.substring(7).trim());
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Jeton invalide ou expiré : reconnectez-vous.", exception);
+        }
+
+        final UUID user_id;
+        try {
+            user_id = jwt_token_provider.extractUserId(claims);
+        } catch (RuntimeException exception) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Jeton invalide : sujet absent.", exception);
+        }
         UserRole role = jwt_token_provider.extractDomainRole(claims);
         UUID platform_id = jwt_token_provider.extractPlatformId(claims);
         UserAccount user = user_persistence_port.findById(user_id)

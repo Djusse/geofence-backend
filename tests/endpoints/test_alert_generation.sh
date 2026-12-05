@@ -91,7 +91,10 @@ do_get()    { local r; r=$(curl -s -w "\n%{http_code}" -X GET "$1" -H "Accept: a
 do_put()    { local r; r=$(curl -s -w "\n%{http_code}" -X PUT "$1" -H "Content-Type: application/json" -d "$2" 2>/dev/null); RESP_CODE=$(echo "$r" | tail -n 1); RESP_BODY=$(echo "$r" | sed '$d'); }
 do_delete() { local r; r=$(curl -s -w "\n%{http_code}" -X DELETE "$1" 2>/dev/null); RESP_CODE=$(echo "$r" | tail -n 1); RESP_BODY=$(echo "$r" | sed '$d'); }
 
-raised() { echo "$RESP_BODY" | jq -r ".alertsRaised" 2>/dev/null || echo "0"; }
+# Le DTO IngestMeasurementResponse expose "alerts_raised" (snake_case via
+# @JsonProperty). Lire ".alertsRaised" renvoyait null sur toutes les
+# assertions d'alerte, quel que soit le comportement reel du serveur.
+raised() { echo "$RESP_BODY" | jq -r ".alerts_raised // 0" 2>/dev/null || echo "0"; }
 
 print_summary() {
     echo ""

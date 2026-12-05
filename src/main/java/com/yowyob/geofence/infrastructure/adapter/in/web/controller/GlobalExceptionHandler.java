@@ -1,6 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
 
 import com.yowyob.geofence.domain.exception.AlertNotFoundException;
+import com.yowyob.geofence.domain.exception.ParameterLimitExceededException;
 import com.yowyob.geofence.domain.exception.InactiveAccountException;
 import com.yowyob.geofence.domain.exception.SuspendedAccountException;
 import com.yowyob.geofence.domain.exception.InvalidCredentialsException;
@@ -16,7 +17,11 @@ import com.yowyob.geofence.domain.exception.PlatformObjectLimitExceededException
 import com.yowyob.geofence.domain.exception.PlatformObjectAlreadyExistsException;
 import com.yowyob.geofence.domain.exception.InactivePlatformException;
 import com.yowyob.geofence.domain.exception.InactivePlatformObjectException;
+import com.yowyob.geofence.domain.exception.DeviceAlreadyAssociatedException;
 import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
+import com.yowyob.geofence.domain.exception.MobileConfigTokenExpiredException;
+import com.yowyob.geofence.domain.exception.MobileConfigTokenNotFoundException;
+import com.yowyob.geofence.domain.exception.MobileConfigUnavailableException;
 import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
 import com.yowyob.geofence.domain.exception.RuleNotFoundException;
 import com.yowyob.geofence.domain.exception.RuleTypeConflictException;
@@ -35,7 +40,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.support.WebExchangeBindException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
@@ -145,6 +149,51 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.NOT_FOUND, "DEVICE_NOT_FOUND", exception.getMessage(), exchange);
     }
 
+    /**
+     * L8 : unknown pairing token. The message stays deliberately vague because
+     * the endpoint is public — it must not confirm which tokens ever existed.
+     */
+    @ExceptionHandler(MobileConfigTokenNotFoundException.class)
+    public ResponseEntity<Object> handleMobileConfigTokenNotFound(
+            MobileConfigTokenNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "MOBILE_CONFIG_TOKEN_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    /**
+     * L8 : the token exists but is expired or revoked. {@code 410 Gone} tells the
+     * mobile app to ask for a fresh QR instead of retrying the same URL.
+     */
+    @ExceptionHandler(MobileConfigTokenExpiredException.class)
+    public ResponseEntity<Object> handleMobileConfigTokenExpired(
+            MobileConfigTokenExpiredException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.GONE, "MOBILE_CONFIG_TOKEN_EXPIRED", exception.getMessage(), exchange);
+    }
+
+    /** L8 : the token is fine but the device can no longer be paired right now. */
+    @ExceptionHandler(MobileConfigUnavailableException.class)
+    public ResponseEntity<Object> handleMobileConfigUnavailable(
+            MobileConfigUnavailableException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "MOBILE_CONFIG_UNAVAILABLE", exception.getMessage(), exchange);
+    }
+
+    /**
+     * Un objet ne porte qu'un seul et unique dispositif (decision A6). Tenter d'en
+     * enregistrer un second est une violation de regle metier : 409 et non 500.
+     */
+    @ExceptionHandler(DeviceAlreadyAssociatedException.class)
+    public ResponseEntity<Object> handleDeviceAlreadyAssociated(
+            DeviceAlreadyAssociatedException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "DEVICE_ALREADY_ASSOCIATED", exception.getMessage(), exchange);
+    }
+
     @ExceptionHandler(ParameterNotFoundException.class)
     public ResponseEntity<Object> handleParameterNotFound(
             ParameterNotFoundException exception,
@@ -159,6 +208,19 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         return buildError(HttpStatus.CONFLICT, "INACTIVE_RESOURCE", exception.getMessage(), exchange);
+    }
+
+    /**
+     * Quota de parametres atteint pour un objet : violation de regle metier,
+     * donc 409 et non 500. Le client peut ainsi afficher un message d'upgrade
+     * d'abonnement au lieu d'une erreur serveur generique.
+     */
+    @ExceptionHandler(ParameterLimitExceededException.class)
+    public ResponseEntity<Object> handleParameterLimitExceeded(
+            ParameterLimitExceededException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.CONFLICT, "PARAMETER_LIMIT_EXCEEDED", exception.getMessage(), exchange);
     }
 
     @ExceptionHandler(AlertNotFoundException.class)

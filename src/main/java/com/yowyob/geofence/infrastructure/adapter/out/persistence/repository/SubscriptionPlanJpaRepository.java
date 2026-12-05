@@ -18,5 +18,7 @@ public interface SubscriptionPlanJpaRepository extends JpaRepository<Subscriptio
 
     Optional<SubscriptionPlanEntity> findByNomIgnoreCase(String nom);
 
+    Optional<SubscriptionPlanEntity> findByNomIgnoreCaseAndEstActifTrue(String nom);
+
     List<SubscriptionPlanEntity> findByEstActifTrue();
 }

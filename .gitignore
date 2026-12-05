@@ -4,7 +4,8 @@
 !.env.example
 
 target/
-.mvn/wrapper/maven-wrapper.jar
+# The Maven wrapper jar is committed on purpose: a clean clone (CI, EC2) must
+# be able to build without downloading the wrapper distribution first.
 !**/src/main/**/target/
 !**/src/test/**/target/
 
@@ -44,3 +45,4 @@ data/
 !README.md
 !DEPLOIEMENT_LOCAL.md
 !ENDPOINTS.md
+!deploy/README.md

@@ -4,6 +4,7 @@ import com.yowyob.geofence.domain.model.ScheduledReport;
 import com.yowyob.geofence.domain.port.out.EmailSenderPort;
 import com.yowyob.geofence.domain.port.out.ScheduledReportPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.RapportPlanifieV1;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +26,18 @@ public class V1ScheduledReportService {
 
     private final ScheduledReportPersistencePort scheduled_report_persistence_port;
     private final EmailSenderPort email_sender_port;
+    private final String frontend_url;
 
     public V1ScheduledReportService(
             ScheduledReportPersistencePort scheduled_report_persistence_port,
-            EmailSenderPort email_sender_port
+            EmailSenderPort email_sender_port,
+            @Value("${geofence.frontend-url:http://localhost:3000}") String frontend_url
     ) {
         this.scheduled_report_persistence_port = scheduled_report_persistence_port;
         this.email_sender_port = email_sender_port;
+        this.frontend_url = frontend_url == null || frontend_url.isBlank()
+                ? "http://localhost:3000"
+                : frontend_url.replaceAll("/+$", "");
     }
 
     public List<RapportPlanifieV1> listByUser(UUID user_id) {
@@ -102,7 +108,7 @@ public class V1ScheduledReportService {
                 "Votre rapport planifié a été configuré avec succès.",
                 htmlContent,
                 "Accéder au tableau de bord",
-                "http://localhost:3000/"
+                frontend_url + "/"
         );
 
         email_sender_port.sendHtml(

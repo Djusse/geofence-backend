@@ -10,6 +10,7 @@ import com.yowyob.geofence.infrastructure.adapter.out.persistence.repository.Adm
 import com.yowyob.geofence.infrastructure.adapter.out.security.JwtTokenProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.web.server.ResponseStatusException;
@@ -53,11 +54,16 @@ class V1AdminMagicLinkServiceTest {
         when(redis.opsForValue()).thenReturn(valueOps);
         when(valueOps.get(anyString())).thenReturn(null);
 
+        // Redis is injected through an ObjectProvider: the cache is optional.
+        @SuppressWarnings("unchecked")
+        ObjectProvider<StringRedisTemplate> redisProvider = mock(ObjectProvider.class);
+        when(redisProvider.getIfAvailable()).thenReturn(redis);
+
         users = mock(UserPersistencePort.class);
         jwt = mock(JwtTokenProvider.class);
         nonceRepository = mock(AdminMagicLinkNonceJpaRepository.class);
 
-        service = new V1AdminMagicLinkService(props, redis, users, jwt, nonceRepository);
+        service = new V1AdminMagicLinkService(props, redisProvider, users, jwt, nonceRepository);
 
         superAdmin = UserAccount.createAccount(
                 "Super", "Admin", "admin@test.com", "superadmin", "hash", UserRole.SUPER_ADMIN

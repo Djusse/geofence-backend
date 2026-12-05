@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yowyob.geofence.domain.model.Device;
+import com.yowyob.geofence.domain.model.DeviceType;
 import com.yowyob.geofence.domain.model.GeospatialParameter;
 import com.yowyob.geofence.domain.model.NumericParameter;
 import com.yowyob.geofence.domain.model.ObjectParameter;
@@ -12,6 +13,7 @@ import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.StringParameter;
 import com.yowyob.geofence.domain.model.TrendType;
 import com.yowyob.geofence.domain.model.ZoneRuleType;
+import com.yowyob.geofence.config.IngestionProperties;
 import com.yowyob.geofence.domain.port.in.InstantiateTemplateUseCase;
 import com.yowyob.geofence.domain.port.in.InstantiationResult;
 import com.yowyob.geofence.domain.port.in.ManageDeviceUseCase;
@@ -47,6 +49,7 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
     private final ManageNumericParameterRulesUseCase numeric_rules_use_case;
     private final ManageGeospatialParameterRulesUseCase geo_rules_use_case;
     private final ManageStringParameterRulesUseCase string_rules_use_case;
+    private final IngestionProperties ingestionProperties;
 
     private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory(new PrecisionModel(), 4326);
 
@@ -57,7 +60,8 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
             ManageParameterUseCase manage_parameter_use_case,
             ManageNumericParameterRulesUseCase numeric_rules_use_case,
             ManageGeospatialParameterRulesUseCase geo_rules_use_case,
-            ManageStringParameterRulesUseCase string_rules_use_case
+            ManageStringParameterRulesUseCase string_rules_use_case,
+            IngestionProperties ingestionProperties
     ) {
         this.manage_object_template_use_case = manage_object_template_use_case;
         this.manage_platform_object_use_case = manage_platform_object_use_case;
@@ -66,6 +70,7 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         this.numeric_rules_use_case = numeric_rules_use_case;
         this.geo_rules_use_case = geo_rules_use_case;
         this.string_rules_use_case = string_rules_use_case;
+        this.ingestionProperties = ingestionProperties;
     }
 
     @Override
@@ -91,8 +96,13 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
                 externalUserId
         );
 
-        // 2. Create the Device
-        Device device = manage_device_use_case.registerDevice(platformId, object.id(), "Device for " + objectName);
+        // 2. Create the Device. A template instance is consumed by the mobile app,
+        //    so the pairing medium is a QR code (device kind `mobile_app`).
+        //    The interval is not part of the template payload: the documented
+        //    default applies and is then carried by the QR below (L6).
+        Device device = manage_device_use_case.registerDevice(
+                platformId, object.id(), "Device for " + objectName, DeviceType.MOBILE_APP, null
+        );
 
         // 3. Create Parameters and Apply Rules
         List<MobileQrConfigBuilder.ParameterSource> mobileSources = new ArrayList<>();
@@ -135,12 +145,14 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         }
 
         // Return Result
-        String ingestionUrl = "https://api.geofence.io/v1/mesures/" + object.id() + "?apiKey=" + device.api_key();
+        String ingestionUrl = ingestionProperties.buildDeviceIngestionUrl(object.id(), device.api_key());
         Map<String, Object> configurationMobile = MobileQrConfigBuilder.build(
                 object.id(),
                 objectName,
                 ingestionUrl,
-                mobileSources
+                mobileSources,
+                device.type().wireValue(),
+                device.transmission_interval_seconds()
         );
         return new InstantiationResult(object.id(), device.api_key(), ingestionUrl, configurationMobile);
     }

@@ -133,7 +133,7 @@ public class NumericRuleEvaluator implements RuleEvaluator {
                 baseline.stripTrailingZeros().toPlainString(), value.stripTrailingZeros().toPlainString()
         );
         return RuleEvaluation.violated(new RuleViolation(
-                RuleType.TREND, Severity.WARNING, value.stripTrailingZeros().toPlainString(), message
+                RuleType.TREND, Severity.CRITICAL, value.stripTrailingZeros().toPlainString(), message
         ));
     }
 
@@ -148,7 +148,7 @@ public class NumericRuleEvaluator implements RuleEvaluator {
                     parameter.name(), value.stripTrailingZeros().toPlainString(),
                     min.stripTrailingZeros().toPlainString(), suffix
             );
-            return new RuleViolation(ruleType, Severity.WARNING, value.stripTrailingZeros().toPlainString(), message);
+            return new RuleViolation(ruleType, Severity.CRITICAL, value.stripTrailingZeros().toPlainString(), message);
         }
         if (alertIfAbove && max != null && value.compareTo(max) > 0) {
             String message = String.format(
@@ -156,7 +156,7 @@ public class NumericRuleEvaluator implements RuleEvaluator {
                     parameter.name(), value.stripTrailingZeros().toPlainString(),
                     max.stripTrailingZeros().toPlainString(), suffix
             );
-            return new RuleViolation(ruleType, Severity.WARNING, value.stripTrailingZeros().toPlainString(), message);
+            return new RuleViolation(ruleType, Severity.CRITICAL, value.stripTrailingZeros().toPlainString(), message);
         }
         return null;
     }

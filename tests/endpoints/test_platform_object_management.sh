@@ -379,13 +379,35 @@ OBJECT_MAIN_ID="$OBJECT_1_ID"
 # ===========================================================================
 section "2. CONSULTATION D'OBJETS"
 
-test_header "2.0 - Liste vide sur plateforme sans objet" "Nouvelle plateforme"
+test_header "2.0 - Plateforme sans objet" \
+    "V19 : un developer = une plateforme ; on reutilise celle creee en 1.x"
+# Depuis V19, une seconde plateforme pour le meme developer est refusee (409).
+# On verifie donc le cas 'plateforme sans objet' sur une plateforme fraiche
+# appartenant a un AUTRE developer.
+SUFFIX_EMPTY=$(date +%s%N)
+do_post "${API_USERS}/register" "{
+    \"first_name\": \"Empty\",
+    \"last_name\": \"Owner\",
+    \"email\": \"empty_owner_${SUFFIX_EMPTY}@test.com\",
+    \"username\": \"empty_owner_${SUFFIX_EMPTY}\",
+    \"password\": \"Password123!\",
+    \"role\": \"DEVELOPER\"
+}"
+EMPTY_DEV_ID=$(echo "$RESP_BODY" | jq -r ".id" 2>/dev/null || echo "")
+
 do_post "${API_PLATFORMS}" "{
-    \"developer_id\": \"${DEV_ID}\",
-    \"name\": \"Empty Objects Platform ${SUFFIX}\",
+    \"developer_id\": \"${EMPTY_DEV_ID}\",
+    \"name\": \"Empty Objects Platform ${SUFFIX_EMPTY}\",
     \"description\": \"No objects yet\"
 }"
 EMPTY_PLATFORM_ID=$(echo "$RESP_BODY" | jq -r ".id")
+if [ "$EMPTY_PLATFORM_ID" = "null" ] || [ -z "$EMPTY_PLATFORM_ID" ]; then
+    echo -e "    ${RED}[FAIL]${NC} plateforme vide non creee (id=$EMPTY_PLATFORM_ID)"
+    FAILED=$((FAILED + 1))
+fi
+# Cette plateforme appartient a un AUTRE developer : elle sert de "plateforme
+# etrangere" pour tous les tests de cloisonnement (2.5, 3.4, devices...).
+PLATFORM_2_ID="$EMPTY_PLATFORM_ID"
 do_get "${API_PLATFORMS}/${EMPTY_PLATFORM_ID}/objects"
 assert_http_code "$RESP_CODE" "200" "2.0 HTTP" || true
 assert_json_array_length "$RESP_BODY" "0" "2.0 empty list" || true
@@ -408,10 +430,11 @@ test_header "2.4 - Echec GET objet inexistant" "GET unknown object id"
 do_get "${OBJ_API}/${NULL_UUID}"
 assert_http_code "$RESP_CODE" "404" "2.4 HTTP" || true
 
-test_header "2.5 - Echec GET objet mauvaise plateforme" "Upgrade + 2e plateforme"
-do_post "${API_PLATFORMS}" "{\"developer_id\":\"${DEV_ID}\",\"name\":\"Second Platform\",\"description\":\"For scope tests\"}"
-PLATFORM_2_ID=$(echo "$RESP_BODY" | jq -r ".id")
-do_get "${API_PLATFORMS}/${PLATFORM_2_ID}/objects/${OBJECT_1_ID}"
+test_header "2.5 - Echec GET objet mauvaise plateforme" \
+    "Un objet de la plateforme A ne doit pas etre visible depuis la plateforme B"
+# On reutilise la plateforme du developer 'Empty Owner' (creee en 2.0) :
+# depuis V19, un developer ne peut pas avoir deux plateformes.
+do_get "${API_PLATFORMS}/${EMPTY_PLATFORM_ID}/objects/${OBJECT_1_ID}"
 assert_http_code "$RESP_CODE" "404" "2.5 wrong platform" || true
 
 test_header "2.6 - GET par external_identifier" "GET .../by-identifier/{ext}"
@@ -626,17 +649,15 @@ assert_http_code "$RESP_CODE" "200" "5.3 HTTP" || true
 assert_json_field "$RESP_BODY" "parameter_type" "GEOSPATIAL" || true
 PARAM_GEO=$(echo "$RESP_BODY" | jq -r ".id")
 
-test_header "5.4 - Second parametre numerique (meme type)" "POST numeric humidity"
-do_post "${PARAM_API}/numeric" '{"name":"humidity","last_value":"{\"value\":65}","storage_precision":1}'
-assert_http_code "$RESP_CODE" "200" "5.4 HTTP" || true
-PARAM_NUM_2=$(echo "$RESP_BODY" | jq -r ".id")
-if [ "$PARAM_NUM_1" != "$PARAM_NUM_2" ]; then
-    echo -e "    ${GREEN}[PASS]${NC} Deux parametres numeriques ont des id distincts"
-    PASSED=$((PASSED + 1))
-else
-    echo -e "    ${RED}[FAIL]${NC} ids numeriques identiques"
-    FAILED=$((FAILED + 1))
-fi
+test_header "5.4 - Quota de parametres par objet (limite 3 en plan par defaut)" \
+    "POST numeric au-dela du quota : doit renvoyer 409, pas 500"
+# L'objet a deja 3 parametres (numeric + string + geospatial). Le plan par
+# defaut autorise 3 parametres par objet : le 4e doit etre refuse proprement.
+# Regression corrigee : ParameterService levait IllegalStateException, ce qui
+# produisait un 500 INTERNAL_ERROR au lieu d'un 409 PARAMETER_LIMIT_EXCEEDED.
+do_post "${PARAM_API}/numeric" '{"name":"humidity","last_value":"{\"value\":65,\"unit\":\"%\"}","storage_precision":1}'
+assert_http_code "$RESP_CODE" "409" "5.4 HTTP (quota)" || true
+assert_json_field "$RESP_BODY" "error_code" "PARAMETER_LIMIT_EXCEEDED" || true
 
 test_header "5.5 - Echec parametre objet inexistant" "POST unknown object"
 do_post "$(params_url "$PLATFORM_ID" "$NULL_UUID")/numeric" '{"name":"x","last_value":"{}","storage_precision":1}'
@@ -660,7 +681,9 @@ assert_http_code "$RESP_CODE" "400" "5.8 HTTP" || true
 test_header "5.9 - Liste tous les parametres" "GET .../parameters"
 do_get "${PARAM_API}"
 assert_http_code "$RESP_CODE" "200" "5.9 HTTP" || true
-assert_json_array_min_length "$RESP_BODY" 4 || true
+# Trois parametres crees avec succes (numeric, string, geospatial) ; le 4e a
+# ete refuse par le quota, il ne doit donc pas apparaitre dans la liste.
+assert_json_array_min_length "$RESP_BODY" 3 || true
 
 test_header "5.10 - Liste filtre NUMERIC" "GET ?type=NUMERIC"
 do_get "${PARAM_API}?type=NUMERIC"

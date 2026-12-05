@@ -1,0 +1,25 @@
+[Unit]
+Description=Geofence Web (Next.js)
+Documentation=https://github.com/your-org/geofence-frontend
+After=network-online.target geofence-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=geofence
+Group=geofence
+WorkingDirectory=/opt/geofence/current/frontend
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

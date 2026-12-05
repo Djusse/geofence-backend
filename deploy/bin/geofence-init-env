@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# Crée /etc/geofence/api.env sur l'instance EC2.
+# S'exécute en ROOT, une seule fois, après l'installation de PostgreSQL/Redis.
+#
+# Pourquoi ce script : saisir un mot de passe SMTP directement dans une
+# commande `sudo tee ... <<EOF` le laisse dans l'historique bash et dans
+# /proc/<pid>/cmdline. Ici les secrets sont lus avec `read -s` et écrits
+# directement dans un fichier en mode 600, avant un chmod 640 final.
+#
+# Usage :
+#   sudo /opt/geofence/bin/geofence-init-env
+#   sudo /opt/geofence/bin/geofence-init-env --force   # écrase l'existant
+# ---------------------------------------------------------------------------
+set -Eeuo pipefail
+
+ETC_ROOT="${GEOFENCE_ETC_ROOT:-/etc/geofence}"
+TARGET="$ETC_ROOT/api.env"
+SERVICE_USER="${GEOFENCE_SERVICE_USER:-geofence}"
+SERVICE_GROUP="${GEOFENCE_SERVICE_GROUP:-geofence}"
+DOMAIN="${GEOFENCE_PUBLIC_HOST:-}"
+
+die() { echo "ERREUR : $*" >&2; exit 1; }
+info() { echo "==> $*"; }
+ask() { printf '  %s : ' "$1"; }
+
+[[ "$(id -u)" -eq 0 ]] || die "ce script doit être lancé avec sudo"
+id "$SERVICE_USER" >/dev/null 2>&1 || die "utilisateur '$SERVICE_USER' absent (voir le plan, §4.3)"
+
+FORCE=0
+[[ "${1:-}" == "--force" ]] && FORCE=1
+if [[ -f "$TARGET" && "$FORCE" -eq 0 ]]; then
+    die "$TARGET existe déjà. Relancer avec --force pour l'écraser."
+fi
+
+install -d -m 755 "$ETC_ROOT"
+
+echo
+info "Configuration de $TARGET"
+echo "    Les secrets sont générés automatiquement quand c'est possible."
+echo "    Les saisies ne s'affichent pas et ne vont pas dans l'historique."
+echo
+
+# --- Base de données -------------------------------------------------------
+ask "Mot de passe PostgreSQL pour l'utilisateur 'geofence'"
+read -rs DB_PASS; echo
+if [[ -z "$DB_PASS" ]]; then
+    DB_PASS="$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)"
+    echo "    (vide : mot de passe généré — pensez à l'appliquer en base avec ALTER ROLE)"
+fi
+
+# --- Secrets applicatifs ---------------------------------------------------
+JWT_SECRET="$(openssl rand -base64 48 | tr -d '\n')"
+ADMIN_LINK_SECRET="$(openssl rand -hex 32)"
+info "Secrets JWT et magic-link générés"
+
+# --- Email -----------------------------------------------------------------
+echo
+ask "Adresse email d'envoi (GEOFENCE_MAIL_USERNAME)"
+read -r MAIL_USER
+ask "Mot de passe d'application (16 caractères, sans espaces)"
+read -rs MAIL_PASS; echo
+if [[ -z "$MAIL_USER" || -z "$MAIL_PASS" ]]; then
+    echo "    (vide : les champs resteront vides, les emails seront désactivés)"
+fi
+if [[ "$MAIL_PASS" == *" "* ]]; then
+    echo "    ATTENTION : le mot de passe contient des espaces. Gmail les retire."
+    echo "    Cela provoquera une erreur 535-5.7.8."
+fi
+
+# --- Domaine ---------------------------------------------------------------
+if [[ -z "$DOMAIN" ]]; then
+    ask "Nom de domaine public (ex. geofence.example.com), vide si absent"
+    read -r DOMAIN
+fi
+if [[ -n "$DOMAIN" ]]; then
+    PUBLIC_BASE="https://$DOMAIN"
+    ORIGIN="https://$DOMAIN"
+else
+    PUBLIC_BASE=""
+    ORIGIN=""
+fi
+
+# --- Écriture --------------------------------------------------------------
+info "écriture de $TARGET"
+umask 077
+cat > "$TARGET" <<EOF
+# Généré par geofence-init-env le $(date -u +%Y-%m-%dT%H:%M:%SZ)
+# NE PAS COMMITTER. Ce fichier ne vit que sur l'instance EC2.
+
+GEOFENCE_DB_URL=jdbc:postgresql://127.0.0.1:5432/geofence
+GEOFENCE_DB_USERNAME=geofence
+GEOFENCE_DB_PASSWORD=$DB_PASS
+
+GEOFENCE_JWT_SECRET=$JWT_SECRET
+GEOFENCE_ADMIN_LINK_SECRET=$ADMIN_LINK_SECRET
+
+GEOFENCE_CACHE_TYPE=redis
+GEOFENCE_REDIS_HOST=127.0.0.1
+GEOFENCE_REDIS_PORT=6379
+
+SERVER_ADDRESS=127.0.0.1
+SERVER_PORT=8080
+
+GEOFENCE_IMAGE_STORAGE_ROOT=/var/lib/geofence/object-images
+GEOFENCE_PUBLIC_BASE_URL=$PUBLIC_BASE
+
+GEOFENCE_CORS_ALLOWED_ORIGINS=$ORIGIN
+GEOFENCE_FRONTEND_URL=$PUBLIC_BASE
+
+GEOFENCE_MAIL_HOST=smtp.gmail.com
+GEOFENCE_MAIL_PORT=465
+GEOFENCE_MAIL_USERNAME=$MAIL_USER
+GEOFENCE_MAIL_PASSWORD=$MAIL_PASS
+
+GEOFENCE_ADMIN_LINK_TTL_MINUTES=-1
+EOF
+
+chown "root:$SERVICE_GROUP" "$TARGET"
+chmod 640 "$TARGET"
+
+# --- Contrôles -------------------------------------------------------------
+echo
+info "vérifications"
+
+MISSING=()
+for key in GEOFENCE_JWT_SECRET GEOFENCE_ADMIN_LINK_SECRET GEOFENCE_DB_PASSWORD; do
+    value="$(grep -E "^${key}=" "$TARGET" | cut -d= -f2- || true)"
+    [[ -n "$value" ]] || MISSING+=("$key")
+done
+(( ${#MISSING[@]} == 0 )) || die "valeurs manquantes : ${MISSING[*]}"
+
+THEME_PERMS="$(stat -c '%a %U:%G' "$TARGET")"
+echo "    droits : $THEME_PERMS (attendu 640 root:$SERVICE_GROUP)"
+
+if [[ -z "$MAIL_USER" || -z "$MAIL_PASS" ]]; then
+    echo "    ATTENTION : email non configuré. Le démarrage de l'API échouera"
+    echo "    car GEOFENCE_MAIL_USERNAME/PASSWORD n'ont pas de valeur par défaut."
+fi
+
+echo
+info "terminé"
+echo "    Fichier   : $TARGET"
+echo "    Éditer    : sudo nano $TARGET"
+echo "    Relire    : sudo grep -c '=' $TARGET"
+echo
+echo "    Pensez à générer aussi /etc/geofence/deploy.env à partir de"
+echo "    deploy/deploy.env.example (chmod 644)."

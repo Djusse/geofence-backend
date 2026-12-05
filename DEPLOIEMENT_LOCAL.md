@@ -111,7 +111,39 @@ Flyway (`V1` → `V4`) au démarrage.
 
 ## 5. Configuration (variables d'environnement)
 
-Toutes les valeurs ont un défaut adapté au local ; surchargez-les au besoin.
+### Où mettre le mot de passe d'application SMTP en local
+
+**Fichier** : `geofence-backend/.env` (à créer, jamais commité — il est listé dans
+[`.gitignore`](.gitignore)).
+
+Spring Boot **ne lit pas** `.env` nativement. Deux façons de le charger :
+
+```bash
+# Méthode recommandée : le script exporte les variables puis lance Spring Boot
+cp .env.example .env
+chmod 600 .env
+nano .env          # renseigner GEOFENCE_MAIL_USERNAME et GEOFENCE_MAIL_PASSWORD
+./dev-run.sh
+```
+
+```bash
+# Méthode manuelle, pour un test ponctuel
+set -a; source .env; set +a
+./mvnw spring-boot:run
+```
+
+Sans le `source`, un `./mvnw spring-boot:run` lancé directement échoue au
+démarrage avec `Could not resolve placeholder 'GEOFENCE_JWT_SECRET'` : c'est le
+comportement attendu depuis le durcissement des secrets.
+
+> Docker Compose lit `.env` automatiquement via `env_file:` — c'est pour cela que
+> le fichier porte ce nom. Vous pouvez donc aussi tester avec `./start.sh`.
+
+### Valeurs par défaut
+
+Les valeurs de connexion ont un défaut adapté au local ; surchargez-les au besoin.
+Les **secrets** (JWT, magic-link, email) n'ont volontairement aucune valeur par
+défaut.
 
 | Variable | Défaut | Description |
 |----------|--------|-------------|
@@ -123,6 +155,17 @@ Toutes les valeurs ont un défaut adapté au local ; surchargez-les au besoin.
 | `GEOFENCE_REDIS_HOST` | `localhost` | Hôte Redis |
 | `GEOFENCE_REDIS_PORT` | `6379` | Port Redis |
 | `GEOFENCE_REDIS_PASSWORD` | *(vide)* | Mot de passe Redis (optionnel) |
+| `GEOFENCE_FRONTEND_URL` | `http://localhost:3000` | Base des liens envoyés par email (vérification de compte, réinitialisation) |
+| `GEOFENCE_MAIL_HOST` | `smtp.gmail.com` | Serveur SMTP |
+| `GEOFENCE_MAIL_PORT` | `465` | Port SMTP (SSL) |
+| `GEOFENCE_MAIL_USERNAME` | *(aucun)* | Compte d'envoi |
+| `GEOFENCE_MAIL_PASSWORD` | *(aucun)* | Mot de passe d'application (16 car., sans espaces) |
+| `GEOFENCE_MAIL_FROM` | *(vide)* | Adresse d'expédition ; vide ⇒ `GEOFENCE_MAIL_USERNAME` |
+
+> `GEOFENCE_FRONTEND_URL` doit être une URL **absolue joignable par le destinataire**
+> de l'email. En production, la renseigner avec le domaine public, sinon les
+> boutons « Activer mon compte » et « Réinitialiser le mot de passe » pointeront
+> vers `localhost:3000`, donc vers la machine du destinataire.
 
 Paramètres applicatifs notables (`src/main/resources/application.yaml`) :
 
