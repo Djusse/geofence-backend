@@ -69,6 +69,26 @@ public class GeospatialParameterRuleService implements ManageGeospatialParameter
     }
 
     @Override
+    public CircleZoneRule addCircleZone(
+            UUID platformId, UUID objectId, UUID parameterId,
+            Point center, int radiusMeters, ZoneRuleType zoneRuleType, String name
+    ) {
+        support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.GEOSPATIAL);
+        CircleZoneRule rule = CircleZoneRule.create(parameterId, center, radiusMeters, zoneRuleType);
+        return persistence.saveCircle(rule);
+    }
+
+    @Override
+    public PolygonZoneRule addPolygonZone(
+            UUID platformId, UUID objectId, UUID parameterId,
+            Polygon area, ZoneRuleType zoneRuleType, String name
+    ) {
+        support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.GEOSPATIAL);
+        PolygonZoneRule rule = PolygonZoneRule.create(parameterId, area, zoneRuleType);
+        return persistence.savePolygon(rule);
+    }
+
+    @Override
     public PredefinedRoute setRoute(
             UUID platformId, UUID objectId, UUID parameterId,
             String name, LineString path, int toleranceMeters, boolean active

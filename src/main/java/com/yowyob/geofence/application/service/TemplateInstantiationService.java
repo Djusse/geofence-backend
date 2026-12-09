@@ -83,7 +83,11 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
     ) {
         ObjectTemplate template = manage_object_template_use_case.get(platformId, templateId);
 
-        // Validation against template can be added here parsing template.parameter_types_json()
+        // P1 fix: si aucun paramètre n'est fourni explicitement, on hérite
+        // automatiquement de tous les typesParametres définis dans le template.
+        if (parameters == null || parameters.isEmpty()) {
+            parameters = resolveParametersFromTemplate(template);
+        }
 
         // 1. Create the Object
         UUID externalIdentifier = UUID.randomUUID();
@@ -185,62 +189,62 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         List<Map<String, Object>> regles = (List<Map<String, Object>>) config.get("regles");
         if (regles == null || regles.isEmpty()) return;
 
-        String ruleType = null;
+        // P3 fix: traiter chaque règle indépendamment au lieu de retourner
+        // dès la première règle non-SEUIL_SIMPLE. Plusieurs règles peuvent
+        // coexister sur un même paramètre (ex: SEUIL_SIMPLE + TENDANCE).
         BigDecimal minVal = null;
         BigDecimal maxVal = null;
         boolean alertBelow = false;
         boolean alertAbove = false;
+        boolean hasSeuilSimple = false;
 
         for (Map<String, Object> regle : regles) {
             String type = regle.getOrDefault("type", "").toString();
-            if ("SEUIL_SIMPLE".equals(type)) {
-                ruleType = "SEUIL_SIMPLE";
-                String direction = regle.getOrDefault("direction", "").toString();
-                Object valeurObj = regle.get("valeur");
-                if (valeurObj != null) {
-                    BigDecimal valeur = new BigDecimal(valeurObj.toString());
-                    if ("min".equals(direction)) {
-                        minVal = valeur;
-                        alertBelow = true;
-                    } else if ("max".equals(direction)) {
-                        maxVal = valeur;
-                        alertAbove = true;
+            switch (type) {
+                case "SEUIL_SIMPLE" -> {
+                    hasSeuilSimple = true;
+                    String direction = regle.getOrDefault("direction", "").toString();
+                    Object valeurObj = regle.get("valeur");
+                    if (valeurObj != null) {
+                        BigDecimal valeur = new BigDecimal(valeurObj.toString());
+                        if ("min".equals(direction)) { minVal = valeur; alertBelow = true; }
+                        else if ("max".equals(direction)) { maxVal = valeur; alertAbove = true; }
                     }
                 }
-            } else if ("SEUIL_DYNAMIQUE".equals(type)) {
-                ruleType = "SEUIL_DYNAMIQUE";
-                List<Map<String, Object>> plages = (List<Map<String, Object>>) regle.get("plagesHoraires");
-                if (plages != null && !plages.isEmpty()) {
-                    List<ManageNumericParameterRulesUseCase.TimeSlotInput> slots = new ArrayList<>();
-                    for (Map<String, Object> plage : plages) {
-                        LocalTime start = LocalTime.parse(plage.get("heureDebut").toString());
-                        LocalTime end   = LocalTime.parse(plage.get("heureFin").toString());
-                        BigDecimal slotMin = plage.get("valeurMin") != null ? new BigDecimal(plage.get("valeurMin").toString()) : null;
-                        BigDecimal slotMax = plage.get("valeurMax") != null ? new BigDecimal(plage.get("valeurMax").toString()) : null;
-                        slots.add(new ManageNumericParameterRulesUseCase.TimeSlotInput(
-                                start, end, slotMin, slotMax, slotMin != null, slotMax != null
-                        ));
+                case "SEUIL_DYNAMIQUE" -> {
+                    List<Map<String, Object>> plages = (List<Map<String, Object>>) regle.get("plagesHoraires");
+                    if (plages != null && !plages.isEmpty()) {
+                        List<ManageNumericParameterRulesUseCase.TimeSlotInput> slots = new ArrayList<>();
+                        for (Map<String, Object> plage : plages) {
+                            LocalTime start = LocalTime.parse(plage.get("heureDebut").toString());
+                            LocalTime end   = LocalTime.parse(plage.get("heureFin").toString());
+                            BigDecimal slotMin = plage.get("valeurMin") != null ? new BigDecimal(plage.get("valeurMin").toString()) : null;
+                            BigDecimal slotMax = plage.get("valeurMax") != null ? new BigDecimal(plage.get("valeurMax").toString()) : null;
+                            slots.add(new ManageNumericParameterRulesUseCase.TimeSlotInput(
+                                    start, end, slotMin, slotMax, slotMin != null, slotMax != null
+                            ));
+                        }
+                        numeric_rules_use_case.setDynamicThreshold(platformId, objectId, parameterId, slots);
                     }
-                    numeric_rules_use_case.setDynamicThreshold(platformId, objectId, parameterId, slots);
                 }
-                return;
-            } else if ("TENDANCE".equals(type)) {
-                ruleType = "TENDANCE";
-                String dir = regle.getOrDefault("direction", "variation").toString().toUpperCase();
-                BigDecimal delta = new BigDecimal(regle.getOrDefault("deltaValeur", "10").toString());
-                int fenetreSecondes = Integer.parseInt(regle.getOrDefault("fenetreSecondes", "300").toString());
-                int dureeMinutes = Math.max(1, fenetreSecondes / 60);
-                TrendType trendType = switch (dir) {
-                    case "HAUSSE" -> TrendType.HAUSSE;
-                    case "BAISSE" -> TrendType.BAISSE;
-                    default -> TrendType.VARIATION;
-                };
-                numeric_rules_use_case.setTrend(platformId, objectId, parameterId, trendType, delta, dureeMinutes);
-                return;
+                case "TENDANCE" -> {
+                    String dir = regle.getOrDefault("direction", "variation").toString().toUpperCase();
+                    BigDecimal delta = new BigDecimal(regle.getOrDefault("deltaValeur", "10").toString());
+                    int fenetreSecondes = Integer.parseInt(regle.getOrDefault("fenetreSecondes", "300").toString());
+                    int dureeMinutes = Math.max(1, fenetreSecondes / 60);
+                    TrendType trendType = switch (dir) {
+                        case "HAUSSE" -> TrendType.HAUSSE;
+                        case "BAISSE" -> TrendType.BAISSE;
+                        default -> TrendType.VARIATION;
+                    };
+                    numeric_rules_use_case.setTrend(platformId, objectId, parameterId, trendType, delta, dureeMinutes);
+                }
+                default -> { /* type inconnu, ignoré */ }
             }
         }
 
-        if ("SEUIL_SIMPLE".equals(ruleType) && (alertBelow || alertAbove)) {
+        // Persiste le SEUIL_SIMPLE après avoir parcouru toutes les règles
+        if (hasSeuilSimple && (alertBelow || alertAbove)) {
             numeric_rules_use_case.setSimpleThreshold(
                     platformId, objectId, parameterId,
                     minVal, maxVal, alertBelow, alertAbove
@@ -254,30 +258,34 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         Map<String, Object> conf = (Map<String, Object>) config.get("configuration");
         if (conf == null) return;
 
+        // P4 fix : itère sur TOUTES les zones (addCircleZone / addPolygonZone)
+        // au lieu de ne prendre que le premier élément de chaque liste.
         List<Map<String, Object>> zonesCercle = (List<Map<String, Object>>) conf.get("zonesCercle");
-        if (zonesCercle != null && !zonesCercle.isEmpty()) {
-            Map<String, Object> zone = zonesCercle.get(0);
-            Map<String, Object> centre = (Map<String, Object>) zone.get("centre");
-            if (centre != null) {
-                List<Number> coords = (List<Number>) centre.get("coordinates");
-                if (coords != null && coords.size() >= 2) {
-                    double lng = coords.get(0).doubleValue();
-                    double lat = coords.get(1).doubleValue();
-                    Point centerPoint = GEOMETRY_FACTORY.createPoint(new Coordinate(lng, lat));
+        if (zonesCercle != null) {
+            for (Map<String, Object> zone : zonesCercle) {
+                try {
+                    Map<String, Object> centre = (Map<String, Object>) zone.get("centre");
+                    if (centre == null) continue;
+                    List<Number> coords = (List<Number>) centre.get("coordinates");
+                    if (coords == null || coords.size() < 2) continue;
+                    Point centerPoint = GEOMETRY_FACTORY.createPoint(
+                            new Coordinate(coords.get(0).doubleValue(), coords.get(1).doubleValue()));
                     int radius = Integer.parseInt(zone.getOrDefault("rayonMetres", "5000").toString());
                     ZoneRuleType ruleType = extractZoneRuleType(zone);
-                    geo_rules_use_case.setCircleZone(platformId, objectId, parameterId, centerPoint, radius, ruleType);
-                }
+                    String name = zone.containsKey("nom") ? zone.get("nom").toString() : null;
+                    geo_rules_use_case.addCircleZone(platformId, objectId, parameterId, centerPoint, radius, ruleType, name);
+                } catch (Exception ignored) {}
             }
         }
 
         List<Map<String, Object>> zonesPolygone = (List<Map<String, Object>>) conf.get("zonesPolygone");
-        if (zonesPolygone != null && !zonesPolygone.isEmpty()) {
-            Map<String, Object> zone = zonesPolygone.get(0);
-            Map<String, Object> polygone = (Map<String, Object>) zone.get("polygone");
-            if (polygone != null) {
-                List<List<List<Number>>> rings = (List<List<List<Number>>>) polygone.get("coordinates");
-                if (rings != null && !rings.isEmpty()) {
+        if (zonesPolygone != null) {
+            for (Map<String, Object> zone : zonesPolygone) {
+                try {
+                    Map<String, Object> polygone = (Map<String, Object>) zone.get("polygone");
+                    if (polygone == null) continue;
+                    List<List<List<Number>>> rings = (List<List<List<Number>>>) polygone.get("coordinates");
+                    if (rings == null || rings.isEmpty()) continue;
                     List<List<Number>> ring = rings.get(0);
                     Coordinate[] jtsCoords = ring.stream()
                             .map(pt -> new Coordinate(pt.get(0).doubleValue(), pt.get(1).doubleValue()))
@@ -292,8 +300,9 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
                     }
                     Polygon polygon = GEOMETRY_FACTORY.createPolygon(jtsCoords);
                     ZoneRuleType ruleType = extractZoneRuleType(zone);
-                    geo_rules_use_case.setPolygonZone(platformId, objectId, parameterId, polygon, ruleType);
-                }
+                    String name = zone.containsKey("nom") ? zone.get("nom").toString() : null;
+                    geo_rules_use_case.addPolygonZone(platformId, objectId, parameterId, polygon, ruleType, name);
+                } catch (Exception ignored) {}
             }
         }
 
@@ -339,5 +348,34 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
             return "ENTREE".equals(type) ? ZoneRuleType.INTERDITE_ENTREE : ZoneRuleType.INTERDITE_SORTIE;
         }
         return ZoneRuleType.INTERDITE_SORTIE;
+    }
+
+    /**
+     * P1 — Résout la liste de paramètres à créer à partir du JSON du template.
+     * Appelé quand l'appelant n'a pas fourni de liste explicite.
+     */
+    @SuppressWarnings("unchecked")
+    private List<ParameterInstantiationInput> resolveParametersFromTemplate(ObjectTemplate template) {
+        if (template.parameter_types_json() == null || template.parameter_types_json().isBlank()) {
+            return List.of();
+        }
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+            List<Map<String, Object>> types = mapper.readValue(
+                    template.parameter_types_json(),
+                    new com.fasterxml.jackson.core.type.TypeReference<>() {}
+            );
+            return types.stream()
+                    .filter(t -> t.get("nom") != null)
+                    .map(t -> new ParameterInstantiationInput(
+                            null,
+                            t.get("nom").toString(),
+                            t.getOrDefault("type", "STRING").toString().toUpperCase(),
+                            null
+                    ))
+                    .toList();
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 }

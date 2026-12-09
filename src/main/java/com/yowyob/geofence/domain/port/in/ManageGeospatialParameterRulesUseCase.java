@@ -21,14 +21,28 @@ public interface ManageGeospatialParameterRulesUseCase {
 
     GeospatialRuleConfiguration getRules(UUID platformId, UUID objectId, UUID parameterId);
 
+    /** Remplace l'unique cercle existant (comportement historique). */
     CircleZoneRule setCircleZone(
             UUID platformId, UUID objectId, UUID parameterId,
             Point center, int radiusMeters, ZoneRuleType zoneRuleType
     );
 
+    /** Ajoute un cercle supplémentaire sans supprimer les cercles existants (P4). */
+    CircleZoneRule addCircleZone(
+            UUID platformId, UUID objectId, UUID parameterId,
+            Point center, int radiusMeters, ZoneRuleType zoneRuleType, String name
+    );
+
+    /** Remplace l'unique polygone existant (comportement historique). */
     PolygonZoneRule setPolygonZone(
             UUID platformId, UUID objectId, UUID parameterId,
             Polygon area, ZoneRuleType zoneRuleType
+    );
+
+    /** Ajoute un polygone supplémentaire sans supprimer les polygones existants (P4). */
+    PolygonZoneRule addPolygonZone(
+            UUID platformId, UUID objectId, UUID parameterId,
+            Polygon area, ZoneRuleType zoneRuleType, String name
     );
 
     PredefinedRoute setRoute(

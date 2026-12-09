@@ -143,9 +143,18 @@ public class PlatformService implements
             throw new IllegalArgumentException("Invalid webhook URL. Must start with http:// or https://");
         }
 
+        // P9 fix : si le secret est absent du PATCH, on conserve l'ancien secret
+        // plutôt que d'en générer un nouveau. Un secret existant ne doit jamais
+        // être écrasé silencieusement — le client doit fournir explicitement un
+        // nouveau secret s'il veut le changer.
         String webhook_secret = secret;
         if (webhook_secret == null || webhook_secret.trim().isEmpty()) {
-            webhook_secret = generateSecureSecret();
+            Webhook existing = platform.webhook();
+            if (existing != null && existing.secret() != null && !existing.secret().isBlank()) {
+                webhook_secret = existing.secret();
+            } else {
+                webhook_secret = generateSecureSecret();
+            }
         }
 
         Webhook webhook = new Webhook(url, webhook_secret, true, Instant.now());

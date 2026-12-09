@@ -126,9 +126,12 @@ public class WebhookDispatchAdapter implements WebhookDispatchPort {
         map.put("objetId", alert.objectId());
         map.put("identifiantUtilisateur", alert.externalUserId());
         map.put("parametre", alert.parameterName());
+        map.put("typeRegle", alert.ruleType() != null ? alert.ruleType().name() : null);
+        map.put("severite", alert.severity() != null ? alert.severity().name().toLowerCase() : "critique");
         map.put("message", alert.message());
         map.put("valeurDeclenchante", alert.triggeringValue());
-        map.put("createdAt", alert.createdAt());
+        // P8 fix : ISO 8601 au lieu de secondes Unix décimales
+        map.put("createdAt", alert.createdAt() != null ? alert.createdAt().toString() : null);
         return map;
     }
 
