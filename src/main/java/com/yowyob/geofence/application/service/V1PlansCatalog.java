@@ -172,12 +172,30 @@ public class V1PlansCatalog {
     }
 
     public PlanAbonnementV1 defaultForParticulier() {
-        return findById("plan-particulier-gratuit")
-                .orElseThrow(() -> new IllegalStateException("Plan par défaut 'particulier' introuvable"));
+        // 1. Cherche d'abord l'ID canonique
+        Optional<PlanAbonnementV1> canonical = findById("plan-particulier-gratuit");
+        if (canonical.isPresent()) return canonical.get();
+        // 2. Fallback : premier plan actif de type particulier (prix le plus bas)
+        return repository.findByEstActifTrue().stream()
+                .filter(e -> "particulier".equalsIgnoreCase(e.getTypePlan()))
+                .min(java.util.Comparator.comparingDouble(
+                        e -> e.getPrix() != null ? e.getPrix().doubleValue() : 0))
+                .map(mapper::toDto)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Aucun plan particulier actif en base. Créez au moins un plan via /v1/admin/plans."));
     }
 
     public PlanAbonnementV1 defaultForPlateforme() {
-        return findById("plan-plateforme-gratuit")
-                .orElseThrow(() -> new IllegalStateException("Plan par défaut 'plateforme' introuvable"));
+        // 1. Cherche d'abord l'ID canonique
+        Optional<PlanAbonnementV1> canonical = findById("plan-plateforme-gratuit");
+        if (canonical.isPresent()) return canonical.get();
+        // 2. Fallback : premier plan actif de type plateforme (prix le plus bas)
+        return repository.findByEstActifTrue().stream()
+                .filter(e -> "plateforme".equalsIgnoreCase(e.getTypePlan()))
+                .min(java.util.Comparator.comparingDouble(
+                        e -> e.getPrix() != null ? e.getPrix().doubleValue() : 0))
+                .map(mapper::toDto)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Aucun plan plateforme actif en base. Créez au moins un plan via /v1/admin/plans."));
     }
 }
