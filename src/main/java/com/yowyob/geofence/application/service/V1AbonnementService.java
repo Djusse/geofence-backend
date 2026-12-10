@@ -51,6 +51,7 @@ public class V1AbonnementService {
     private final DevicePersistencePort device_persistence_port;
     private final ManageAlertsUseCase manage_alerts_use_case;
     private final SubscriptionPersistencePort subscription_persistence_port;
+    private final ApiUsageCounter api_usage_counter;
 
     public V1AbonnementService(
             GetActiveSubscriptionUseCase get_active_subscription_use_case,
@@ -62,7 +63,8 @@ public class V1AbonnementService {
             ParameterPersistencePort parameter_persistence_port,
             DevicePersistencePort device_persistence_port,
             ManageAlertsUseCase manage_alerts_use_case,
-            SubscriptionPersistencePort subscription_persistence_port
+            SubscriptionPersistencePort subscription_persistence_port,
+            ApiUsageCounter api_usage_counter
     ) {
         this.get_active_subscription_use_case = get_active_subscription_use_case;
         this.subscribe_user_use_case = subscribe_user_use_case;
@@ -74,6 +76,7 @@ public class V1AbonnementService {
         this.device_persistence_port = device_persistence_port;
         this.manage_alerts_use_case = manage_alerts_use_case;
         this.subscription_persistence_port = subscription_persistence_port;
+        this.api_usage_counter = api_usage_counter;
     }
 
     public AbonnementV1 getAbonnement(UUID user_id, UserRole role, UUID jwt_platform_id) {
@@ -107,8 +110,8 @@ public class V1AbonnementService {
                     plan.nom(),
                     plan.prix(),
                     expiration,
-                    positiveOrDefault(plan.limites().maxObjets(), 5),
-                    positiveOrDefault(plan.limites().maxParametresParObjet(), 3)
+                    limitOrDefault(plan.limites().maxObjets(), 5),
+                    limitOrDefault(plan.limites().maxParametresParObjet(), 3)
             );
         } else if (role == UserRole.DEVELOPER) {
             subscription = subscribe_user_use_case.subscribeDeveloper(
@@ -116,8 +119,8 @@ public class V1AbonnementService {
                     plan.nom(),
                     plan.prix(),
                     expiration,
-                    positiveOrDefault(plan.limites().maxObjets(), 5),
-                    positiveOrDefault(plan.limites().maxParametresParObjet(), 3)
+                    limitOrDefault(plan.limites().maxObjets(), 5),
+                    limitOrDefault(plan.limites().maxParametresParObjet(), 3)
             );
         } else {
             throw new IllegalArgumentException("Les super administrateurs n'ont pas d'abonnement.");
@@ -207,7 +210,10 @@ public class V1AbonnementService {
                 user_id, role, null, null, null, null, null, null, start_of_day, null
         );
         long alertes_aujourdhui = manage_alerts_use_case.summary(filter).total();
-        return new UtilisationAbonnementV1(objets, parametres, appareils, alertes_aujourdhui, 0);
+        long appels_api_aujourdhui = api_usage_counter.countToday(user_id);
+        return new UtilisationAbonnementV1(
+                objets, parametres, appareils, alertes_aujourdhui, appels_api_aujourdhui
+        );
     }
 
     private List<UUID> resolvePlatformIds(UUID user_id, UserRole role, UUID jwt_platform_id) {
@@ -225,7 +231,15 @@ public class V1AbonnementService {
         return List.of();
     }
 
-    private static int positiveOrDefault(int value, int default_value) {
-        return value > 0 ? value : default_value;
+    /**
+     * Resolves a plan limit into the value stored on the subscription.
+     *
+     * <p>The project convention is that 0 means "not specified" (fall back to the historical
+     * default) while a negative value means "unlimited" (for example -1) and must be preserved
+     * as-is. Using {@code value > 0} here silently turned unlimited test plans into
+     * 3 parameters / 5 objects, which produced the PARAMETER_LIMIT_EXCEEDED (limit: 3) errors.</p>
+     */
+    private static int limitOrDefault(int value, int default_value) {
+        return value == 0 ? default_value : value;
     }
 }

@@ -1,5 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.security;
 
+import com.yowyob.geofence.application.service.ApiUsageCounter;
 import com.yowyob.geofence.application.service.V1JwtRevocationService;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformApiKey;
@@ -38,17 +39,20 @@ public class V1AuthenticationWebFilter implements WebFilter {
     private final V1JwtRevocationService v1_jwt_revocation_service;
     private final PlatformApiKeyPersistencePort api_key_persistence_port;
     private final PlatformPersistencePort platform_persistence_port;
+    private final ApiUsageCounter api_usage_counter;
 
     public V1AuthenticationWebFilter(
             JwtTokenProvider jwt_token_provider,
             V1JwtRevocationService v1_jwt_revocation_service,
             PlatformApiKeyPersistencePort api_key_persistence_port,
-            PlatformPersistencePort platform_persistence_port
+            PlatformPersistencePort platform_persistence_port,
+            ApiUsageCounter api_usage_counter
     ) {
         this.jwt_token_provider = jwt_token_provider;
         this.v1_jwt_revocation_service = v1_jwt_revocation_service;
         this.api_key_persistence_port = api_key_persistence_port;
         this.platform_persistence_port = platform_persistence_port;
+        this.api_usage_counter = api_usage_counter;
     }
 
     @Override
@@ -100,6 +104,8 @@ public class V1AuthenticationWebFilter implements WebFilter {
                     token
             );
             exchange.getAttributes().put(AUTH_ATTRIBUTE, authentication);
+            // P10 : alimente appelsApiAujourdhui dans GET /v1/abonnement.
+            api_usage_counter.record(authentication.user_id());
             return chain.filter(exchange);
         } catch (JwtException exception) {
             return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "JWT invalide ou expiré."));

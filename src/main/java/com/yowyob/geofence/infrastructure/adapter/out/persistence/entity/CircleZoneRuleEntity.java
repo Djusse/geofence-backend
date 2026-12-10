@@ -26,8 +26,13 @@ public class CircleZoneRuleEntity {
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "geospatial_parameter_id", nullable = false, unique = true)
+    // A geospatial parameter may own several circle zones (migration V25 dropped the
+    // former unique constraint); the flag must therefore not be reintroduced here.
+    @Column(name = "geospatial_parameter_id", nullable = false)
     private UUID geospatialParameterId;
+
+    @Column(name = "name")
+    private String name;
 
     @Column(name = "radius_meters", nullable = false)
     private int radiusMeters;
@@ -50,13 +55,14 @@ public class CircleZoneRuleEntity {
 
     public CircleZoneRuleEntity(
             UUID id, UUID geospatialParameterId, Point center, int radiusMeters,
-            ZoneRuleType zoneRuleType, Instant createdAt, Instant updatedAt
+            ZoneRuleType zoneRuleType, String name, Instant createdAt, Instant updatedAt
     ) {
         this.id = id;
         this.geospatialParameterId = geospatialParameterId;
         this.center = center;
         this.radiusMeters = radiusMeters;
         this.zoneRuleType = zoneRuleType;
+        this.name = name;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -65,6 +71,8 @@ public class CircleZoneRuleEntity {
     public void setId(UUID id) { this.id = id; }
     public UUID getGeospatialParameterId() { return geospatialParameterId; }
     public void setGeospatialParameterId(UUID geospatialParameterId) { this.geospatialParameterId = geospatialParameterId; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
     public int getRadiusMeters() { return radiusMeters; }
     public void setRadiusMeters(int radiusMeters) { this.radiusMeters = radiusMeters; }
     public ZoneRuleType getZoneRuleType() { return zoneRuleType; }

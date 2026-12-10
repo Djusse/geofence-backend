@@ -71,6 +71,18 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
             );
         }
 
+        // P5 : l'identifiant utilisateur externe doit rester unique au sein d'une plateforme.
+        String normalized_external_user_id = normalizeExternalUserId(external_user_id);
+        if (normalized_external_user_id != null
+                && object_persistence_port
+                        .findFirstByPlatformIdAndExternalUserId(platform_id, normalized_external_user_id)
+                        .isPresent()) {
+            throw new PlatformObjectAlreadyExistsException(
+                    "Object with external user identifier already exists on platform: "
+                            + normalized_external_user_id
+            );
+        }
+
         int max_objects = resolveMaxObjectsPerPlatform(platform);
         long current_count = object_persistence_port.countByPlatformId(platform_id);
         // -1 means unlimited
@@ -81,9 +93,21 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
         }
 
         PlatformObject object = PlatformObject.create(
-                platform_id, name, external_identifier, description, object_type, external_user_id
+                platform_id, name, external_identifier, description, object_type, normalized_external_user_id
         );
         return object_persistence_port.save(object);
+    }
+
+    /**
+     * Trims the partner-side user identifier and turns blank input into {@code null} so the
+     * uniqueness check and the stored value stay consistent.
+     */
+    private static String normalizeExternalUserId(String external_user_id) {
+        if (external_user_id == null) {
+            return null;
+        }
+        String trimmed = external_user_id.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     @Override

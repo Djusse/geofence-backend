@@ -16,6 +16,8 @@ public record ObjetSurveilleV1(
         String description,
         String type,
         UUID utilisateurId,
+        /** Identifiant de l'utilisateur final chez le partenaire (P5), null si non fourni. */
+        String identifiantUtilisateur,
         UUID plateformeId,
         String statut,
         Instant createdAt,

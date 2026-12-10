@@ -15,6 +15,7 @@ import java.util.UUID;
  */
 public interface PlatformObjectJpaRepository extends JpaRepository<PlatformObjectEntity, UUID> {
     Optional<PlatformObjectEntity> findByPlatformIdAndExternalIdentifier(UUID platformId, UUID externalIdentifier);
+    Optional<PlatformObjectEntity> findFirstByPlatformIdAndExternalUserId(UUID platformId, String externalUserId);
     List<PlatformObjectEntity> findAllByPlatformId(UUID platformId);
     long countByPlatformId(UUID platformId);
     long countByPlatformIdAndActive(UUID platformId, boolean active);

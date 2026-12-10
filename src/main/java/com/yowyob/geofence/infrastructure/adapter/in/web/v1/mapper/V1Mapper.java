@@ -145,6 +145,7 @@ public final class V1Mapper {
                 description != null ? description : object.description(),
                 object_type != null ? object_type : object.objectType(),
                 owner_user_id,
+                object.external_user_id(),
                 object.platform_id(),
                 toStatutObjet(object.isActive()),
                 object.created_at(),
@@ -248,17 +249,38 @@ public final class V1Mapper {
             Optional<PolygonZoneRule> polygonRule,
             Optional<PredefinedRoute> routeRule
     ) {
+        return toParametreGeospatialComplet(
+                parameter,
+                circleRule.map(List::of).orElseGet(List::of),
+                polygonRule.map(List::of).orElseGet(List::of),
+                routeRule
+        );
+    }
+
+    /**
+     * Maps a GeospatialParameter with all its zone/route rules to the complete V1 DTO.
+     *
+     * <p>Every configured circle and polygon zone is exposed with the name it was created with
+     * (falling back to a generic label only when the caller stored no name).</p>
+     */
+    public static ParametreGeospatialCompletV1 toParametreGeospatialComplet(
+            GeospatialParameter parameter,
+            List<CircleZoneRule> circleRules,
+            List<PolygonZoneRule> polygonRules,
+            Optional<PredefinedRoute> routeRule
+    ) {
         List<ZoneCercleV1> zonesCercle = new ArrayList<>();
         List<ZonePolygoneV1> zonesPolygone = new ArrayList<>();
         TrajetPredefiniV1 trajet = null;
 
-        circleRule.ifPresent(r -> {
+        List<CircleZoneRule> circles = circleRules == null ? List.of() : circleRules;
+        for (CircleZoneRule r : circles) {
             String zoneType = mapZoneRuleType(r.zoneRuleType());
             List<RegleZoneV1> regles = List.of(new RegleZoneV1(zoneType, "ALERTE", "critique"));
             double[] coords = { r.center().getX(), r.center().getY() }; // [lng, lat]
             zonesCercle.add(new ZoneCercleV1(
                     r.id(),
-                    "Zone principale",
+                    zoneName(r.name(), "Zone circulaire"),
                     new ZoneCercleV1.CentrePointV1("Point", coords),
                     r.radiusMeters(),
                     regles,
@@ -266,9 +288,10 @@ public final class V1Mapper {
                     r.createdAt(),
                     r.updatedAt()
             ));
-        });
+        }
 
-        polygonRule.ifPresent(r -> {
+        List<PolygonZoneRule> polygons = polygonRules == null ? List.of() : polygonRules;
+        for (PolygonZoneRule r : polygons) {
             String zoneType = mapZoneRuleType(r.zoneRuleType());
             List<RegleZoneV1> regles = List.of(new RegleZoneV1(zoneType, "ALERTE", "critique"));
             Coordinate[] jtsCoords = r.area().getExteriorRing().getCoordinates();
@@ -278,14 +301,14 @@ public final class V1Mapper {
             }
             zonesPolygone.add(new ZonePolygoneV1(
                     r.id(),
-                    "Zone polygone",
+                    zoneName(r.name(), "Zone polygonale"),
                     new ZonePolygoneV1.PolygoneV1("Polygon", List.of(ring)),
                     regles,
                     true,
                     r.createdAt(),
                     r.updatedAt()
             ));
-        });
+        }
 
         if (routeRule.isPresent()) {
             PredefinedRoute r = routeRule.get();
@@ -359,6 +382,10 @@ public final class V1Mapper {
      * INTERDITE_SORTIE → "SORTIE" (alert when exiting)
      * INTERDITE_ENTREE → "ENTREE" (alert when entering)
      */
+    private static String zoneName(String name, String fallback) {
+        return name == null || name.isBlank() ? fallback : name;
+    }
+
     private static String mapZoneRuleType(ZoneRuleType zoneRuleType) {
         return switch (zoneRuleType) {
             case INTERDITE_SORTIE -> "SORTIE";

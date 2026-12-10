@@ -12,7 +12,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Input port for managing NUMERIC parameter rules. The three rule kinds are mutually exclusive.
+ * Input port for managing NUMERIC parameter rules.
+ *
+ * <p>The three rule kinds live in dedicated tables and can coexist on the same parameter
+ * (e.g. a simple threshold combined with a trend detector).</p>
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-03
@@ -34,6 +37,9 @@ public interface ManageNumericParameterRulesUseCase {
             UUID platformId, UUID objectId, UUID parameterId,
             TrendType trendType, BigDecimal percentage, int durationMinutes
     );
+
+    /** Removes only the simple threshold rule, leaving dynamic/trend rules untouched. */
+    void clearSimpleThreshold(UUID platformId, UUID objectId, UUID parameterId);
 
     void clearRules(UUID platformId, UUID objectId, UUID parameterId);
 

@@ -7,6 +7,7 @@ import com.yowyob.geofence.domain.port.out.GeospatialRulePersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.mapper.GeospatialRulePersistenceMapper;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -52,13 +53,27 @@ public class GeospatialRulePersistenceAdapter implements GeospatialRulePersisten
     }
 
     @Override
+    public List<CircleZoneRule> findAllCirclesByParameterId(UUID geospatialParameterId) {
+        return circleRepo.findAllByGeospatialParameterId(geospatialParameterId).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<PolygonZoneRule> findAllPolygonsByParameterId(UUID geospatialParameterId) {
+        return polygonRepo.findAllByGeospatialParameterId(geospatialParameterId).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public Optional<CircleZoneRule> findCircleByParameterId(UUID geospatialParameterId) {
-        return circleRepo.findByGeospatialParameterId(geospatialParameterId).map(mapper::toDomain);
+        return circleRepo.findFirstByGeospatialParameterId(geospatialParameterId).map(mapper::toDomain);
     }
 
     @Override
     public Optional<PolygonZoneRule> findPolygonByParameterId(UUID geospatialParameterId) {
-        return polygonRepo.findByGeospatialParameterId(geospatialParameterId).map(mapper::toDomain);
+        return polygonRepo.findFirstByGeospatialParameterId(geospatialParameterId).map(mapper::toDomain);
     }
 
     @Override

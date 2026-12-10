@@ -83,6 +83,7 @@ public class V1ObjetController {
             @RequestParam(defaultValue = "10") int limite,
             @RequestParam(required = false) String recherche,
             @RequestParam(required = false) String statut,
+            @RequestParam(required = false) String identifiantUtilisateur,
             @RequestParam(required = false) String triPar,
             @RequestParam(defaultValue = "desc") String ordreTri
     ) {
@@ -92,6 +93,7 @@ public class V1ObjetController {
             List<ObjetSurveilleV1> objects = manage_platform_object_use_case.listObjects(platform_id).stream()
                     .filter(obj -> matchesRecherche(obj, recherche))
                     .filter(obj -> matchesStatut(obj, statut))
+                    .filter(obj -> matchesIdentifiantUtilisateur(obj, identifiantUtilisateur))
                     .sorted(buildComparator(triPar, ordreTri))
                     .map(obj -> toObjetSummary(obj, owner_user_id))
                     .toList();
@@ -124,6 +126,9 @@ public class V1ObjetController {
             String nom = requireStringField(body, "nom");
             String description = body.get("description") != null ? String.valueOf(body.get("description")) : null;
             String type = body.containsKey("type") ? String.valueOf(body.get("type")) : "General";
+            String external_user_id = body.get("identifiantUtilisateur") != null
+                    ? String.valueOf(body.get("identifiantUtilisateur"))
+                    : null;
 
             // Device type — defaults to mobile_app when absent (backward compat).
             DeviceType device_type = DeviceType.MOBILE_APP;
@@ -154,7 +159,7 @@ public class V1ObjetController {
             }
 
             PlatformObject object = manage_platform_object_use_case.registerObject(
-                    platform_id, nom, UUID.randomUUID(), description, type
+                    platform_id, nom, UUID.randomUUID(), description, type, external_user_id
             );
             Device device = manage_device_use_case.registerDevice(
                     platform_id, object.id(), device_name, device_type, transmission_interval
@@ -262,6 +267,17 @@ public class V1ObjetController {
             return true;
         }
         return V1Mapper.toStatutObjet(object.isActive()).equalsIgnoreCase(statut);
+    }
+
+    /**
+     * P5 : filtre exact sur l'identifiant utilisateur externe fourni par le partenaire.
+     */
+    private static boolean matchesIdentifiantUtilisateur(PlatformObject object, String identifiantUtilisateur) {
+        if (identifiantUtilisateur == null || identifiantUtilisateur.isBlank()) {
+            return true;
+        }
+        String stored = object.external_user_id();
+        return stored != null && stored.equalsIgnoreCase(identifiantUtilisateur.trim());
     }
 
     private static Comparator<PlatformObject> buildComparator(String triPar, String ordreTri) {

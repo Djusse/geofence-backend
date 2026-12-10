@@ -1,11 +1,15 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.application.service.support.MeasurementValueParser;
 import com.yowyob.geofence.domain.model.Device;
 import com.yowyob.geofence.domain.model.IngestionResult;
 import com.yowyob.geofence.domain.model.NumericParameter;
+import com.yowyob.geofence.domain.model.PossibleValue;
+import com.yowyob.geofence.domain.model.StringParameter;
 import com.yowyob.geofence.domain.port.in.IngestMeasurementsUseCase;
 import com.yowyob.geofence.domain.port.out.DevicePersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
+import com.yowyob.geofence.domain.port.out.PossibleValuePersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.controller.GlobalExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +30,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @WebFluxTest(V1MesureController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, MeasurementValueParser.class})
 class V1MesureControllerTest {
 
     @Autowired
@@ -40,6 +44,9 @@ class V1MesureControllerTest {
 
     @MockitoBean
     private ParameterPersistencePort parameter_persistence_port;
+
+    @MockitoBean
+    private PossibleValuePersistencePort possible_value_persistence_port;
 
     @Test
     void pingReturnsOkWhenApiKeyValid() {
@@ -200,6 +207,62 @@ class V1MesureControllerTest {
                 .jsonPath("$.alertesDeclenchees").isEqualTo(2)
                 .jsonPath("$.echecs").isArray()
                 .jsonPath("$.echecs.length()").isEqualTo(0);
+    }
+
+    /**
+     * P6 : a non-numeric value on a NUMERIC parameter must be rejected with 400 instead of
+     * being silently ignored by the ingestion pipeline.
+     */
+    @Test
+    void ingestRejectsTextValueOnNumericParameter() {
+        UUID object_id = UUID.randomUUID();
+        Device device = Device.create(object_id, "Mobile");
+        NumericParameter parameter = NumericParameter.create(object_id, "temperature", "0", BigDecimal.ONE);
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+        when(parameter_persistence_port.findById(parameter.id())).thenReturn(Optional.of(parameter));
+
+        webTestClient.post()
+                .uri("/v1/mesures/{objetId}?apiKey={apiKey}", object_id, device.api_key())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "parametreId": "%s",
+                          "valeur": "chaud"
+                        }
+                        """.formatted(parameter.id()))
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    /**
+     * P6 : a STRING value outside {@code valeursAutorisees} must be rejected with 400.
+     */
+    @Test
+    void ingestRejectsStringValueOutsideAllowedValues() {
+        UUID object_id = UUID.randomUUID();
+        Device device = Device.create(object_id, "Mobile");
+        StringParameter parameter = StringParameter.create(object_id, "etat", "{}");
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+        when(parameter_persistence_port.findById(parameter.id())).thenReturn(Optional.of(parameter));
+        when(possible_value_persistence_port.findAllByStringParameterId(parameter.id()))
+                .thenReturn(List.of(
+                        PossibleValue.create(parameter.id(), "OUVERT", false),
+                        PossibleValue.create(parameter.id(), "FERME", false)
+                ));
+
+        webTestClient.post()
+                .uri("/v1/mesures/{objetId}?apiKey={apiKey}", object_id, device.api_key())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "parametreId": "%s",
+                          "valeur": "INCONNU"
+                        }
+                        """.formatted(parameter.id()))
+                .exchange()
+                .expectStatus().isBadRequest();
     }
 
     @Test

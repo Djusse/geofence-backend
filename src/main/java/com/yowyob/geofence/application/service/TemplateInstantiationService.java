@@ -31,10 +31,12 @@ import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -73,7 +75,16 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         this.ingestionProperties = ingestionProperties;
     }
 
+    /**
+     * Instantiates an object from a template.
+     *
+     * <p>The whole operation runs inside a single transaction (P1 bis): if a parameter cannot be
+     * created (for example {@code PARAMETER_LIMIT_EXCEEDED}), the object and device created
+     * earlier in the method are rolled back instead of leaving a phantom object that pollutes the
+     * usage counters.</p>
+     */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public InstantiationResult instantiate(
             UUID platformId,
             UUID templateId,
@@ -83,11 +94,9 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
     ) {
         ObjectTemplate template = manage_object_template_use_case.get(platformId, templateId);
 
-        // P1 fix: si aucun paramètre n'est fourni explicitement, on hérite
-        // automatiquement de tous les typesParametres définis dans le template.
-        if (parameters == null || parameters.isEmpty()) {
-            parameters = resolveParametersFromTemplate(template);
-        }
+        // P1 fix: les paramètres du template (nom, type, règles, configuration) sont toujours
+        // résolus, puis les paramètres explicites de l'appelant prennent le dessus à nom égal.
+        parameters = mergeParameters(resolveParametersFromTemplate(template), parameters);
 
         // 1. Create the Object
         UUID externalIdentifier = UUID.randomUUID();
@@ -352,7 +361,12 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
 
     /**
      * P1 — Résout la liste de paramètres à créer à partir du JSON du template.
-     * Appelé quand l'appelant n'a pas fourni de liste explicite.
+     *
+     * <p>Chaque entrée {@code typesParametres} porte non seulement le nom et le type, mais aussi
+     * des indices de configuration ({@code valeursAutorisees}, {@code unite}, {@code capteurMobileId})
+     * ainsi que, éventuellement, un bloc {@code regles} / {@code configuration}. Ces éléments sont
+     * convertis en {@code rulesConfig} pour que l'instance hérite réellement des règles du template
+     * (et non seulement des noms et types).</p>
      */
     @SuppressWarnings("unchecked")
     private List<ParameterInstantiationInput> resolveParametersFromTemplate(ObjectTemplate template) {
@@ -371,11 +385,104 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
                             null,
                             t.get("nom").toString(),
                             t.getOrDefault("type", "STRING").toString().toUpperCase(),
-                            null
+                            buildRulesConfigFromTemplateEntry(t)
                     ))
                     .toList();
         } catch (Exception e) {
             return List.of();
         }
+    }
+
+    /**
+     * Construit le {@code rulesConfig} attendu par les services de règles à partir d'une entrée
+     * de template. Les clés plates documentées (valeursAutorisees en particulier) sont déplacées
+     * sous {@code configuration}, tandis qu'un éventuel bloc {@code regles}/{@code configuration}
+     * déjà présent est conservé tel quel.
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> buildRulesConfigFromTemplateEntry(Map<String, Object> definition) {
+        Map<String, Object> rulesConfig = new LinkedHashMap<>();
+
+        Object explicitRules = definition.get("regles");
+        if (explicitRules instanceof List<?> list && !list.isEmpty()) {
+            rulesConfig.put("regles", list);
+        }
+
+        Map<String, Object> configuration = new LinkedHashMap<>();
+        Object explicitConfiguration = definition.get("configuration");
+        if (explicitConfiguration instanceof Map<?, ?> existing) {
+            existing.forEach((key, value) -> configuration.put(String.valueOf(key), value));
+        }
+        Object valeursAutorisees = definition.get("valeursAutorisees");
+        if (valeursAutorisees instanceof List<?> values && !values.isEmpty()) {
+            configuration.putIfAbsent("valeursAutorisees", values);
+        }
+        Object valeursDeclenchantes = definition.get("valeursDeclenchantes");
+        if (valeursDeclenchantes instanceof List<?> values && !values.isEmpty()) {
+            configuration.putIfAbsent("valeursDeclenchantes", values);
+        }
+        Object unite = definition.get("unite");
+        if (unite != null) {
+            configuration.putIfAbsent("unite", unite.toString());
+        }
+        Object capteurMobileId = definition.get("capteurMobileId");
+        if (capteurMobileId != null) {
+            configuration.putIfAbsent("capteurMobileId", capteurMobileId.toString());
+        }
+        if (!configuration.isEmpty()) {
+            rulesConfig.put("configuration", configuration);
+        }
+        return rulesConfig;
+    }
+
+    /**
+     * Fusionne les paramètres du template et les paramètres explicites de l'appelant.
+     * Un paramètre explicite remplace l'entrée de template de même nom ; s'il n'apporte pas de
+     * {@code rulesConfig}, il hérite de celui du template. Les paramètres explicites absents du
+     * template sont conservés.
+     */
+    private static List<ParameterInstantiationInput> mergeParameters(
+            List<ParameterInstantiationInput> templateParameters,
+            List<ParameterInstantiationInput> explicitParameters
+    ) {
+        List<ParameterInstantiationInput> merged = new ArrayList<>();
+        List<ParameterInstantiationInput> overrides =
+                explicitParameters == null ? List.of() : explicitParameters;
+
+        for (ParameterInstantiationInput templateParameter : templateParameters) {
+            String templateKey = MobileQrConfigBuilder.normalizeParametreNom(templateParameter.parameterName());
+            ParameterInstantiationInput override = overrides.stream()
+                    .filter(candidate -> candidate.parameterName() != null)
+                    .filter(candidate -> MobileQrConfigBuilder.normalizeParametreNom(candidate.parameterName())
+                            .equals(templateKey))
+                    .findFirst()
+                    .orElse(null);
+            if (override == null) {
+                merged.add(templateParameter);
+                continue;
+            }
+            Map<String, Object> rulesConfig = override.rulesConfig();
+            if (rulesConfig == null || rulesConfig.isEmpty()) {
+                rulesConfig = templateParameter.rulesConfig();
+            }
+            merged.add(new ParameterInstantiationInput(
+                    override.templateParameterId(),
+                    override.parameterName(),
+                    override.parameterType() != null ? override.parameterType() : templateParameter.parameterType(),
+                    rulesConfig
+            ));
+        }
+
+        for (ParameterInstantiationInput override : overrides) {
+            boolean alreadyMerged = merged.stream()
+                    .anyMatch(candidate -> candidate.parameterName() != null
+                            && override.parameterName() != null
+                            && MobileQrConfigBuilder.normalizeParametreNom(candidate.parameterName())
+                                    .equals(MobileQrConfigBuilder.normalizeParametreNom(override.parameterName())));
+            if (!alreadyMerged) {
+                merged.add(override);
+            }
+        }
+        return merged;
     }
 }

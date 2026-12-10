@@ -1,6 +1,5 @@
 package com.yowyob.geofence.application.service;
 
-import com.yowyob.geofence.domain.exception.RuleTypeConflictException;
 import com.yowyob.geofence.domain.model.DynamicThresholdRule;
 import com.yowyob.geofence.domain.model.NumericRuleConfiguration;
 import com.yowyob.geofence.domain.model.ParameterType;
@@ -18,7 +17,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Application service managing NUMERIC parameter rules with exclusivity enforcement.
+ * Application service managing NUMERIC parameter rules.
+ *
+ * <p>Rule kinds (simple threshold, dynamic threshold, trend) are stored in separate tables and
+ * may coexist on the same parameter: a single SEUIL_SIMPLE + TENDANCE configuration is valid and
+ * must be persisted entirely.</p>
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-03
@@ -55,7 +58,6 @@ public class NumericParameterRuleService implements ManageNumericParameterRulesU
             BigDecimal minThreshold, BigDecimal maxThreshold, boolean alertIfBelow, boolean alertIfAbove
     ) {
         support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.NUMERIC);
-        rejectIfOtherKind(parameterId, NumericRuleKind.SIMPLE);
         persistence.deleteSimpleByParameterId(parameterId);
         SimpleThresholdRule rule = SimpleThresholdRule.create(
                 parameterId, minThreshold, maxThreshold, alertIfBelow, alertIfAbove
@@ -68,7 +70,6 @@ public class NumericParameterRuleService implements ManageNumericParameterRulesU
             UUID platformId, UUID objectId, UUID parameterId, List<TimeSlotInput> slots
     ) {
         support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.NUMERIC);
-        rejectIfOtherKind(parameterId, NumericRuleKind.DYNAMIC);
         List<TimeSlot> domainSlots = (slots == null ? List.<TimeSlotInput>of() : slots).stream()
                 .map(s -> TimeSlot.create(
                         s.startTime(), s.endTime(), s.minThreshold(), s.maxThreshold(),
@@ -81,12 +82,17 @@ public class NumericParameterRuleService implements ManageNumericParameterRulesU
     }
 
     @Override
+    public void clearSimpleThreshold(UUID platformId, UUID objectId, UUID parameterId) {
+        support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.NUMERIC);
+        persistence.deleteSimpleByParameterId(parameterId);
+    }
+
+    @Override
     public TrendRule setTrend(
             UUID platformId, UUID objectId, UUID parameterId,
             TrendType trendType, BigDecimal percentage, int durationMinutes
     ) {
         support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.NUMERIC);
-        rejectIfOtherKind(parameterId, NumericRuleKind.TREND);
         persistence.deleteTrendByParameterId(parameterId);
         TrendRule rule = TrendRule.create(parameterId, trendType, percentage, durationMinutes);
         return persistence.saveTrend(rule);
@@ -98,28 +104,5 @@ public class NumericParameterRuleService implements ManageNumericParameterRulesU
         persistence.deleteSimpleByParameterId(parameterId);
         persistence.deleteDynamicByParameterId(parameterId);
         persistence.deleteTrendByParameterId(parameterId);
-    }
-
-    /** Ensures only one rule kind exists; the incoming kind may replace itself but not coexist with others. */
-    private void rejectIfOtherKind(UUID parameterId, NumericRuleKind incoming) {
-        if (incoming != NumericRuleKind.SIMPLE && persistence.findSimpleByParameterId(parameterId).isPresent()) {
-            throw conflict("simple threshold");
-        }
-        if (incoming != NumericRuleKind.DYNAMIC && persistence.findDynamicByParameterId(parameterId).isPresent()) {
-            throw conflict("dynamic threshold");
-        }
-        if (incoming != NumericRuleKind.TREND && persistence.findTrendByParameterId(parameterId).isPresent()) {
-            throw conflict("trend");
-        }
-    }
-
-    private RuleTypeConflictException conflict(String existing) {
-        return new RuleTypeConflictException(
-                "Numeric parameter already has a " + existing + " rule. Clear it before configuring another kind."
-        );
-    }
-
-    private enum NumericRuleKind {
-        SIMPLE, DYNAMIC, TREND
     }
 }

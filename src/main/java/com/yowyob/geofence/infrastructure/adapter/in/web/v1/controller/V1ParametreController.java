@@ -136,8 +136,8 @@ public class V1ParametreController {
             );
             case GeospatialParameter geo -> V1Mapper.toParametreGeospatialComplet(
                     geo,
-                    geospatial_rule_port.findCircleByParameterId(parametreId),
-                    geospatial_rule_port.findPolygonByParameterId(parametreId),
+                    geospatial_rule_port.findAllCirclesByParameterId(parametreId),
+                    geospatial_rule_port.findAllPolygonsByParameterId(parametreId),
                     geospatial_rule_port.findRouteByParameterId(parametreId)
             );
             case StringParameter str -> {
@@ -190,8 +190,8 @@ public class V1ParametreController {
             persistGeospatialRules(platform_id, objetId, geo.id(), body);
             dto = V1Mapper.toParametreGeospatialComplet(
                     geo,
-                    geospatial_rule_port.findCircleByParameterId(geo.id()),
-                    geospatial_rule_port.findPolygonByParameterId(geo.id()),
+                    geospatial_rule_port.findAllCirclesByParameterId(geo.id()),
+                    geospatial_rule_port.findAllPolygonsByParameterId(geo.id()),
                     geospatial_rule_port.findRouteByParameterId(geo.id())
             );
         } else if (parameter instanceof StringParameter str) {
@@ -249,8 +249,8 @@ public class V1ParametreController {
             }
             dto = V1Mapper.toParametreGeospatialComplet(
                     geo,
-                    geospatial_rule_port.findCircleByParameterId(parametreId),
-                    geospatial_rule_port.findPolygonByParameterId(parametreId),
+                    geospatial_rule_port.findAllCirclesByParameterId(parametreId),
+                    geospatial_rule_port.findAllPolygonsByParameterId(parametreId),
                     geospatial_rule_port.findRouteByParameterId(parametreId)
             );
         } else if (parameter instanceof StringParameter str) {
@@ -331,8 +331,10 @@ public class V1ParametreController {
 
     /**
      * Persists numeric alert rules from the V1 payload.
-     * The payload contains a "regles" array where each rule has a "type" discriminator.
-     * Frontend sends: SEUIL_SIMPLE (direction=min/max), SEUIL_DYNAMIQUE, TENDANCE
+     *
+     * <p>The payload contains a "regles" array where each rule has a "type" discriminator.
+     * Rule kinds are independent (separate tables): SEUIL_SIMPLE, SEUIL_DYNAMIQUE and TENDANCE
+     * may be combined on the same parameter, so every kind present in the payload is persisted.</p>
      */
     @SuppressWarnings("unchecked")
     private void persistNumericRules(UUID platformId, UUID objectId, UUID parameterId, Map<String, Object> body) {
@@ -342,18 +344,19 @@ public class V1ParametreController {
             return;
         }
 
-        // Group by rule type (mutually exclusive)
-        String ruleType = null;
         BigDecimal minVal = null;
         BigDecimal maxVal = null;
         boolean alertBelow = false;
         boolean alertAbove = false;
+        List<ManageNumericParameterRulesUseCase.TimeSlotInput> dynamicSlots = null;
+        TrendType trendType = null;
+        BigDecimal trendDelta = null;
+        Integer trendDurationMinutes = null;
 
         for (Map<String, Object> regle : regles) {
             String type = regle.getOrDefault("type", "").toString();
 
             if ("SEUIL_SIMPLE".equals(type)) {
-                ruleType = "SEUIL_SIMPLE";
                 String direction = regle.getOrDefault("direction", "").toString();
                 Object valeurObj = regle.get("valeur");
                 if (valeurObj != null) {
@@ -367,7 +370,6 @@ public class V1ParametreController {
                     }
                 }
             } else if ("SEUIL_DYNAMIQUE".equals(type)) {
-                ruleType = "SEUIL_DYNAMIQUE";
                 List<Map<String, Object>> plages = (List<Map<String, Object>>) regle.get("plagesHoraires");
                 if (plages != null && !plages.isEmpty()) {
                     List<ManageNumericParameterRulesUseCase.TimeSlotInput> slots = new ArrayList<>();
@@ -380,30 +382,38 @@ public class V1ParametreController {
                                 start, end, slotMin, slotMax, slotMin != null, slotMax != null
                         ));
                     }
-                    numeric_rules_use_case.setDynamicThreshold(platformId, objectId, parameterId, slots);
+                    dynamicSlots = slots;
                 }
-                return;
             } else if ("TENDANCE".equals(type)) {
-                ruleType = "TENDANCE";
                 String dir = regle.getOrDefault("direction", "variation").toString().toUpperCase();
-                BigDecimal delta = new BigDecimal(regle.getOrDefault("deltaValeur", "10").toString());
+                trendDelta = new BigDecimal(regle.getOrDefault("deltaValeur", "10").toString());
                 int fenetreSecondes = Integer.parseInt(regle.getOrDefault("fenetreSecondes", "300").toString());
-                int dureeMinutes = Math.max(1, fenetreSecondes / 60);
-                TrendType trendType = switch (dir) {
+                trendDurationMinutes = Math.max(1, fenetreSecondes / 60);
+                trendType = switch (dir) {
                     case "HAUSSE" -> TrendType.HAUSSE;
                     case "BAISSE" -> TrendType.BAISSE;
                     default -> TrendType.VARIATION;
                 };
-                numeric_rules_use_case.setTrend(platformId, objectId, parameterId, trendType, delta, dureeMinutes);
-                return;
             }
         }
 
-        // Persist simple threshold (accumulated min/max from multiple rules)
-        if ("SEUIL_SIMPLE".equals(ruleType) && (alertBelow || alertAbove)) {
+        // Persist each kind independently so combined configurations survive.
+        if (alertBelow || alertAbove) {
             numeric_rules_use_case.setSimpleThreshold(
                     platformId, objectId, parameterId,
                     minVal, maxVal, alertBelow, alertAbove
+            );
+        } else {
+            numeric_rules_use_case.clearSimpleThreshold(platformId, objectId, parameterId);
+        }
+
+        if (dynamicSlots != null) {
+            numeric_rules_use_case.setDynamicThreshold(platformId, objectId, parameterId, dynamicSlots);
+        }
+
+        if (trendType != null && trendDelta != null && trendDurationMinutes != null) {
+            numeric_rules_use_case.setTrend(
+                    platformId, objectId, parameterId, trendType, trendDelta, trendDurationMinutes
             );
         }
     }
@@ -411,60 +421,65 @@ public class V1ParametreController {
     /**
      * Persists geospatial zone/route rules from the V1 payload.
      * The payload contains a "configuration" object with zonesCercle, zonesPolygone, trajetPredefini.
+     *
+     * <p>The V1 contract carries lists of zones, so every received zone is stored (P4) instead of
+     * keeping only the first one. Zones are replaced as a whole for the kind being sent: sending
+     * {@code zonesCercle} drops the previous circles before storing the new ones; omitting the key
+     * leaves existing zones untouched.</p>
      */
     @SuppressWarnings("unchecked")
     private void persistGeospatialRules(UUID platformId, UUID objectId, UUID parameterId, Map<String, Object> body) {
         Map<String, Object> config = (Map<String, Object>) body.get("configuration");
         if (config == null) return;
 
-        // Circle zone
+        // Circle zones — all of them, each one keeping its own name.
         List<Map<String, Object>> zonesCercle = (List<Map<String, Object>>) config.get("zonesCercle");
-        if (zonesCercle != null && !zonesCercle.isEmpty()) {
-            Map<String, Object> zone = zonesCercle.get(0); // Only one circle zone per parameter
-            Map<String, Object> centre = (Map<String, Object>) zone.get("centre");
-            if (centre != null) {
-                List<Number> coords = (List<Number>) centre.get("coordinates");
-                if (coords != null && coords.size() >= 2) {
-                    double lng = coords.get(0).doubleValue();
-                    double lat = coords.get(1).doubleValue();
-                    Point centerPoint = GEOMETRY_FACTORY.createPoint(new Coordinate(lng, lat));
-                    int radius = Integer.parseInt(zone.getOrDefault("rayonMetres", "5000").toString());
-                    ZoneRuleType ruleType = extractZoneRuleType(zone);
-                    geo_rules_use_case.setCircleZone(platformId, objectId, parameterId, centerPoint, radius, ruleType);
-                }
-            }
-        } else {
+        if (zonesCercle != null) {
             geo_rules_use_case.deleteCircleZone(platformId, objectId, parameterId);
+            for (Map<String, Object> zone : zonesCercle) {
+                Map<String, Object> centre = (Map<String, Object>) zone.get("centre");
+                if (centre == null) continue;
+                List<Number> coords = (List<Number>) centre.get("coordinates");
+                if (coords == null || coords.size() < 2) continue;
+                double lng = coords.get(0).doubleValue();
+                double lat = coords.get(1).doubleValue();
+                Point centerPoint = GEOMETRY_FACTORY.createPoint(new Coordinate(lng, lat));
+                int radius = Integer.parseInt(zone.getOrDefault("rayonMetres", "5000").toString());
+                ZoneRuleType ruleType = extractZoneRuleType(zone);
+                geo_rules_use_case.addCircleZone(
+                        platformId, objectId, parameterId, centerPoint, radius, ruleType, zoneName(zone)
+                );
+            }
         }
 
-        // Polygon zone
+        // Polygon zones — all of them, each one keeping its own name.
         List<Map<String, Object>> zonesPolygone = (List<Map<String, Object>>) config.get("zonesPolygone");
-        if (zonesPolygone != null && !zonesPolygone.isEmpty()) {
-            Map<String, Object> zone = zonesPolygone.get(0); // Only one polygon per parameter
-            Map<String, Object> polygone = (Map<String, Object>) zone.get("polygone");
-            if (polygone != null) {
-                List<List<List<Number>>> rings = (List<List<List<Number>>>) polygone.get("coordinates");
-                if (rings != null && !rings.isEmpty()) {
-                    List<List<Number>> ring = rings.get(0);
-                    Coordinate[] jtsCoords = ring.stream()
-                            .map(pt -> new Coordinate(pt.get(0).doubleValue(), pt.get(1).doubleValue()))
-                            .toArray(Coordinate[]::new);
-                    // Close ring if needed
-                    if (jtsCoords.length > 0 &&
-                            (jtsCoords[0].x != jtsCoords[jtsCoords.length - 1].x ||
-                             jtsCoords[0].y != jtsCoords[jtsCoords.length - 1].y)) {
-                        Coordinate[] closed = new Coordinate[jtsCoords.length + 1];
-                        System.arraycopy(jtsCoords, 0, closed, 0, jtsCoords.length);
-                        closed[jtsCoords.length] = jtsCoords[0];
-                        jtsCoords = closed;
-                    }
-                    Polygon polygon = GEOMETRY_FACTORY.createPolygon(jtsCoords);
-                    ZoneRuleType ruleType = extractZoneRuleType(zone);
-                    geo_rules_use_case.setPolygonZone(platformId, objectId, parameterId, polygon, ruleType);
-                }
-            }
-        } else {
+        if (zonesPolygone != null) {
             geo_rules_use_case.deletePolygonZone(platformId, objectId, parameterId);
+            for (Map<String, Object> zone : zonesPolygone) {
+                Map<String, Object> polygone = (Map<String, Object>) zone.get("polygone");
+                if (polygone == null) continue;
+                List<List<List<Number>>> rings = (List<List<List<Number>>>) polygone.get("coordinates");
+                if (rings == null || rings.isEmpty()) continue;
+                List<List<Number>> ring = rings.get(0);
+                Coordinate[] jtsCoords = ring.stream()
+                        .map(pt -> new Coordinate(pt.get(0).doubleValue(), pt.get(1).doubleValue()))
+                        .toArray(Coordinate[]::new);
+                // Close ring if needed
+                if (jtsCoords.length > 0 &&
+                        (jtsCoords[0].x != jtsCoords[jtsCoords.length - 1].x ||
+                         jtsCoords[0].y != jtsCoords[jtsCoords.length - 1].y)) {
+                    Coordinate[] closed = new Coordinate[jtsCoords.length + 1];
+                    System.arraycopy(jtsCoords, 0, closed, 0, jtsCoords.length);
+                    closed[jtsCoords.length] = jtsCoords[0];
+                    jtsCoords = closed;
+                }
+                Polygon polygon = GEOMETRY_FACTORY.createPolygon(jtsCoords);
+                ZoneRuleType ruleType = extractZoneRuleType(zone);
+                geo_rules_use_case.addPolygonZone(
+                        platformId, objectId, parameterId, polygon, ruleType, zoneName(zone)
+                );
+            }
         }
 
         // Predefined route
@@ -505,6 +520,17 @@ public class V1ParametreController {
                 .toList();
 
         string_rules_use_case.replacePossibleValues(platformId, objectId, parameterId, inputs);
+    }
+
+    /**
+     * Reads the optional zone name from the payload ("nom"), returning {@code null} when absent
+     * so the persistence layer stores no name and the mapper falls back to a generic label.
+     */
+    private static String zoneName(Map<String, Object> zone) {
+        Object nom = zone.get("nom");
+        if (nom == null) return null;
+        String value = nom.toString().trim();
+        return value.isEmpty() ? null : value;
     }
 
     /**

@@ -1,7 +1,6 @@
 package com.yowyob.geofence.application.service;
 
 import com.yowyob.geofence.domain.exception.InvalidRuleConfigurationException;
-import com.yowyob.geofence.domain.exception.RuleTypeConflictException;
 import com.yowyob.geofence.domain.model.DynamicThresholdRule;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.SimpleThresholdRule;
@@ -28,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,23 +93,34 @@ class NumericParameterRuleServiceTest {
         assertThat(rule.trendType()).isEqualTo(TrendType.HAUSSE);
     }
 
+    /**
+     * P3 : the three numeric rule kinds are stored in three distinct tables and may now
+     * coexist. Keeping a trend rule must not prevent adding a simple threshold.
+     */
     @Test
-    void shouldRejectSimpleWhenTrendAlreadyExists() {
+    void shouldAllowSimpleThresholdWhenTrendAlreadyExists() {
         when(rulePort.findTrendByParameterId(parameterId))
                 .thenReturn(Optional.of(TrendRule.create(parameterId, TrendType.HAUSSE, new BigDecimal("10"), 5)));
 
-        assertThatThrownBy(() -> service.setSimpleThreshold(
+        SimpleThresholdRule rule = service.setSimpleThreshold(
                 platformId, objectId, parameterId, new BigDecimal("1"), new BigDecimal("2"), true, true
-        )).isInstanceOf(RuleTypeConflictException.class);
+        );
+
+        assertThat(rule.minThreshold()).isEqualByComparingTo("1");
+        verify(rulePort).saveSimple(any());
+        verify(rulePort, never()).deleteTrendByParameterId(any());
     }
 
     @Test
-    void shouldRejectTrendWhenSimpleAlreadyExists() {
+    void shouldAllowTrendWhenSimpleAlreadyExists() {
         when(rulePort.findSimpleByParameterId(parameterId))
                 .thenReturn(Optional.of(SimpleThresholdRule.create(parameterId, new BigDecimal("1"), new BigDecimal("2"), true, true)));
 
-        assertThatThrownBy(() -> service.setTrend(platformId, objectId, parameterId, TrendType.BAISSE, new BigDecimal("10"), 5))
-                .isInstanceOf(RuleTypeConflictException.class);
+        TrendRule rule = service.setTrend(platformId, objectId, parameterId, TrendType.BAISSE, new BigDecimal("10"), 5);
+
+        assertThat(rule.trendType()).isEqualTo(TrendType.BAISSE);
+        verify(rulePort).saveTrend(any());
+        verify(rulePort, never()).deleteSimpleByParameterId(any());
     }
 
     @Test

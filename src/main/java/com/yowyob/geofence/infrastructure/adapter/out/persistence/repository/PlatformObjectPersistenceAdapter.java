@@ -50,6 +50,12 @@ public class PlatformObjectPersistenceAdapter implements PlatformObjectPersisten
     }
 
     @Override
+    public Optional<PlatformObject> findFirstByPlatformIdAndExternalUserId(UUID platform_id, String external_user_id) {
+        return object_jpa_repository.findFirstByPlatformIdAndExternalUserId(platform_id, external_user_id)
+                .map(object_persistence_mapper::toDomain);
+    }
+
+    @Override
     public List<PlatformObject> findAllByPlatformId(UUID platform_id) {
         return object_jpa_repository.findAllByPlatformId(platform_id).stream()
                 .map(object_persistence_mapper::toDomain)

@@ -42,8 +42,8 @@ public class GeospatialParameterRuleService implements ManageGeospatialParameter
     public GeospatialRuleConfiguration getRules(UUID platformId, UUID objectId, UUID parameterId) {
         support.requireParameterOfType(platformId, objectId, parameterId, ParameterType.GEOSPATIAL);
         return new GeospatialRuleConfiguration(
-                persistence.findCircleByParameterId(parameterId).orElse(null),
-                persistence.findPolygonByParameterId(parameterId).orElse(null),
+                persistence.findAllCirclesByParameterId(parameterId),
+                persistence.findAllPolygonsByParameterId(parameterId),
                 persistence.findRouteByParameterId(parameterId).orElse(null)
         );
     }
@@ -74,7 +74,7 @@ public class GeospatialParameterRuleService implements ManageGeospatialParameter
             Point center, int radiusMeters, ZoneRuleType zoneRuleType, String name
     ) {
         support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.GEOSPATIAL);
-        CircleZoneRule rule = CircleZoneRule.create(parameterId, center, radiusMeters, zoneRuleType);
+        CircleZoneRule rule = CircleZoneRule.create(parameterId, center, radiusMeters, zoneRuleType, name);
         return persistence.saveCircle(rule);
     }
 
@@ -84,7 +84,7 @@ public class GeospatialParameterRuleService implements ManageGeospatialParameter
             Polygon area, ZoneRuleType zoneRuleType, String name
     ) {
         support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.GEOSPATIAL);
-        PolygonZoneRule rule = PolygonZoneRule.create(parameterId, area, zoneRuleType);
+        PolygonZoneRule rule = PolygonZoneRule.create(parameterId, area, zoneRuleType, name);
         return persistence.savePolygon(rule);
     }
 

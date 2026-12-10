@@ -48,11 +48,15 @@ public class GeospatialRuleEvaluator implements RuleEvaluator {
         }
         List<RuleEvaluation> result = new ArrayList<>();
 
-        geoRules.findCircleByParameterId(parameter.id())
-                .ifPresent(rule -> result.add(evaluateCircle(parameter, point, rule)));
+        // Every configured zone must be evaluated: a parameter can be watched against several
+        // depots/sites at once (P4 - several circles and several polygons per parameter).
+        for (CircleZoneRule rule : geoRules.findAllCirclesByParameterId(parameter.id())) {
+            result.add(evaluateCircle(parameter, point, rule));
+        }
 
-        geoRules.findPolygonByParameterId(parameter.id())
-                .ifPresent(rule -> result.add(evaluatePolygon(parameter, point, rule)));
+        for (PolygonZoneRule rule : geoRules.findAllPolygonsByParameterId(parameter.id())) {
+            result.add(evaluatePolygon(parameter, point, rule));
+        }
 
         geoRules.findRouteByParameterId(parameter.id())
                 .ifPresent(rule -> result.add(evaluateRoute(parameter, point, rule)));
@@ -67,11 +71,12 @@ public class GeospatialRuleEvaluator implements RuleEvaluator {
         if (!violated) {
             return RuleEvaluation.ok(RuleType.CIRCLE_ZONE);
         }
+        String zone_label = rule.name() != null ? " '" + rule.name() + "'" : "";
         String message = rule.zoneRuleType() == ZoneRuleType.INTERDITE_SORTIE
-                ? String.format("Object '%s' left the authorized circular zone (%.0f m from centre, radius %d m)",
-                    parameter.name(), distance, rule.radiusMeters())
-                : String.format("Object '%s' entered the forbidden circular zone (%.0f m from centre, radius %d m)",
-                    parameter.name(), distance, rule.radiusMeters());
+                ? String.format("Object '%s' left the authorized circular zone%s (%.0f m from centre, radius %d m)",
+                    parameter.name(), zone_label, distance, rule.radiusMeters())
+                : String.format("Object '%s' entered the forbidden circular zone%s (%.0f m from centre, radius %d m)",
+                    parameter.name(), zone_label, distance, rule.radiusMeters());
         return RuleEvaluation.violated(new RuleViolation(
                 RuleType.CIRCLE_ZONE, Severity.CRITICAL, formatPoint(point), message
         ));
@@ -83,9 +88,10 @@ public class GeospatialRuleEvaluator implements RuleEvaluator {
         if (!violated) {
             return RuleEvaluation.ok(RuleType.POLYGON_ZONE);
         }
+        String zone_label = rule.name() != null ? " '" + rule.name() + "'" : "";
         String message = rule.zoneRuleType() == ZoneRuleType.INTERDITE_SORTIE
-                ? String.format("Object '%s' left the authorized polygon zone", parameter.name())
-                : String.format("Object '%s' entered the forbidden polygon zone", parameter.name());
+                ? String.format("Object '%s' left the authorized polygon zone%s", parameter.name(), zone_label)
+                : String.format("Object '%s' entered the forbidden polygon zone%s", parameter.name(), zone_label);
         return RuleEvaluation.violated(new RuleViolation(
                 RuleType.POLYGON_ZONE, Severity.CRITICAL, formatPoint(point), message
         ));

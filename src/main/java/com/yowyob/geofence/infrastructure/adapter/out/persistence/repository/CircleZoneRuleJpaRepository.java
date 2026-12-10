@@ -6,11 +6,14 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface CircleZoneRuleJpaRepository extends JpaRepository<CircleZoneRuleEntity, UUID> {
-    Optional<CircleZoneRuleEntity> findByGeospatialParameterId(UUID geospatialParameterId);
+    List<CircleZoneRuleEntity> findAllByGeospatialParameterId(UUID geospatialParameterId);
+
+    Optional<CircleZoneRuleEntity> findFirstByGeospatialParameterId(UUID geospatialParameterId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from CircleZoneRuleEntity r where r.geospatialParameterId = :pid")
