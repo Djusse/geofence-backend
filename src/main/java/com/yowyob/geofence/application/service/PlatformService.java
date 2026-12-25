@@ -157,7 +157,13 @@ public class PlatformService implements
             }
         }
 
-        Webhook webhook = new Webhook(url, webhook_secret, true, Instant.now());
+        // Changer l'URL ou le secret ne doit pas réinitialiser les réglages de livraison
+        // (nombre de tentatives, repli email) ni la date de création du webhook.
+        Webhook existing_settings = platform.webhook();
+        Webhook webhook = existing_settings == null
+                ? new Webhook(url, webhook_secret, true, Instant.now())
+                : new Webhook(url, webhook_secret, true, existing_settings.created_at(),
+                        existing_settings.nombreTentativesMax(), existing_settings.alerteEmailApresEchec());
         platform.configureWebhook(webhook);
         return platform_persistence_port.save(platform);
     }

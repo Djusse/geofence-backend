@@ -42,19 +42,22 @@ public class ParameterService implements ManageParameterUseCase {
     private final ParameterCacheService parameter_cache_service;
     private final PlatformPersistencePort platform_persistence_port;
     private final GetActiveSubscriptionUseCase get_active_subscription_use_case;
+    private final PlanLimitsResolver plan_limits_resolver;
 
     public ParameterService(
             PlatformObjectPersistencePort object_persistence_port,
             ParameterPersistencePort parameter_persistence_port,
             ParameterCacheService parameter_cache_service,
             PlatformPersistencePort platform_persistence_port,
-            GetActiveSubscriptionUseCase get_active_subscription_use_case
+            GetActiveSubscriptionUseCase get_active_subscription_use_case,
+            PlanLimitsResolver plan_limits_resolver
     ) {
         this.object_persistence_port = object_persistence_port;
         this.parameter_persistence_port = parameter_persistence_port;
         this.parameter_cache_service = parameter_cache_service;
         this.platform_persistence_port = platform_persistence_port;
         this.get_active_subscription_use_case = get_active_subscription_use_case;
+        this.plan_limits_resolver = plan_limits_resolver;
     }
 
     @Override
@@ -205,7 +208,8 @@ public class ParameterService implements ManageParameterUseCase {
                         "No active subscription for developer: " + platform.developer_id()
                 ));
 
-        int max_parameters = resolveMaxParametersPerObject(subscription);
+        // Le plan du catalogue fait foi (modifiable par le superAdmin à tout moment).
+        int max_parameters = plan_limits_resolver.maxParameters(subscription);
         if (max_parameters < 0) {
             // -1 = illimité
             return;
@@ -221,17 +225,5 @@ public class ParameterService implements ManageParameterUseCase {
                     + " (limit: " + max_parameters + "). Upgrade your subscription to add more parameters."
             );
         }
-    }
-
-    private static int resolveMaxParametersPerObject(Subscription subscription) {
-        if (subscription instanceof IndividualSubscription individual) {
-            Integer max = individual.maxParametersPerObject();
-            return max != null ? max : -1;
-        }
-        if (subscription instanceof DeveloperSubscription developer) {
-            Integer max = developer.maxParametersPerObject();
-            return max != null ? max : -1;
-        }
-        return -1;
     }
 }

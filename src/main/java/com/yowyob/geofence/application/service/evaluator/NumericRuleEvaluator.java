@@ -127,9 +127,9 @@ public class NumericRuleEvaluator implements RuleEvaluator {
             return RuleEvaluation.ok(RuleType.TREND);
         }
         String message = String.format(
-                "Parameter '%s' varied by %s%% over %d min (%s threshold %s%%), from %s to %s",
+                "Objet {objet} : le paramètre '%s' a varié de %s%% en %d min (seuil de tendance %s : %s%%), de %s à %s",
                 parameter.name(), deltaPct.stripTrailingZeros().toPlainString(), rule.durationMinutes(),
-                rule.trendType(), threshold.stripTrailingZeros().toPlainString(),
+                String.valueOf(rule.trendType()).toLowerCase(), threshold.stripTrailingZeros().toPlainString(),
                 baseline.stripTrailingZeros().toPlainString(), value.stripTrailingZeros().toPlainString()
         );
         return RuleEvaluation.violated(new RuleViolation(
@@ -141,10 +141,10 @@ public class NumericRuleEvaluator implements RuleEvaluator {
             ObjectParameter parameter, BigDecimal value, RuleType ruleType,
             BigDecimal min, BigDecimal max, boolean alertIfBelow, boolean alertIfAbove, String slotLabel
     ) {
-        String suffix = slotLabel == null ? "" : " during slot " + slotLabel;
+        String suffix = slotLabel == null ? "" : " pendant la plage " + slotLabel;
         if (alertIfBelow && min != null && value.compareTo(min) < 0) {
             String message = String.format(
-                    "Parameter '%s' value %s is below the minimum %s%s",
+                    "Objet {objet} : la valeur %2$s du paramètre '%1$s' est inférieure au minimum %3$s%4$s",
                     parameter.name(), value.stripTrailingZeros().toPlainString(),
                     min.stripTrailingZeros().toPlainString(), suffix
             );
@@ -152,7 +152,7 @@ public class NumericRuleEvaluator implements RuleEvaluator {
         }
         if (alertIfAbove && max != null && value.compareTo(max) > 0) {
             String message = String.format(
-                    "Parameter '%s' value %s is above the maximum %s%s",
+                    "Objet {objet} : la valeur %2$s du paramètre '%1$s' dépasse le maximum %3$s%4$s",
                     parameter.name(), value.stripTrailingZeros().toPlainString(),
                     max.stripTrailingZeros().toPlainString(), suffix
             );

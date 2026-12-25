@@ -2,6 +2,7 @@ package com.yowyob.geofence.infrastructure.adapter.out.persistence.repository;
 
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.SubscriptionEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,4 +26,14 @@ public interface SubscriptionJpaRepository extends JpaRepository<SubscriptionEnt
     List<SubscriptionEntity> findAllByActiveTrue();
 
     List<SubscriptionEntity> findAllByOrderByCreatedAtAsc();
+
+    /** Suit le renommage d'un plan plateforme : les abonnements y sont reliés par leur nom. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE DeveloperSubscriptionEntity s SET s.name = :newName WHERE LOWER(s.name) = LOWER(:oldName)")
+    int renameDeveloperSubscriptions(@Param("oldName") String oldName, @Param("newName") String newName);
+
+    /** Idem pour les plans particulier. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE IndividualSubscriptionEntity s SET s.name = :newName WHERE LOWER(s.name) = LOWER(:oldName)")
+    int renameIndividualSubscriptions(@Param("oldName") String oldName, @Param("newName") String newName);
 }

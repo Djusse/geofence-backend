@@ -65,10 +65,11 @@ class ParameterServiceTest {
             ));
         });
         when(parameter_persistence.countByObjectId(any())).thenReturn(0L);
+        PlanLimitsResolver plans_catalog = new PlanLimitsResolver(mock(V1PlansCatalog.class));
 
         service = new ParameterService(
                 object_persistence, parameter_persistence, parameter_cache,
-                platform_persistence, get_active_subscription
+                platform_persistence, get_active_subscription, plans_catalog
         );
 
         platform_id = UUID.randomUUID();

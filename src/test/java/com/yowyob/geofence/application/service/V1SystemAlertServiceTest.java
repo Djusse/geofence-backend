@@ -72,8 +72,9 @@ class V1SystemAlertServiceTest {
         verify(system_alert_persistence_port, times(2)).save(alertCaptor.capture());
         assertThat(alertCaptor.getAllValues().get(0).alertType()).isEqualTo(SystemAlertType.SEUIL_MESURES_MINUTE);
         assertThat(alertCaptor.getAllValues().get(0).isOpen()).isTrue();
-        verify(email_sender_port).send(
+        verify(email_sender_port).sendHtml(
                 eq(settings.emailAlerteSysteme()),
+                anyString(),
                 anyString(),
                 anyString()
         );
@@ -105,6 +106,6 @@ class V1SystemAlertServiceTest {
         ArgumentCaptor<SystemAlert> alertCaptor = ArgumentCaptor.forClass(SystemAlert.class);
         verify(system_alert_persistence_port).save(alertCaptor.capture());
         assertThat(alertCaptor.getValue().statut()).isEqualTo(SystemAlert.STATUT_RESOLU);
-        verify(email_sender_port, never()).send(anyString(), anyString(), anyString());
+        verify(email_sender_port, never()).sendHtml(anyString(), anyString(), anyString(), anyString());
     }
 }

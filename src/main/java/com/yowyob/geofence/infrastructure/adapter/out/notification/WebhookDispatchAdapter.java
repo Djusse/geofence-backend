@@ -127,7 +127,9 @@ public class WebhookDispatchAdapter implements WebhookDispatchPort {
         map.put("identifiantUtilisateur", alert.externalUserId());
         map.put("parametre", alert.parameterName());
         map.put("typeRegle", alert.ruleType() != null ? alert.ruleType().name() : null);
-        map.put("severite", alert.severity() != null ? alert.severity().name().toLowerCase() : "critique");
+        map.put("severite", alert.severity() != null
+                ? com.yowyob.geofence.infrastructure.adapter.in.web.v1.mapper.V1Mapper.toSeveriteV1(alert.severity())
+                : "critique");
         map.put("message", alert.message());
         map.put("valeurDeclenchante", alert.triggeringValue());
         // P8 fix : ISO 8601 au lieu de secondes Unix décimales

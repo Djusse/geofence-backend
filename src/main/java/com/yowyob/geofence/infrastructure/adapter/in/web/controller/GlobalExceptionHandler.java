@@ -109,6 +109,33 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.CONFLICT, "PLATFORM_ALREADY_EXISTS", exception.getMessage(), exchange);
     }
 
+    @ExceptionHandler(com.yowyob.geofence.domain.exception.PlatformApiKeyNotFoundException.class)
+    public ResponseEntity<Object> handleApiKeyNotFound(
+            com.yowyob.geofence.domain.exception.PlatformApiKeyNotFoundException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.NOT_FOUND, "API_KEY_NOT_FOUND", exception.getMessage(), exchange);
+    }
+
+    /**
+     * Une valeur qui dépasse la taille d'une colonne (nom trop long, par exemple) est une erreur
+     * de saisie du client, pas une panne serveur. Les autres violations d'intégrité restent des
+     * conflits de données.
+     */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<Object> handleDataIntegrity(
+            org.springframework.dao.DataIntegrityViolationException exception,
+            ServerWebExchange exchange
+    ) {
+        String detail = String.valueOf(exception.getMostSpecificCause().getMessage());
+        if (detail.contains("value too long")) {
+            return buildError(HttpStatus.BAD_REQUEST, "VALUE_TOO_LONG",
+                    "Une des valeurs fournies est trop longue.", exchange);
+        }
+        return buildError(HttpStatus.CONFLICT, "DATA_CONFLICT",
+                "La requête entre en conflit avec des données existantes.", exchange);
+    }
+
     @ExceptionHandler(PlatformNotFoundException.class)
     public ResponseEntity<Object> handlePlatformNotFound(
             PlatformNotFoundException exception,
@@ -326,7 +353,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({
             IllegalArgumentException.class,
-            ConstraintViolationException.class
+            ConstraintViolationException.class,
+            java.time.format.DateTimeParseException.class
     })
     public ResponseEntity<Object> handleBadRequest(
             Exception exception,

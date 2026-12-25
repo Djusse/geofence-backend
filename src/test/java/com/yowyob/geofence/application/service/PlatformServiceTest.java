@@ -163,7 +163,8 @@ class PlatformServiceTest {
         assertThat(summary.total_platforms()).isEqualTo(2L);
         assertThat(summary.active_platforms()).isEqualTo(2L);
         assertThat(summary.inactive_platforms()).isEqualTo(0L);
-        assertThat(summary.max_platforms_allowed()).isEqualTo(3);
-        assertThat(summary.remaining_slots()).isEqualTo(1L);
+        // Un développeur = une plateforme (PlatformSummary.forDeveloper), quel que soit l'abonnement.
+        assertThat(summary.max_platforms_allowed()).isEqualTo(1);
+        assertThat(summary.remaining_slots()).isEqualTo(0L);
     }
 }

@@ -36,17 +36,32 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
     private final PlatformObjectPersistencePort object_persistence_port;
     private final GetActiveSubscriptionUseCase get_active_subscription_use_case;
     private final ManageObjectImagesUseCase manage_object_images_use_case;
+    private final PlanLimitsResolver plan_limits_resolver;
 
+    /** Sans résolveur de plan : limites portées par l'abonnement (tests unitaires). */
     public PlatformObjectService(
             PlatformPersistencePort platform_persistence_port,
             PlatformObjectPersistencePort object_persistence_port,
             GetActiveSubscriptionUseCase get_active_subscription_use_case,
             ManageObjectImagesUseCase manage_object_images_use_case
     ) {
+        this(platform_persistence_port, object_persistence_port, get_active_subscription_use_case,
+                manage_object_images_use_case, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PlatformObjectService(
+            PlatformPersistencePort platform_persistence_port,
+            PlatformObjectPersistencePort object_persistence_port,
+            GetActiveSubscriptionUseCase get_active_subscription_use_case,
+            ManageObjectImagesUseCase manage_object_images_use_case,
+            PlanLimitsResolver plan_limits_resolver
+    ) {
         this.platform_persistence_port = platform_persistence_port;
         this.object_persistence_port = object_persistence_port;
         this.get_active_subscription_use_case = get_active_subscription_use_case;
         this.manage_object_images_use_case = manage_object_images_use_case;
+        this.plan_limits_resolver = plan_limits_resolver;
     }
 
     @Override
@@ -207,6 +222,10 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
             throw new SubscriptionNotFoundException("Active subscription is expired or inactive.");
         }
 
+        if (plan_limits_resolver != null) {
+            // Le plan du catalogue fait foi (modifiable par le superAdmin à tout moment).
+            return plan_limits_resolver.maxObjects(active_sub);
+        }
         int max_objects = 1;
         if (active_sub instanceof DeveloperSubscription developer_sub) {
             max_objects = developer_sub.maxObjectsPerPlatform();

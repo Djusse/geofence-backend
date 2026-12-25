@@ -83,6 +83,8 @@ class V1AdminMagicLinkServiceTest {
         String token = generated.url().substring(generated.url().indexOf("token=") + 6);
 
         when(nonceRepository.findById(anyString())).thenReturn(Optional.empty());
+        // generate() a déjà persisté le nonce ; on ne compte que la ré-inscription à la validation.
+        org.mockito.Mockito.clearInvocations(nonceRepository);
 
         ReponseAuthentificationV1 response = service.validate(token, "127.0.0.1", "test");
 

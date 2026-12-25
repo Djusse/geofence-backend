@@ -138,6 +138,8 @@ public class V1AuthenticationWebFilter implements WebFilter {
                     null   // API-key flow: no user JWT to relay
             );
             exchange.getAttributes().put(AUTH_ATTRIBUTE, authentication);
+            // P10 : les appels par clé API plateforme comptent aussi dans appelsApiAujourdhui.
+            api_usage_counter.record(authentication.user_id());
             return chain.filter(exchange);
         });
     }

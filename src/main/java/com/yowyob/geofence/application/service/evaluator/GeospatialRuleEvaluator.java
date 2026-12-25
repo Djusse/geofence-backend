@@ -73,10 +73,10 @@ public class GeospatialRuleEvaluator implements RuleEvaluator {
         }
         String zone_label = rule.name() != null ? " '" + rule.name() + "'" : "";
         String message = rule.zoneRuleType() == ZoneRuleType.INTERDITE_SORTIE
-                ? String.format("Object '%s' left the authorized circular zone%s (%.0f m from centre, radius %d m)",
-                    parameter.name(), zone_label, distance, rule.radiusMeters())
-                : String.format("Object '%s' entered the forbidden circular zone%s (%.0f m from centre, radius %d m)",
-                    parameter.name(), zone_label, distance, rule.radiusMeters());
+                ? String.format("L'objet {objet} a quitté la zone circulaire autorisée%s (%.0f m du centre, rayon %d m)",
+                    zone_label, distance, rule.radiusMeters())
+                : String.format("L'objet {objet} est entré dans la zone circulaire interdite%s (%.0f m du centre, rayon %d m)",
+                    zone_label, distance, rule.radiusMeters());
         return RuleEvaluation.violated(new RuleViolation(
                 RuleType.CIRCLE_ZONE, Severity.CRITICAL, formatPoint(point), message
         ));
@@ -90,8 +90,8 @@ public class GeospatialRuleEvaluator implements RuleEvaluator {
         }
         String zone_label = rule.name() != null ? " '" + rule.name() + "'" : "";
         String message = rule.zoneRuleType() == ZoneRuleType.INTERDITE_SORTIE
-                ? String.format("Object '%s' left the authorized polygon zone%s", parameter.name(), zone_label)
-                : String.format("Object '%s' entered the forbidden polygon zone%s", parameter.name(), zone_label);
+                ? String.format("L'objet {objet} a quitté la zone polygonale autorisée%s", zone_label)
+                : String.format("L'objet {objet} est entré dans la zone polygonale interdite%s", zone_label);
         return RuleEvaluation.violated(new RuleViolation(
                 RuleType.POLYGON_ZONE, Severity.CRITICAL, formatPoint(point), message
         ));
@@ -106,8 +106,8 @@ public class GeospatialRuleEvaluator implements RuleEvaluator {
             return RuleEvaluation.ok(RuleType.ROUTE);
         }
         String message = String.format(
-                "Object '%s' deviated from route '%s' by %.0f m (tolerance %d m)",
-                parameter.name(), rule.name(), distance, rule.toleranceMeters()
+                "L'objet {objet} s'est écarté du trajet '%s' de %.0f m (tolérance %d m)",
+                rule.name(), distance, rule.toleranceMeters()
         );
         return RuleEvaluation.violated(new RuleViolation(
                 RuleType.ROUTE, Severity.CRITICAL, formatPoint(point), message

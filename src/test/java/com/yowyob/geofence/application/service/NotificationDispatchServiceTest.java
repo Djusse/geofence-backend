@@ -68,7 +68,7 @@ class NotificationDispatchServiceTest {
     @Test
     void webhookFailureFallsBackToEmail() {
         when(webhook.deliver(any(), any(), anyInt())).thenReturn(false);
-        when(email.send(anyString(), anyString(), anyString())).thenReturn(true);
+        when(email.sendHtml(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
         ResolvedRecipient recipient = new ResolvedRecipient(
                 UUID.randomUUID(), UUID.randomUUID(), UserRole.DEVELOPER,
                 NotificationChannel.WEBHOOK, activeWebhook(), "dev@x.io"
@@ -80,7 +80,7 @@ class NotificationDispatchServiceTest {
 
     @Test
     void emailChannelMarksSent() {
-        when(email.send(anyString(), anyString(), anyString())).thenReturn(true);
+        when(email.sendHtml(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
         ResolvedRecipient recipient = new ResolvedRecipient(
                 UUID.randomUUID(), UUID.randomUUID(), UserRole.DEVELOPER,
                 NotificationChannel.EMAIL, null, "dev@x.io"

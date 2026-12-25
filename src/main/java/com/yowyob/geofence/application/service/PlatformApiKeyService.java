@@ -41,9 +41,9 @@ public class PlatformApiKeyService implements ManagePlatformApiKeyUseCase {
     @Override
     public void revoke(UUID platform_id, UUID key_id) {
         PlatformApiKey api_key = platform_api_key_persistence_port.findById(key_id)
-                .orElseThrow(() -> new IllegalArgumentException("Clé API introuvable: " + key_id));
+                .orElseThrow(() -> new com.yowyob.geofence.domain.exception.PlatformApiKeyNotFoundException("Clé API introuvable: " + key_id));
         if (!api_key.platform_id().equals(platform_id)) {
-            throw new IllegalArgumentException("Clé API non associée à la plateforme.");
+            throw new com.yowyob.geofence.domain.exception.PlatformApiKeyNotFoundException("Clé API introuvable: " + key_id);
         }
         api_key.revoke();
         platform_api_key_persistence_port.save(api_key);

@@ -296,8 +296,9 @@ class PlatformObjectServiceTest {
         assertThat(summary.total_objects()).isEqualTo(2);
         assertThat(summary.active_objects()).isEqualTo(1);
         assertThat(summary.inactive_objects()).isEqualTo(1);
-        assertThat(summary.max_objects_allowed()).isEqualTo(3);
-        assertThat(summary.remaining_slots()).isEqualTo(1);
+        // developer_sub : 2 objets max par plateforme, 2 déjà créés.
+        assertThat(summary.max_objects_allowed()).isEqualTo(2);
+        assertThat(summary.remaining_slots()).isEqualTo(0);
     }
 
     @Test

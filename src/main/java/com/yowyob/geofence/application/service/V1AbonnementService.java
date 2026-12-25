@@ -154,18 +154,72 @@ public class V1AbonnementService {
     }
 
     private String resolvePlanId(Subscription subscription, UserRole role) {
-        return v1_plans_catalog.findByNom(subscription.name())
-                .map(PlanAbonnementV1::id)
-                .orElseGet(() -> role == UserRole.DEVELOPER
-                        ? v1_plans_catalog.defaultForPlateforme().id()
-                        : v1_plans_catalog.defaultForParticulier().id());
+        return resolvePlan(subscription, role).id();
     }
 
     private PlanAbonnementV1 resolvePlan(Subscription subscription, UserRole role) {
-        return v1_plans_catalog.findByNom(subscription.name())
-                .orElseGet(() -> role == UserRole.DEVELOPER
-                        ? v1_plans_catalog.defaultForPlateforme()
-                        : v1_plans_catalog.defaultForParticulier());
+        // Un plan désactivé reste valable pour ses abonnés actuels (findForSubscription).
+        return v1_plans_catalog.findForSubscription(subscription.name(), planType(role))
+                .orElseGet(() -> defaultOrOwnPlan(subscription, role));
+    }
+
+    /**
+     * Plan par défaut du catalogue ; si le catalogue n'en contient aucun (base vidée, plans tous
+     * supprimés ou désactivés), un plan synthétique est construit à partir des limites portées
+     * par l'abonnement, afin que {@code GET /v1/abonnement} ne réponde jamais 500.
+     */
+    private PlanAbonnementV1 defaultOrOwnPlan(Subscription subscription, UserRole role) {
+        int objects = -1;
+        int parameters = -1;
+        if (subscription instanceof com.yowyob.geofence.domain.model.DeveloperSubscription developer) {
+            objects = developer.maxObjectsPerPlatform() != null ? developer.maxObjectsPerPlatform() : -1;
+            parameters = developer.maxParametersPerObject() != null ? developer.maxParametersPerObject() : -1;
+        } else if (subscription instanceof com.yowyob.geofence.domain.model.IndividualSubscription individual) {
+            objects = individual.maxObjects() != null ? individual.maxObjects() : -1;
+            parameters = individual.maxParametersPerObject() != null ? individual.maxParametersPerObject() : -1;
+        }
+        PlanAbonnementV1 base;
+        try {
+            base = role == UserRole.DEVELOPER
+                    ? v1_plans_catalog.defaultForPlateforme()
+                    : v1_plans_catalog.defaultForParticulier();
+        } catch (IllegalStateException no_plan) {
+            return new PlanAbonnementV1(
+                    "plan-implicite",
+                    subscription.name(),
+                    "Plan déduit de l'abonnement (aucun plan correspondant dans le catalogue).",
+                    subscription.pricePerMonth(),
+                    "EUR",
+                    "mensuel",
+                    planType(role),
+                    new com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.LimitesPlanV1(
+                            objects, parameters, objects, -1, -1, -1),
+                    java.util.List.of(),
+                    true,
+                    false,
+                    subscription.createdAt(),
+                    subscription.updatedAt()
+            );
+        }
+        // Aucun plan ne correspond au nom de l'abonnement (plan supprimé, compte historique) : les
+        // contrôles de quota appliquent les limites de l'abonnement, donc c'est ce qu'on annonce.
+        var base_limits = base.limites();
+        return new PlanAbonnementV1(
+                base.id(), base.nom(), base.description(), base.prix(), base.devise(),
+                base.periodeFacturation(), base.typePlan(),
+                new com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.LimitesPlanV1(
+                        objects, parameters,
+                        base_limits != null ? base_limits.maxAppareils() : objects,
+                        base_limits != null ? base_limits.retentionDonneeJours() : -1,
+                        base_limits != null ? base_limits.maxAlertesParJour() : -1,
+                        base_limits != null ? base_limits.limiteTauxApiParMinute() : -1),
+                base.fonctionnalites(), base.estActif(), base.estRecommande(),
+                base.createdAt(), base.updatedAt()
+        );
+    }
+
+    private static String planType(UserRole role) {
+        return role == UserRole.DEVELOPER ? "plateforme" : "particulier";
     }
 
     private AbonnementV1 toAbonnement(

@@ -133,11 +133,13 @@ public class V1MesureController {
             } catch (ResponseStatusException exception) {
                 echecs.add(new ReponseIngestionLotV1.EchecIngestionV1(
                         mesure.parametreId(),
+                        mesure.parametreNom(),
                         exception.getReason()
                 ));
             } catch (RuntimeException exception) {
                 echecs.add(new ReponseIngestionLotV1.EchecIngestionV1(
                         mesure.parametreId(),
+                        mesure.parametreNom(),
                         exception.getMessage() == null ? "Erreur d'ingestion." : exception.getMessage()
                 ));
             }
