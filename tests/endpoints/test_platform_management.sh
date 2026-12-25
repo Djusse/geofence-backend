@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  Tests fonctionnels automatises - Module Gestion des Plateformes
-#  Geofence API
+#  Yeofencer API
 #
 #  Usage : bash tests/endpoints/test_platform_management.sh [BASE_URL]
 #  Defaut : http://localhost:8080
@@ -213,7 +213,7 @@ print_summary() {
 #  Verification de la connectivite au serveur
 # ===========================================================================
 echo ""
-echo -e "${WHITE}Geofence API - Tests fonctionnels Plateformes & Webhooks${NC}"
+echo -e "${WHITE}Yeofencer API - Tests fonctionnels Plateformes & Webhooks${NC}"
 echo -e "${DIM}URL de base : ${BASE_URL}${NC}"
 echo ""
 

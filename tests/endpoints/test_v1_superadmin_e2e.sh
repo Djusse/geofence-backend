@@ -200,7 +200,7 @@ obtain_superadmin_jwt() {
 }
 
 echo ""
-echo -e "${WHITE}Geofence — E2E SuperAdmin /v1/admin${NC}"
+echo -e "${WHITE}Yeofencer — E2E SuperAdmin /v1/admin${NC}"
 echo -e "${DIM}URL : ${BASE_URL}${NC}"
 
 HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/health" 2>/dev/null || echo "000")

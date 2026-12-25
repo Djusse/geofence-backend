@@ -1,11 +1,11 @@
-# Scripts CloudShell pour Geofence
+# Scripts CloudShell pour Yeofencer
 
 Ces scripts sont conçus pour être exécutés depuis **AWS CloudShell** et simplifient grandement les opérations de déploiement et de maintenance.
 
 ## 📦 Contenu
 
 ### `provision-instance.sh` ⭐ NOUVEAU
-Script de provisionnement automatique d'une instance EC2 pour Geofence.
+Script de provisionnement automatique d'une instance EC2 pour Yeofencer.
 
 **Fonctionnalités :**
 - ✅ Création complète de l'instance EC2 (Ubuntu 24.04 LTS)
@@ -13,7 +13,7 @@ Script de provisionnement automatique d'une instance EC2 pour Geofence.
 - ✅ Configuration automatique du réseau (VPC, subnet, security group)
 - ✅ Rôle IAM pour SSM pré-configuré
 - ✅ Installation automatique des dépendances (Java 21, Node.js 20, PostgreSQL, Nginx)
-- ✅ Structure de répertoires Geofence créée
+- ✅ Structure de répertoires Yeofencer créée
 - ✅ Prêt pour le déploiement
 
 **Utilisation :**
@@ -164,7 +164,7 @@ Ajoutez ces alias dans `~/.bashrc` pour gagner du temps :
 
 ```bash
 cat >> ~/.bashrc << 'EOF'
-# Geofence aliases
+# Yeofencer aliases
 alias gfd='~/geofence/geofence-deploy.sh'
 alias gfh='~/geofence/gf-helper.sh'
 alias gfs='~/geofence/gf-helper.sh status'

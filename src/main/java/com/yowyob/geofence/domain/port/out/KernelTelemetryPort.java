@@ -16,7 +16,7 @@ import java.util.UUID;
  * </p>
  *
  * <p>This integration allows all Yowyob applications that share the Kernel to read
- * live device positions and network status without querying Geofence directly.</p>
+ * live device positions and network status without querying Yeofencer directly.</p>
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-27
@@ -40,10 +40,10 @@ public interface KernelTelemetryPort {
     void recordNetworkObservation(KernelNetworkObservation observation, String userToken);
 
     /**
-     * Resolves the Kernel resource identifier linked to a given Geofence object or device.
+     * Resolves the Kernel resource identifier linked to a given Yeofencer object or device.
      * Returns {@code null} if no mapping exists yet.
      *
-     * @param geofenceObjectId the local Geofence object / device identifier
+     * @param geofenceObjectId the local Yeofencer object / device identifier
      * @return the Kernel-assigned resource UUID, or {@code null}
      */
     UUID resolveKernelResourceId(UUID geofenceObjectId);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  Tests fonctionnels automatises - Images des objets
-#  Geofence API
+#  Yeofencer API
 #
 #  Usage : bash tests/endpoints/test_object_images.sh [BASE_URL]
 #  Defaut : http://localhost:8080
@@ -162,7 +162,7 @@ print_summary() {
 
 # ===========================================================================
 echo ""
-echo -e "${WHITE}Geofence API - Tests Images d'objets${NC}"
+echo -e "${WHITE}Yeofencer API - Tests Images d'objets${NC}"
 echo -e "${DIM}URL : ${BASE_URL}${NC}"
 
 HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/health" 2>/dev/null || echo "000")

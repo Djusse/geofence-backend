@@ -1,6 +1,6 @@
-# Déploiement local — Geofence API
+# Déploiement local — Yeofencer API
 
-Ce document décrit comment lancer l'application Geofence en local, de la façon la
+Ce document décrit comment lancer l'application Yeofencer en local, de la façon la
 plus simple (tout en conteneurs) jusqu'à l'exécution manuelle pour le développement.
 
 ---

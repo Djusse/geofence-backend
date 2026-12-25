@@ -213,7 +213,7 @@ public class PlatformService implements
         Map<String, Object> payload = Map.of(
                 "event", "ping",
                 "timestamp", Instant.now().toString(),
-                "message", "Geofence webhook test ping"
+                "message", "Yeofencer webhook test ping"
         );
 
         // Le corps doit etre signe exactement comme pour une vraie alerte, afin que

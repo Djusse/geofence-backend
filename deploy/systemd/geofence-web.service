@@ -1,5 +1,5 @@
 [Unit]
-Description=Geofence Web (Next.js)
+Description=Yeofencer Web (Next.js)
 Documentation=https://github.com/your-org/geofence-frontend
 After=network-online.target geofence-api.service
 Wants=network-online.target

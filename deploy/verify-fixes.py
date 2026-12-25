@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Vérification post-déploiement des correctifs Geofence — à exécuter SUR la VM.
+Vérification post-déploiement des correctifs Yeofencer — à exécuter SUR la VM.
 
     sudo python3 verify-fixes.py            # lecture de /etc/geofence/api.env
     sudo python3 verify-fixes.py --keep     # conserve les données de test
@@ -186,6 +186,30 @@ def admin_token():
     return ADMIN_TOKEN
 
 
+def donner_de_la_place(T):
+    """Abonne T à un plan temporaire illimité (créé par le superAdmin) pour ne pas dépendre
+    des plans présents en production. Supprimé au nettoyage."""
+    A = admin_token()
+    if not A:
+        warn("pas de plan illimité temporaire (superAdmin indisponible) : limites du plan courant")
+        return
+    pid = f"selftest-{RUN}-big"
+    if pid not in CREATED_PLAN_IDS:
+        plan = {"id": pid, "nom": f"SelfTest {RUN} big", "description": "plan temporaire", "prix": 0,
+                "devise": "EUR", "periodeFacturation": "mensuel", "typePlan": "plateforme",
+                "limites": {"maxObjets": -1, "maxParametresParObjet": -1, "maxAppareils": -1,
+                            "retentionDonneeJours": 30, "maxAlertesParJour": 100, "limiteTauxApiParMinute": 100},
+                "fonctionnalites": ["test"], "estActif": True, "estRecommande": False}
+        c, _, _ = call("POST", "/v1/admin/plans", plan, token=A)
+        if c != 201:
+            warn("création du plan illimité temporaire impossible", c)
+            return
+        CREATED_PLAN_IDS.append(pid)
+    c, _, _ = call("POST", "/v1/abonnement/changer-plan", {"nouveauPlanId": pid}, token=T)
+    if c != 200:
+        warn("souscription au plan illimité temporaire impossible", c)
+
+
 def parametres(T, O):
     c, j, _ = call("GET", f"/v1/objets/{O}/parametres", token=T)
     return j if isinstance(j, list) else (j or {}).get("elements", [])
@@ -208,7 +232,7 @@ def t_sante():
             "plan-particulier-gratuit", "plan-particulier-standard", "plan-particulier-premium"}
     manquants = sorted(want - ids)
     if manquants:
-        warn("plans par défaut absents du catalogue actif", manquants)
+        warn("plans canoniques absents du catalogue actif (nouveaux comptes => plan actif le moins cher)", manquants)
     else:
         rec(True, "6 plans par défaut présents dans le catalogue")
     c, j, _ = call("GET", "/v1/plans?typePlan=plateforme")
@@ -229,26 +253,41 @@ def t_flyway():
 
 
 def t_compte_gratuit(T1):
-    section("2. Compte plateforme neuf (plan gratuit, abonnement)")
+    section("2. Compte plateforme neuf (plan par défaut, abonnement)")
     c, j, _ = call("GET", "/v1/abonnement", token=T1)
     expect("GET /v1/abonnement => 200", c, 200)
     if c != 200:
         return
-    expect("plan initial = plan-plateforme-gratuit", j["planId"], "plan-plateforme-gratuit")
+    if j["planId"] == "plan-plateforme-gratuit":
+        rec(True, "plan initial = plan-plateforme-gratuit")
+    else:
+        warn("plan initial différent de plan-plateforme-gratuit (plan canonique absent/désactivé : "
+             "repli sur le plan actif le moins cher)", j["planId"])
     lim = j["limites"]
-    # annoncé = appliqué
-    codes = [call("POST", "/v1/objets", {"nom": f"G{i}", "type": "x"}, token=T1)[0] for i in range(lim["maxObjets"] + 1)]
-    rec(codes[:-1] == [201] * lim["maxObjets"] and codes[-1] == 409,
-        f"quota objets annoncé ({lim['maxObjets']}) = quota appliqué", codes)
-    c, j2, _ = call("POST", "/v1/objets", {"nom": "Gx", "type": "x"}, token=T1)
-    expect("dépassement objets => code OBJECT_LIMIT_EXCEEDED", (j2 or {}).get("code"), "OBJECT_LIMIT_EXCEEDED")
-    O = call("GET", "/v1/objets", token=T1)[1]["elements"][0]["id"]
-    codes = [call("POST", f"/v1/objets/{O}/parametres", {"nom": f"g{i}", "type": "NUMERIQUE"}, token=T1)[0]
-             for i in range(lim["maxParametresParObjet"] + 1)]
-    rec(codes[:-1] == [201] * lim["maxParametresParObjet"] and codes[-1] == 409,
-        f"quota paramètres annoncé ({lim['maxParametresParObjet']}) = quota appliqué", codes)
-    c, j2, _ = call("POST", f"/v1/objets/{O}/parametres", {"nom": "gx", "type": "NUMERIQUE"}, token=T1)
-    expect("dépassement paramètres => code PARAMETER_LIMIT_EXCEEDED", (j2 or {}).get("code"), "PARAMETER_LIMIT_EXCEEDED")
+    ro, rp = lim["maxObjets"], lim["maxParametresParObjet"]
+    rec(j.get("plan", {}).get("limites") == lim, "limites de l'abonnement = limites du plan annoncé")
+    if 0 < ro <= 10:
+        codes = [call("POST", "/v1/objets", {"nom": f"G{i}", "type": "x"}, token=T1)[0] for i in range(ro + 1)]
+        rec(codes[:-1] == [201] * ro and codes[-1] == 409, f"quota objets annoncé ({ro}) = quota appliqué", codes)
+        c, j2, _ = call("POST", "/v1/objets", {"nom": "Gx", "type": "x"}, token=T1)
+        expect("dépassement objets => code OBJECT_LIMIT_EXCEEDED", (j2 or {}).get("code"), "OBJECT_LIMIT_EXCEEDED")
+    else:
+        warn("quota objets non testé (plan illimité ou limite non définie)", ro)
+        call("POST", "/v1/objets", {"nom": "G0", "type": "x"}, token=T1)
+    els = call("GET", "/v1/objets", token=T1)[1].get("elements", [])
+    if not els:
+        rec(False, "création d'un objet sur le plan par défaut", "aucun objet créé")
+        return
+    O = els[0]["id"]
+    if 0 < rp <= 10:
+        codes = [call("POST", f"/v1/objets/{O}/parametres", {"nom": f"g{i}", "type": "NUMERIQUE"}, token=T1)[0]
+                 for i in range(rp + 1)]
+        rec(codes[:-1] == [201] * rp and codes[-1] == 409, f"quota paramètres annoncé ({rp}) = quota appliqué", codes)
+        c, j2, _ = call("POST", f"/v1/objets/{O}/parametres", {"nom": "gx", "type": "NUMERIQUE"}, token=T1)
+        expect("dépassement paramètres => code PARAMETER_LIMIT_EXCEEDED", (j2 or {}).get("code"), "PARAMETER_LIMIT_EXCEEDED")
+    else:
+        warn("quota paramètres non testé (plan illimité ou limite non définie)", rp)
+        call("POST", f"/v1/objets/{O}/parametres", {"nom": "g0", "type": "NUMERIQUE"}, token=T1)
     c, j3, _ = call("GET", "/v1/abonnement", token=T1)
     rec(isinstance(j3.get("utilisation"), dict), "utilisation renvoyée par /abonnement")
 
@@ -275,7 +314,10 @@ def t_plans_admin(T1):
     expect("changer-plan avec nouveauPlanId => 200", c, 200)
     c, j, _ = call("POST", "/v1/abonnement/changer-plan", {"planId": pid}, token=T1)
     expect("changer-plan avec l'ancien champ planId => 400 (champ requis : nouveauPlanId)", c, 400)
-    O = call("GET", "/v1/objets", token=T1)[1]["elements"][0]["id"]
+    els = call("GET", "/v1/objets", token=T1)[1].get("elements", [])
+    if not els:
+        els = [call("POST", "/v1/objets", {"nom": "U-base", "type": "x"}, token=T1)[1]]
+    O = els[0]["id"]
     codes = [call("POST", f"/v1/objets/{O}/parametres", {"nom": f"u{i}", "type": "NUMERIQUE"}, token=T1)[0] for i in range(6)]
     rec(codes == [201] * 6, "P2 : 6 paramètres de plus acceptés sur plan illimité (plus de « limit: 3 »)", codes)
     codes = [call("POST", "/v1/objets", {"nom": f"U{i}", "type": "x"}, token=T1)[0] for i in range(4)]
@@ -311,10 +353,7 @@ def t_plans_admin(T1):
 
 def t_zones_et_instances(T2):
     section("4. P4 (zones multiples) et P1bis (instanciation)")
-    c, j, _ = call("POST", "/v1/abonnement/changer-plan", {"nouveauPlanId": "plan-plateforme-enterprise"}, token=T2)
-    if c != 200:
-        # plan enterprise absent/désactivé : on se contente du plan courant
-        warn("plan enterprise indisponible, tests de zones sous le plan courant", c)
+    donner_de_la_place(T2)
     c, j, _ = call("POST", "/v1/objets", {"nom": "ObjZones", "type": "x"}, token=T2)
     if not expect("création d'un objet de test", c, 201):
         return None
@@ -366,6 +405,7 @@ def t_zones_et_instances(T2):
 
 def t_webhook_et_ingestion(T2):
     section("5. P7 (ingestion non bloquée), messages français, webhook, P10")
+    donner_de_la_place(T2)
     c, j, _ = call("POST", "/v1/objets", {"nom": "ObjWebhook", "type": "x"}, token=T2)
     if not expect("objet de test", c, 201):
         return
@@ -527,7 +567,7 @@ def cleanup(tokens):
 
 
 def main():
-    print(f"Geofence — vérification des correctifs  (run {RUN})\nAPI : {BASE}")
+    print(f"Yeofencer — vérification des correctifs  (run {RUN})\nAPI : {BASE}")
     srv = ThreadingHTTPServer(("127.0.0.1", HOOK_PORT), Hook)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     tokens = []

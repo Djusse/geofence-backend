@@ -1,8 +1,8 @@
-# Geofence
+# Yeofencer
 
 > A generic, real-time monitoring API — track anything, alert on everything.
 
-Geofence lets you attach sensors to any physical object, define threshold rules, and receive instant alerts the moment a value goes out of bounds. Whether you are monitoring a truck fleet across a city, a greenhouse temperature overnight, or an industrial machine's operating state, Geofence handles the data pipeline so you don't have to .
+Yeofencer lets you attach sensors to any physical object, define threshold rules, and receive instant alerts the moment a value goes out of bounds. Whether you are monitoring a truck fleet across a city, a greenhouse temperature overnight, or an industrial machine's operating state, Yeofencer handles the data pipeline so you don't have to .
 
 ---
 
@@ -24,11 +24,11 @@ Geofence lets you attach sensors to any physical object, define threshold rules,
 
 ## Overview
 
-Geofence is a multi-tenant monitoring platform built around three core ideas:
+Yeofencer is a multi-tenant monitoring platform built around three core ideas:
 
 - **Generic** — any physical object with an internet-connected sensor can be monitored.
-- **Rule-based** — you define what "normal" looks like; Geofence fires an alert the moment reality deviates.
-- **Multi-audience** — a B2B2C model where businesses (Platforms) embed Geofence into their own products, while individuals can also use it directly.
+- **Rule-based** — you define what "normal" looks like; Yeofencer fires an alert the moment reality deviates.
+- **Multi-audience** — a B2B2C model where businesses (Platforms) embed Yeofencer into their own products, while individuals can also use it directly.
 
 ### Use-case examples
 
@@ -44,7 +44,7 @@ Geofence is a multi-tenant monitoring platform built around three core ideas:
 
 ### Templates (for Platforms)
 
-When a Platform integrates Geofence, its admin starts by defining **templates** — blueprints that describe what kind of objects the platform manages and which parameters those objects expose.
+When a Platform integrates Yeofencer, its admin starts by defining **templates** — blueprints that describe what kind of objects the platform manages and which parameters those objects expose.
 
 ```
 Template — TypeObject: "Vehicle"
@@ -82,11 +82,11 @@ Object: "My Office Plant"
 
 ## Actors
 
-Geofence distinguishes five actor types, each with a distinct authentication mechanism and permission scope.
+Yeofencer distinguishes five actor types, each with a distinct authentication mechanism and permission scope.
 
 ### SuperAdmin
 
-The owner of the Geofence platform.
+The owner of the Yeofencer platform.
 
 - Creates, updates and deletes subscription plans
 - Manages Platform and Individual accounts
@@ -99,7 +99,7 @@ The owner of the Geofence platform.
 
 ### Platform Admin
 
-The technical representative of a Platform inside Geofence.
+The technical representative of a Platform inside Yeofencer.
 
 - Defines object type templates and their parameter types
 - Configures the webhook URL for notifications
@@ -112,7 +112,7 @@ The technical representative of a Platform inside Geofence.
 
 ### Platform System
 
-The Platform's own backend, which calls the Geofence API programmatically.
+The Platform's own backend, which calls the Yeofencer API programmatically.
 
 - Creates object instances on behalf of its users
 - Defines alert rules per object
@@ -121,13 +121,13 @@ The Platform's own backend, which calls the Geofence API programmatically.
 
 **Auth:** Platform API key (`plt_...`)
 
-> Geofence never knows the Platform's end-users. It only receives an opaque identifier (e.g. a UUID) attached to each object. The Platform is responsible for mapping that identifier to its own user records and forwarding notifications accordingly.
+> Yeofencer never knows the Platform's end-users. It only receives an opaque identifier (e.g. a UUID) attached to each object. The Platform is responsible for mapping that identifier to its own user records and forwarding notifications accordingly.
 
 ---
 
 ### Individual
 
-A person using Geofence directly.
+A person using Yeofencer directly.
 
 - Creates objects and parameters freely
 - Defines alert rules
@@ -191,7 +191,7 @@ Received: 20°C → No alert
 
 #### Dynamic Threshold
 
-Define multiple time windows, each with its own `[min, max]` interval. Geofence applies the rule matching the current time.
+Define multiple time windows, each with its own `[min, max]` interval. Yeofencer applies the rule matching the current time.
 
 ```
 Parameter: Greenhouse temperature
@@ -229,7 +229,7 @@ Used to track the geographic position of an object. Richest feature set of the t
 
 #### Real-time position
 
-Geofence always stores the latest known position for instant retrieval.
+Yeofencer always stores the latest known position for instant retrieval.
 
 ```
 GET /objects/{objectId}/position
@@ -272,7 +272,7 @@ Point 3 (Point B) → not reached → ALERT "Truck missed waypoint B"
 
 #### ETA (Estimated Time of Arrival)
 
-On demand, Geofence estimates time to destination based on current position and recent average speed.
+On demand, Yeofencer estimates time to destination based on current position and recent average speed.
 
 ```
 GET /objects/{objectId}/eta
@@ -308,7 +308,7 @@ Received: "SURCHAUFFE"  → ALERT "Machine overheating detected"
 
 ## Devices
 
-Each object is associated with exactly one device. When an object is created, Geofence automatically generates a unique API key and a ready-to-use endpoint URL for the device.
+Each object is associated with exactly one device. When an object is created, Yeofencer automatically generates a unique API key and a ready-to-use endpoint URL for the device.
 
 ### Sending a measurement
 
@@ -355,7 +355,7 @@ Content-Type: application/json
 
 ## Alerts & Notifications
 
-Every incoming measurement is evaluated against the configured alert rules. If a violation is detected, Geofence creates an alert record containing:
+Every incoming measurement is evaluated against the configured alert rules. If a violation is detected, Yeofencer creates an alert record containing:
 
 - A human-readable description of the violation
 - The value that triggered the alert
@@ -368,7 +368,7 @@ Every incoming measurement is evaluated against the configured alert rules. If a
 ```
 From: alerts@geofence.io
 To:   user@email.com
-Subject: [Geofence] Alert — My Office Plant
+Subject: [Yeofencer] Alert — My Office Plant
 
 The temperature of your object "My Office Plant" dropped to 12°C,
 below the minimum threshold of 15°C.
@@ -396,12 +396,12 @@ The Platform is then responsible for mapping `userIdentifier` to its own user re
 
 ### Webhook failure handling
 
-If the Platform's webhook endpoint is unreachable or returns an error, Geofence retries **2 additional times**. If all attempts fail, an alert email is sent to the Platform admin:
+If the Platform's webhook endpoint is unreachable or returns an error, Yeofencer retries **2 additional times**. If all attempts fail, an alert email is sent to the Platform admin:
 
 ```
 From: alerts@geofence.io
 To:   admin@yourplatform.com
-Subject: [Geofence] Webhook delivery failure
+Subject: [Yeofencer] Webhook delivery failure
 
 Your webhook did not respond after 3 attempts.
 Affected alert: Fuel level — Truck 03
@@ -426,7 +426,7 @@ JWT tokens are obtained by posting credentials to `/auth/login`. API keys are ge
 
 ## Architecture
 
-Geofence is built to handle high-frequency, real-time data from hundreds of concurrent devices.
+Yeofencer is built to handle high-frequency, real-time data from hundreds of concurrent devices.
 
 ```
                           ┌─────────────────────────────────────────────┐
@@ -529,7 +529,7 @@ POST https://api.geofence.io/measures/{objectId}?apiKey=dev_...
 # → ALERT email sent automatically
 ```
 
-### 2 — Platform: integrate Geofence into your product
+### 2 — Platform: integrate Yeofencer into your product
 
 ```bash
 # 1. Platform Admin: define a template
@@ -571,7 +571,7 @@ Authorization: plt_xxxxxxxxxxxxxxxx
   ]
 }
 
-# 3. Geofence returns a device API key. Configure the truck's GPS module with it.
+# 3. Yeofencer returns a device API key. Configure the truck's GPS module with it.
 # 4. When the truck exits the polygon, your webhook receives:
 {
   "alertId": "alert_...",

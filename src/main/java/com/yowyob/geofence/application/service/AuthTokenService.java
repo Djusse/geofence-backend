@@ -83,7 +83,7 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
         // Le jeton n'apparaît nulle part dans l'email : le bouton (et le lien
         // de repli texte) sont les seuls moyens de l'utiliser. Cela évite qu'un
         // code copié à la main soit transmis par erreur ou indexé.
-        String textFallback = "Bienvenue sur Geofence !\n\n"
+        String textFallback = "Bienvenue sur Yeofencer !\n\n"
                 + "Merci de vous être inscrit. Pour valider votre adresse e-mail et "
                 + "activer votre compte, ouvrez ce lien :\n\n"
                 + url + "\n\n"
@@ -91,8 +91,8 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
                 + "cette inscription, ignorez cet e-mail.";
 
         String htmlBody = EmailTemplateHelper.buildHtmlEmail(
-                "Activez votre compte Geofence",
-                "Bienvenue sur Geofence !",
+                "Activez votre compte Yeofencer",
+                "Bienvenue sur Yeofencer !",
                 "Merci de vous être inscrit. Cliquez sur le bouton ci-dessous pour "
                         + "valider votre adresse e-mail et activer votre compte.",
                 "",
@@ -102,7 +102,7 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
 
         email_sender_port.sendHtml(
                 user.email(),
-                "Vérification de votre compte Geofence",
+                "Vérification de votre compte Yeofencer",
                 htmlBody,
                 textFallback
         );
@@ -147,7 +147,7 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
 
             // Même principe : aucun code affiché, uniquement le bouton.
             String textFallback = "Bonjour,\n\n"
-                    + "Vous avez demandé la réinitialisation de votre mot de passe Geofence. "
+                    + "Vous avez demandé la réinitialisation de votre mot de passe Yeofencer. "
                     + "Pour choisir un nouveau mot de passe, ouvrez ce lien :\n\n"
                     + url + "\n\n"
                     + "Ce lien expire dans 2 heures. Si vous n'êtes pas à l'origine de "
@@ -165,7 +165,7 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
 
             email_sender_port.sendHtml(
                     user.email(),
-                    "Réinitialisation de mot de passe Geofence",
+                    "Réinitialisation de mot de passe Yeofencer",
                     htmlBody,
                     textFallback
             );

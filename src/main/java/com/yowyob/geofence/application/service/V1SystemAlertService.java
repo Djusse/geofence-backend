@@ -142,9 +142,9 @@ public class V1SystemAlertService {
     }
 
     private void notifySuperAdmin(SystemSettings settings, SystemAlert alert) {
-        String subject = "[Geofence] Alerte système — " + alert.alertType();
+        String subject = "[Yeofencer] Alerte système — " + alert.alertType();
         String textFallback = """
-                Une alerte système a été déclenchée sur la plateforme Geofence.
+                Une alerte système a été déclenchée sur la plateforme Yeofencer.
 
                 Type : %s
                 Message : %s

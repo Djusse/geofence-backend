@@ -1,7 +1,7 @@
 package com.yowyob.geofence.application.service;
 
 /**
- * Utility helper to build beautiful HTML emails themed with Geofence colors:
+ * Utility helper to build beautiful HTML emails themed with Yeofencer colors:
  * Primary: #061939 (Deep Blue)
  * Accent: #f35704 (Orange/Coral)
  */
@@ -110,7 +110,7 @@ public class EmailTemplateHelper {
                         %s
                     </div>
                     <div class="footer">
-                        <p>&copy; 2026 Geofence. Tous droits réservés.</p>
+                        <p>&copy; 2026 Yeofencer. Tous droits réservés.</p>
                         <p>Cet e-mail automatique a été envoyé suite à une action sur votre compte.</p>
                     </div>
                 </div>

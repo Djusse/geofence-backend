@@ -1,4 +1,4 @@
-# Déploiement EC2 — Geofence
+# Déploiement EC2 — Yeofencer
 
 Ce répertoire contient tout ce qui est nécessaire pour déployer le backend et le
 frontend sur **une seule** instance EC2 Ubuntu 24.04 LTS, pilotée depuis AWS

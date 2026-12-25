@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Bootstrap complet de l'instance EC2 Geofence.
+# Bootstrap complet de l'instance EC2 Yeofencer.
 #
 # Ce script s'exécute SUR l'instance, EN ROOT :
 #   sudo bash setup-instance.sh

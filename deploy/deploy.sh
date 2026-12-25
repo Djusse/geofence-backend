@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Déploiement atomique Geofence : Spring Boot (backend) puis Next.js (frontend).
+# Déploiement atomique Yeofencer : Spring Boot (backend) puis Next.js (frontend).
 #
 # S'exécute SUR l'instance EC2, en tant qu'utilisateur `geofence`, via le
 # wrapper stable /opt/geofence/bin/geofence-deploy.
