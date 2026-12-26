@@ -1,5 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
 import com.yowyob.geofence.application.service.V1AbonnementService;
 import com.yowyob.geofence.application.service.V1PlansCatalog;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.AbonnementV1;
@@ -50,7 +52,7 @@ public class V1AbonnementController {
                 authentication.role(),
                 authentication.platform_id(),
                 authentication.raw_jwt_token()
-        )).map(ResponseEntity::ok).subscribeOn(Schedulers.boundedElastic());
+        ).localized(RequestLanguage.of(exchange))).map(ResponseEntity::ok).subscribeOn(Schedulers.boundedElastic());
     }
 
     @GetMapping("/abonnement/historique")
@@ -77,14 +79,17 @@ public class V1AbonnementController {
                 authentication.role(),
                 authentication.platform_id(),
                 plan_id
-        )).map(ResponseEntity::ok).subscribeOn(Schedulers.boundedElastic());
+        ).localized(RequestLanguage.of(exchange))).map(ResponseEntity::ok).subscribeOn(Schedulers.boundedElastic());
     }
 
     @GetMapping("/plans")
     public Mono<ResponseEntity<List<PlanAbonnementV1>>> listPlans(
+            ServerWebExchange exchange,
             @RequestParam(required = false) String typePlan
     ) {
-        return Mono.fromCallable(() -> v1_plans_catalog.listActive(typePlan))
+        Messages.Lang lang = RequestLanguage.of(exchange);
+        return Mono.fromCallable(() -> v1_plans_catalog.listActive(typePlan).stream()
+                        .map(plan -> plan.localized(lang)).toList())
                 .map(ResponseEntity::ok)
                 .subscribeOn(Schedulers.boundedElastic());
     }

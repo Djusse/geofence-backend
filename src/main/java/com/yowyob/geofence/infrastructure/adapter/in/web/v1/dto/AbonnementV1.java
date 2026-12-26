@@ -1,5 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto;
 
+import com.yowyob.geofence.application.i18n.Messages;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -22,4 +23,9 @@ public record AbonnementV1(
         Instant createdAt,
         Instant updatedAt
 ) {
+
+    public AbonnementV1 localized(Messages.Lang lang) {
+        return new AbonnementV1(id, utilisateurId, planId, statut, debutPeriodeActuelle, finPeriodeActuelle,
+                limites, utilisation, plan == null ? null : plan.localized(lang), createdAt, updatedAt);
+    }
 }

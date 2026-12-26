@@ -1,5 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
 import com.yowyob.geofence.application.service.V1SystemSettingsService;
 import com.yowyob.geofence.application.service.V1JwtRevocationService;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
@@ -132,6 +133,11 @@ public class V1AuthController {
                 request.motDePasse(),
                 role
         );
+        // La langue du navigateur devient celle du compte, pour les e-mails qui suivent.
+        if (V1AuthenticationWebFilter.prefersEnglish(exchange)) {
+            user.setLocale("en");
+            user_persistence_port.save(user);
+        }
 
         if (role == UserRole.INDIVIDUAL) {
             ensure_personal_platform_use_case.ensurePersonalPlatform(user.id());
@@ -144,31 +150,34 @@ public class V1AuthController {
         manage_auth_tokens_use_case.issueEmailVerification(user.id());
 
         ReponseInscriptionV1 response = new ReponseInscriptionV1(
-                "Un email de vérification a été envoyé.",
+                RequestLanguage.translate(exchange, "Un email de vérification a été envoyé."),
                 false
         );
         return Mono.just(ResponseEntity.status(HttpStatus.CREATED).body(response));
     }
 
     @PostMapping("/verify-email")
-    public Mono<ResponseEntity<Map<String, Object>>> verifyEmail(@RequestBody Map<String, String> body) {
+    public Mono<ResponseEntity<Map<String, Object>>> verifyEmail(@RequestBody Map<String, String> body,
+            ServerWebExchange exchange) {
         manage_auth_tokens_use_case.verifyEmail(body.get("token"));
         return Mono.just(ResponseEntity.ok(Map.of(
-                "message", "Email vérifié avec succès.",
+                "message", RequestLanguage.translate(exchange, "Email vérifié avec succès."),
                 "emailVerifie", true
         )));
     }
 
     @PostMapping("/resend-verification")
-    public Mono<ResponseEntity<Map<String, String>>> resendVerification(@RequestBody Map<String, String> body) {
+    public Mono<ResponseEntity<Map<String, String>>> resendVerification(@RequestBody Map<String, String> body,
+            ServerWebExchange exchange) {
         manage_auth_tokens_use_case.resendEmailVerification(body.get("email"));
-        return Mono.just(ResponseEntity.ok(Map.of("message", "Si le compte existe, un email a été envoyé.")));
+        return Mono.just(ResponseEntity.ok(Map.of("message", RequestLanguage.translate(exchange, "Si le compte existe, un email a été envoyé."))));
     }
 
     @PostMapping("/mot-de-passe-oublie")
-    public Mono<ResponseEntity<Map<String, String>>> forgotPassword(@RequestBody Map<String, String> body) {
+    public Mono<ResponseEntity<Map<String, String>>> forgotPassword(@RequestBody Map<String, String> body,
+            ServerWebExchange exchange) {
         manage_auth_tokens_use_case.requestPasswordReset(body.get("email"));
-        return Mono.just(ResponseEntity.ok(Map.of("message", "Si le compte existe, un email a été envoyé.")));
+        return Mono.just(ResponseEntity.ok(Map.of("message", RequestLanguage.translate(exchange, "Si le compte existe, un email a été envoyé."))));
     }
 
     @PostMapping("/reinitialiser-mot-de-passe")

@@ -1,5 +1,8 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import org.springframework.web.server.ServerWebExchange;
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
 import com.yowyob.geofence.application.service.support.MeasurementValueParser;
 import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
 import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
@@ -101,7 +104,8 @@ public class V1MesureController {
             @PathVariable UUID objetId,
             @RequestBody RequeteIngestionLotV1 body,
             @RequestParam(required = false) String apiKey,
-            @RequestHeader(value = "X-Api-Key", required = false) String header_api_key
+            @RequestHeader(value = "X-Api-Key", required = false) String header_api_key,
+            ServerWebExchange exchange
     ) {
         authenticateDevice(objetId, apiKey, header_api_key);
 
@@ -115,12 +119,13 @@ public class V1MesureController {
             );
         }
 
-        return Mono.fromCallable(() -> ingestBatchSync(objetId, body.mesures()))
+        return Mono.fromCallable(() -> ingestBatchSync(objetId, body.mesures(), RequestLanguage.of(exchange)))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok);
     }
 
-    private ReponseIngestionLotV1 ingestBatchSync(UUID objet_id, List<RequeteIngestionMesureV1> mesures) {
+    private ReponseIngestionLotV1 ingestBatchSync(UUID objet_id, List<RequeteIngestionMesureV1> mesures,
+                                                  Messages.Lang lang) {
         int accepte = 0;
         int alertes = 0;
         List<ReponseIngestionLotV1.EchecIngestionV1> echecs = new ArrayList<>();
@@ -134,13 +139,14 @@ public class V1MesureController {
                 echecs.add(new ReponseIngestionLotV1.EchecIngestionV1(
                         mesure.parametreId(),
                         mesure.parametreNom(),
-                        exception.getReason()
+                        Messages.translate(exception.getReason(), lang)
                 ));
             } catch (RuntimeException exception) {
                 echecs.add(new ReponseIngestionLotV1.EchecIngestionV1(
                         mesure.parametreId(),
                         mesure.parametreNom(),
-                        exception.getMessage() == null ? "Erreur d'ingestion." : exception.getMessage()
+                        Messages.translate(
+                                exception.getMessage() == null ? "Erreur d'ingestion." : exception.getMessage(), lang)
                 ));
             }
         }

@@ -23,4 +23,8 @@ public record AlerteV1(
         Instant declencheeAt,
         Instant lueAt
 ) {
+
+    public AlerteV1 withMessage(String translated) {
+        return new AlerteV1(id, objetId, parametreId, parametreNom, typeParametre, plateformeId, severite, translated, valeurDeclenchement, estLue, declencheeAt, lueAt);
+    }
 }

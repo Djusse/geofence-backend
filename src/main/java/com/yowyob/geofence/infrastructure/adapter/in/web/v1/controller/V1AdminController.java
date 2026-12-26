@@ -1,5 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
 import com.yowyob.geofence.application.service.SuperAdminInitializer;
 import com.yowyob.geofence.application.service.V1ChiffreAffairesService;
 import com.yowyob.geofence.application.service.V1AdminQueryService;
@@ -150,7 +152,11 @@ public class V1AdminController {
     @GetMapping("/alertes-systeme")
     public Mono<ResponseEntity<List<AlerteSystemeV1>>> listSystemAlerts(ServerWebExchange exchange) {
         requireSuperAdmin(exchange);
-        return Mono.just(ResponseEntity.ok(v1_system_alert_service.listAndEvaluate()));
+        Messages.Lang lang = RequestLanguage.of(exchange);
+        return Mono.just(ResponseEntity.ok(v1_system_alert_service.listAndEvaluate().stream()
+                .map(alert -> new AlerteSystemeV1(alert.id(), alert.type(), Messages.translate(alert.message(), lang),
+                        alert.cible(), alert.statut(), alert.createdAt()))
+                .toList()));
     }
 
     @GetMapping("/statistiques")

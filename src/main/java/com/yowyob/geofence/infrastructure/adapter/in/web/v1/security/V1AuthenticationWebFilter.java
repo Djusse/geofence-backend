@@ -176,7 +176,7 @@ public class V1AuthenticationWebFilter implements WebFilter {
         byte[] body;
         try {
             body = JSON.writeValueAsBytes(java.util.Map.of(
-                    "message", message, "code", code, "statut", status.value(), "details", java.util.Map.of()));
+                    "message", RequestLanguage.translate(exchange, message), "code", code, "statut", status.value(), "details", java.util.Map.of()));
         } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
             return Mono.error(exception);
         }

@@ -1,5 +1,6 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.domain.model.AlertSummary;
 import com.yowyob.geofence.domain.model.SystemSettings;
 import com.yowyob.geofence.domain.port.in.ManageAlertsUseCase;
@@ -30,7 +31,7 @@ class V1DailyReportSchedulerTest {
     private final ManageAlertsUseCase alerts = mock(ManageAlertsUseCase.class);
     private final EmailSenderPort email = mock(EmailSenderPort.class);
     private final V1DailyReportScheduler scheduler =
-            new V1DailyReportScheduler(settings, stats, alerts, email, "http://localhost:3000/");
+            new V1DailyReportScheduler(settings, stats, alerts, email, mock(UserPersistencePort.class), "http://localhost:3000/");
 
     @Test
     void sendsYesterdaysFiguresToTheConfiguredAddress() {

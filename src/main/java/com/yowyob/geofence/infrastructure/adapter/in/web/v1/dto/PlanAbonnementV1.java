@@ -1,5 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto;
 
+import com.yowyob.geofence.application.i18n.Messages;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -25,4 +26,13 @@ public record PlanAbonnementV1(
         Instant createdAt,
         Instant updatedAt
 ) {
+
+    /** Traduit les textes fournis par défaut ; ceux saisis par le superAdmin restent tels quels. */
+    public PlanAbonnementV1 localized(Messages.Lang lang) {
+        return new PlanAbonnementV1(id, Messages.translate(nom, lang), Messages.translate(description, lang),
+                prix, devise, periodeFacturation, typePlan, limites,
+                fonctionnalites == null ? null : fonctionnalites.stream()
+                        .map(feature -> Messages.translate(feature, lang)).toList(),
+                estActif, estRecommande, createdAt, updatedAt);
+    }
 }

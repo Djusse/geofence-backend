@@ -1,5 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
 
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
 import com.yowyob.geofence.domain.exception.AlertNotFoundException;
 import com.yowyob.geofence.domain.exception.ParameterLimitExceededException;
 import com.yowyob.geofence.domain.exception.InactiveAccountException;
@@ -405,6 +407,11 @@ public class GlobalExceptionHandler {
             ServerWebExchange exchange
     ) {
         String path = exchange.getRequest().getPath().value();
+        Messages.Lang lang = RequestLanguage.of(exchange);
+        message = Messages.translate(message, lang);
+        if (details != null) {
+            details.replaceAll((field, errors) -> errors.stream().map(error -> Messages.translate(error, lang)).toList());
+        }
 
         if (path.startsWith("/v1")) {
             V1ErrorResponse response = new V1ErrorResponse(
