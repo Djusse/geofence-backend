@@ -18,6 +18,8 @@ public record ParametreChaineCompletV1(
         String nom,
         String type,                       // Always "STRING"
         ConfigurationChaineV1 configuration,
+        String unite,
+        String capteurMobileId,
         String description,
         boolean estActif,
         String derniereValeur,

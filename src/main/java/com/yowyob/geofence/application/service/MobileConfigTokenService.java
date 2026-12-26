@@ -1,5 +1,7 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.domain.model.ParameterDetails;
+import com.yowyob.geofence.domain.port.out.ParameterDetailsPersistencePort;
 import com.yowyob.geofence.config.IngestionProperties;
 import com.yowyob.geofence.config.MobileConfigProperties;
 import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
@@ -70,6 +72,7 @@ public class MobileConfigTokenService implements ManageMobileConfigTokenUseCase 
     private final DevicePersistencePort device_persistence_port;
     private final ParameterPersistencePort parameter_persistence_port;
     private final PossibleValuePersistencePort possible_value_persistence_port;
+    private final ParameterDetailsPersistencePort parameter_details_port;
     private final IngestionProperties ingestion_properties;
     private final MobileConfigProperties mobile_config_properties;
     private final SecureRandom secure_random = new SecureRandom();
@@ -80,6 +83,7 @@ public class MobileConfigTokenService implements ManageMobileConfigTokenUseCase 
             DevicePersistencePort device_persistence_port,
             ParameterPersistencePort parameter_persistence_port,
             PossibleValuePersistencePort possible_value_persistence_port,
+            ParameterDetailsPersistencePort parameter_details_port,
             IngestionProperties ingestion_properties,
             MobileConfigProperties mobile_config_properties
     ) {
@@ -88,6 +92,7 @@ public class MobileConfigTokenService implements ManageMobileConfigTokenUseCase 
         this.device_persistence_port = device_persistence_port;
         this.parameter_persistence_port = parameter_persistence_port;
         this.possible_value_persistence_port = possible_value_persistence_port;
+        this.parameter_details_port = parameter_details_port;
         this.ingestion_properties = ingestion_properties;
         this.mobile_config_properties = mobile_config_properties;
     }
@@ -230,14 +235,16 @@ public class MobileConfigTokenService implements ManageMobileConfigTokenUseCase 
         List<ObjectParameter> parameters = parameter_persistence_port.findAllByObjectId(object.id());
         List<MobileQrConfigBuilder.ParameterSource> sources = new ArrayList<>(parameters.size());
 
+        Map<UUID, ParameterDetails> details = parameter_details_port.findAll(parameters.stream().map(ObjectParameter::id).toList());
         for (ObjectParameter parameter : parameters) {
+            ParameterDetails own = details.getOrDefault(parameter.id(), ParameterDetails.NONE);
             sources.add(new MobileQrConfigBuilder.ParameterSource(
                     parameter.id(),
                     parameter.name(),
                     parameter.parameter_type(),
-                    null, // no template hint on a live row: alias heuristics take over
+                    own.sensorId(), // absent: alias heuristics on the name take over
                     resolveValeursPossibles(parameter),
-                    null  // units are not persisted on parameters (template-only information)
+                    own.unit()
             ));
         }
 

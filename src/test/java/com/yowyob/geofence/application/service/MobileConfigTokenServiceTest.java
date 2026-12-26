@@ -1,5 +1,6 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.domain.model.ParameterDetails;
 import com.yowyob.geofence.config.IngestionProperties;
 import com.yowyob.geofence.config.MobileConfigProperties;
 import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
@@ -20,6 +21,7 @@ import com.yowyob.geofence.domain.port.out.DevicePersistencePort;
 import com.yowyob.geofence.domain.port.out.MobileConfigTokenPersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
+import com.yowyob.geofence.domain.port.out.ParameterDetailsPersistencePort;
 import com.yowyob.geofence.domain.port.out.PossibleValuePersistencePort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,6 +60,7 @@ class MobileConfigTokenServiceTest {
     private DevicePersistencePort device_persistence;
     private ParameterPersistencePort parameter_persistence;
     private PossibleValuePersistencePort possible_value_persistence;
+    private ParameterDetailsPersistencePort parameter_details;
     private IngestionProperties ingestion_properties;
     private MobileConfigTokenService service;
 
@@ -74,6 +77,7 @@ class MobileConfigTokenServiceTest {
         device_persistence = mock(DevicePersistencePort.class);
         parameter_persistence = mock(ParameterPersistencePort.class);
         possible_value_persistence = mock(PossibleValuePersistencePort.class);
+        parameter_details = mock(ParameterDetailsPersistencePort.class);
 
         ingestion_properties = new IngestionProperties();
         ingestion_properties.setBaseUrl("https://api.test/v1/mesures");
@@ -264,6 +268,21 @@ class MobileConfigTokenServiceTest {
     }
 
     @Test
+    void shouldKeepTheChosenPhoneSensorWhenTheParameterIsRenamed() {
+        stubResolvableDevice();
+        NumericParameter renamed = NumericParameter.create(object_id, "Vitesse du camion", "0", new BigDecimal("0.1"));
+        when(parameter_persistence.findAllByObjectId(object_id)).thenReturn(List.of(renamed));
+        when(parameter_details.findAll(List.of(renamed.id())))
+                .thenReturn(Map.of(renamed.id(), new ParameterDetails("km/h", "gps_vitesse")));
+        stubResolvableToken();
+
+        Map<String, Object> configuration = service.resolvePayload("raw-secret").configuration();
+
+        assertThat((List<?>) configuration.get("capteursFictifs")).isEmpty();
+        assertThat(rendered(configuration)).contains("gps_vitesse").contains("km/h");
+    }
+
+    @Test
     void shouldRecordUsageOnEverySuccessfullResolution() {
         stubResolvableDevice();
         MobileConfigToken stored = stubResolvableToken();
@@ -404,6 +423,7 @@ class MobileConfigTokenServiceTest {
                 device_persistence,
                 parameter_persistence,
                 possible_value_persistence,
+                parameter_details,
                 ingestion_properties,
                 properties
         );

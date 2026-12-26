@@ -350,3 +350,59 @@ Le nom de la plateforme ne peut pas être vide	Platform name cannot be blank
 Le nom est obligatoire	name is required
 Le tracé (LineString GeoJSON) est obligatoire	path (GeoJSON LineString) is required
 La tolérance (tolerance_meters) est obligatoire	tolerance_meters is required
+Chemin JSON invalide : '{0}'.	Invalid JSON path: '{0}'.
+Les identifiants du fabricant ne sont plus lisibles. Ressaisissez-les dans le connecteur.	The manufacturer's credentials can no longer be read. Enter them again in the connector.
+Connexion acceptée, mais aucun jeton trouvé dans la réponse. Vérifiez le chemin du jeton.	Login accepted, but no token was found in the response. Check the token path.
+La réponse du fabricant est trop volumineuse (2 Mo maximum).	The manufacturer's response is too large (2 MB maximum).
+L'API du fabricant ne répond pas. Vérifiez son adresse ou réessayez plus tard.	The manufacturer's API is not responding. Check its address or try again later.
+Le fabricant refuse les identifiants ({0}).	The manufacturer rejects the credentials ({0}).
+L'API du fabricant ne connaît pas cette adresse ou ce capteur (404).	The manufacturer's API does not know this address or this sensor (404).
+Le fabricant limite le nombre d'appels (429).	The manufacturer limits the number of calls (429).
+L'API du fabricant a répondu avec une erreur ({0}).	The manufacturer's API returned an error ({0}).
+La réponse du fabricant n'est pas du JSON.	The manufacturer's response is not JSON.
+L'adresse de l'API n'est pas valide.	The API address is not valid.
+Cette adresse désigne un réseau interne : elle n'est pas autorisée.	This address points to an internal network: it is not allowed.
+Code d'activation inconnu. Vérifiez le code inscrit sur le boîtier.	Unknown activation code. Check the code printed on the device.
+Ce capteur est désactivé. Contactez le support.	This sensor is disabled. Contact support.
+Ce capteur est déjà associé à un autre objet.	This sensor is already linked to another object.
+Lecture interrompue par une erreur interne.	Reading interrupted by an internal error.
+Des données sont reçues, mais aucune mesure du modèle n'y a été trouvée.	Data is received, but none of the model's measures were found in it.
+L'objet associé est inactif : ses mesures ne sont pas enregistrées.	The linked object is inactive: its measurements are not recorded.
+Des modèles utilisent ce connecteur. Supprimez-les d'abord.	Some models use this connector. Delete them first.
+Connecteur introuvable.	Connector not found.
+Le secret d'authentification est requis.	The authentication secret is required.
+L'adresse ou le mode de connexion a changé : ressaisissez le secret d'authentification.	The address or the sign-in method has changed: enter the authentication secret again.
+Le nom du connecteur est requis.	The connector name is required.
+Indiquez où se trouve l'identifiant du capteur dans les données envoyées par le fabricant.	Specify where the sensor identifier is in the data sent by the manufacturer.
+L'adresse de lecture des mesures est requise.	The measurements endpoint is required.
+L'adresse de lecture des mesures doit contenir {id}, ou l'identifiant du capteur doit être indiqué dans chaque relevé.	The measurements endpoint must contain {id}, or the sensor identifier must be specified in each reading.
+La fréquence de lecture doit être comprise entre 30 secondes et 24 heures.	The reading frequency must be between 30 seconds and 24 hours.
+L'adresse de l'API est requise.	The API address is required.
+L'adresse de l'API doit commencer par https:// ou http://.	The API address must start with https:// or http://.
+Le nom de l'en-tête ou du paramètre est requis.	The header or parameter name is required.
+L'identifiant du compte fabricant est requis.	The manufacturer account identifier is required.
+L'adresse de connexion est requise.	The sign-in address is required.
+Le secret d'authentification contient un caractère interdit.	The authentication secret contains a forbidden character.
+L'adresse de la liste des capteurs est requise.	The sensor list endpoint is required.
+L'exemple collé n'est pas du JSON valide.	The pasted sample is not valid JSON.
+Indiquez l'identifiant d'un capteur pour faire l'essai.	Enter a sensor identifier to run the test.
+Des capteurs utilisent ce modèle : son connecteur ne peut plus changer.	Sensors use this model: its connector can no longer be changed.
+Des capteurs utilisent ce modèle. Supprimez-les d'abord.	Sensors use this model. Delete them first.
+Modèle introuvable.	Model not found.
+Le nom du modèle est requis.	The model name is required.
+Choisissez le connecteur utilisé par ce modèle.	Choose the connector used by this model.
+Un modèle comporte entre 1 et 30 mesures.	A model has between 1 and 30 measures.
+Chaque mesure doit avoir un nom.	Every measure must have a name.
+La mesure '{0}' est incomplète.	The measure '{0}' is incomplete.
+Deux mesures portent le nom '{0}'.	Two measures are named '{0}'.
+Ce connecteur ne fournit pas la liste des capteurs : saisissez leurs identifiants.	This connector does not provide the sensor list: enter their identifiers.
+Importez entre 1 et 1000 capteurs à la fois.	Import between 1 and 1000 sensors at a time.
+Identifiant de capteur invalide : '{0}'.	Invalid sensor identifier: '{0}'.
+Ce capteur est utilisé par un client. Libérez-le avant de le supprimer.	This sensor is used by a customer. Release it before deleting it.
+Capteur introuvable.	Sensor not found.
+Fuseau horaire inconnu : '{0}'.	Unknown time zone: '{0}'.
+Le connecteur à essayer est requis.	The connector to test is required.
+Valeur inconnue : '{0}'.	Unknown value: '{0}'.
+Adresse de réception inconnue.	Unknown reception address.
+Le corps de la requête n'est pas du JSON valide.	The request body is not valid JSON.
+Le code d'activation est requis.	The activation code is required.

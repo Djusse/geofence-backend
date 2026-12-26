@@ -18,6 +18,8 @@ public record AppareilV1(
         int transmissionIntervalSeconds,
         String cleApi,
         String statut,
+        /** Date of the latest measurement of the object, null while nothing was received. */
+        Instant derniereMesureAt,
         Instant createdAt,
         Instant updatedAt
 ) {

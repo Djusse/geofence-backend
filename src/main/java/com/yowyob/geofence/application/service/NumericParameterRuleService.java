@@ -88,6 +88,18 @@ public class NumericParameterRuleService implements ManageNumericParameterRulesU
     }
 
     @Override
+    public void clearDynamicThreshold(UUID platformId, UUID objectId, UUID parameterId) {
+        support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.NUMERIC);
+        persistence.deleteDynamicByParameterId(parameterId);
+    }
+
+    @Override
+    public void clearTrend(UUID platformId, UUID objectId, UUID parameterId) {
+        support.requireActiveParameterOfType(platformId, objectId, parameterId, ParameterType.NUMERIC);
+        persistence.deleteTrendByParameterId(parameterId);
+    }
+
+    @Override
     public TrendRule setTrend(
             UUID platformId, UUID objectId, UUID parameterId,
             TrendType trendType, BigDecimal percentage, int durationMinutes

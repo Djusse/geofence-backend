@@ -228,6 +228,10 @@ public class V1AuthenticationWebFilter implements WebFilter {
         // L8 : the pairing token IS the capability. The mobile app has no
         // credentials before pairing, so this route must stay anonymous. The
         // token is 32 random bytes, always expires and is revocable.
+        // The random token in the address authenticates the sensor manufacturer.
+        if ("POST".equals(method) && path.matches("/v1/capteurs/reception/[A-Za-z0-9_-]+")) {
+            return true;
+        }
         if ("GET".equals(method) && path.matches("/v1/config-mobile/[A-Za-z0-9_-]+")) {
             return true;
         }

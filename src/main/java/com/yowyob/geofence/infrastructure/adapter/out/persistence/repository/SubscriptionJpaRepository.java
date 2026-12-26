@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,11 +29,13 @@ public interface SubscriptionJpaRepository extends JpaRepository<SubscriptionEnt
     List<SubscriptionEntity> findAllByOrderByCreatedAtAsc();
 
     /** Suit le renommage d'un plan plateforme : les abonnements y sont reliés par leur nom. */
+    @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE DeveloperSubscriptionEntity s SET s.name = :newName WHERE LOWER(s.name) = LOWER(:oldName)")
     int renameDeveloperSubscriptions(@Param("oldName") String oldName, @Param("newName") String newName);
 
     /** Idem pour les plans particulier. */
+    @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE IndividualSubscriptionEntity s SET s.name = :newName WHERE LOWER(s.name) = LOWER(:oldName)")
     int renameIndividualSubscriptions(@Param("oldName") String oldName, @Param("newName") String newName);

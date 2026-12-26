@@ -22,6 +22,20 @@ public interface ParameterMeasurementJpaRepository extends JpaRepository<Paramet
     @Query("select m from ParameterMeasurementEntity m where m.parameterId = :pid and m.recordedAt >= :from and m.recordedAt <= :to order by m.recordedAt asc")
     List<ParameterMeasurementEntity> findBetween(@Param("pid") UUID parameterId, @Param("from") Instant from, @Param("to") Instant to);
 
+    /** One row per parameter: object id, date of its latest measurement (null when never measured). */
+    @Query("""
+            select p.objectId, (select max(m.recordedAt) from ParameterMeasurementEntity m where m.parameterId = p.id)
+            from ParameterEntity p
+            where p.objectId in (select o.id from PlatformObjectEntity o where o.platformId = :platformId)
+            """)
+    List<Object[]> findLatestDateByObject(@Param("platformId") UUID platformId);
+
+    @Query("""
+            select max(m.recordedAt) from ParameterMeasurementEntity m
+            where m.parameterId in (select p.id from ParameterEntity p where p.objectId = :objectId)
+            """)
+    Instant findLatestDate(@Param("objectId") UUID objectId);
+
     @Transactional
     @Modifying
     void deleteAllByParameterId(UUID parameterId);

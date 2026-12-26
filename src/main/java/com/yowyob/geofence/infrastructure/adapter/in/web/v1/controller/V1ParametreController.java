@@ -1,11 +1,13 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import org.springframework.web.bind.annotation.RequestParam;
+import com.yowyob.geofence.domain.model.ParameterDetails;
+import com.yowyob.geofence.domain.port.out.ParameterDetailsPersistencePort;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.domain.model.GeospatialParameter;
 import com.yowyob.geofence.domain.model.NumericParameter;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.PlatformObject;
-import com.yowyob.geofence.domain.model.PossibleValue;
 import com.yowyob.geofence.domain.model.StringParameter;
 import com.yowyob.geofence.domain.model.TrendType;
 import com.yowyob.geofence.domain.model.ZoneRuleType;
@@ -20,7 +22,6 @@ import com.yowyob.geofence.domain.port.out.GeospatialRulePersistencePort;
 import com.yowyob.geofence.domain.port.out.NumericRulePersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
 import com.yowyob.geofence.domain.port.out.PossibleValuePersistencePort;
-import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ParametreV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.mapper.V1Mapper;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1Authentication;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1AuthenticationWebFilter;
@@ -72,6 +73,7 @@ public class V1ParametreController {
     private final ParameterMeasurementPersistencePort measurement_port;
     private final AlertPersistencePort alert_port;
     private final AlertStatePersistencePort alert_state_port;
+    private final ParameterDetailsPersistencePort details_port;
 
     private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory(new PrecisionModel(), 4326);
 
@@ -87,7 +89,8 @@ public class V1ParametreController {
             ManageStringParameterRulesUseCase string_rules_use_case,
             ParameterMeasurementPersistencePort measurement_port,
             AlertPersistencePort alert_port,
-            AlertStatePersistencePort alert_state_port
+            AlertStatePersistencePort alert_state_port,
+            ParameterDetailsPersistencePort details_port
     ) {
         this.manage_platform_object_use_case = manage_platform_object_use_case;
         this.manage_parameter_use_case = manage_parameter_use_case;
@@ -101,17 +104,25 @@ public class V1ParametreController {
         this.measurement_port = measurement_port;
         this.alert_port = alert_port;
         this.alert_state_port = alert_state_port;
+        this.details_port = details_port;
     }
 
+    /** With {@code complet=true}, each parameter comes with its alert rules and configuration. */
     @GetMapping
-    public Mono<ResponseEntity<List<ParametreV1>>> list(
+    public Mono<ResponseEntity<List<Object>>> list(
             ServerWebExchange exchange,
-            @PathVariable UUID objetId
+            @PathVariable UUID objetId,
+            @RequestParam(defaultValue = "false") boolean complet
     ) {
         UUID platform_id = resolvePlatformId(exchange);
         requireObject(platform_id, objetId);
-        List<ParametreV1> parametres = manage_parameter_use_case.listParameters(platform_id, objetId, null).stream()
-                .map(V1Mapper::toParametre)
+        List<ObjectParameter> parameters = manage_parameter_use_case.listParameters(platform_id, objetId, null);
+        Map<UUID, ParameterDetails> details = details_port.findAll(parameters.stream().map(ObjectParameter::id).toList());
+        List<Object> parametres = parameters.stream()
+                .map(p -> {
+                    ParameterDetails own = details.getOrDefault(p.id(), ParameterDetails.NONE);
+                    return complet ? toComplete(p, own) : (Object) V1Mapper.toParametre(p, own);
+                })
                 .toList();
         return Mono.just(ResponseEntity.ok(parametres));
     }
@@ -127,27 +138,7 @@ public class V1ParametreController {
         ObjectParameter parameter = manage_parameter_use_case.getParameter(platform_id, objetId, parametreId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paramètre introuvable."));
 
-        Object dto = switch (parameter) {
-            case NumericParameter numeric -> V1Mapper.toParametreNumeriqueComplet(
-                    numeric,
-                    numeric_rule_port.findSimpleByParameterId(parametreId),
-                    numeric_rule_port.findDynamicByParameterId(parametreId),
-                    numeric_rule_port.findTrendByParameterId(parametreId)
-            );
-            case GeospatialParameter geo -> V1Mapper.toParametreGeospatialComplet(
-                    geo,
-                    geospatial_rule_port.findAllCirclesByParameterId(parametreId),
-                    geospatial_rule_port.findAllPolygonsByParameterId(parametreId),
-                    geospatial_rule_port.findRouteByParameterId(parametreId)
-            );
-            case StringParameter str -> {
-                List<PossibleValue> values = possible_value_port.findAllByStringParameterId(parametreId);
-                yield V1Mapper.toParametreChaineComplet(str, values);
-            }
-            default -> V1Mapper.toParametre(parameter);
-        };
-
-        return Mono.just(ResponseEntity.ok(dto));
+        return Mono.just(ResponseEntity.ok(toComplete(parameter, details_port.find(parametreId))));
     }
 
     @PostMapping
@@ -176,33 +167,10 @@ public class V1ParametreController {
             default -> throw new IllegalArgumentException("Type de paramètre inconnu: " + type);
         };
 
-        // Persist configuration rules after parameter creation
-        Object dto;
-        if (parameter instanceof NumericParameter numeric) {
-            persistNumericRules(platform_id, objetId, numeric.id(), body);
-            dto = V1Mapper.toParametreNumeriqueComplet(
-                    numeric,
-                    numeric_rule_port.findSimpleByParameterId(numeric.id()),
-                    numeric_rule_port.findDynamicByParameterId(numeric.id()),
-                    numeric_rule_port.findTrendByParameterId(numeric.id())
-            );
-        } else if (parameter instanceof GeospatialParameter geo) {
-            persistGeospatialRules(platform_id, objetId, geo.id(), body);
-            dto = V1Mapper.toParametreGeospatialComplet(
-                    geo,
-                    geospatial_rule_port.findAllCirclesByParameterId(geo.id()),
-                    geospatial_rule_port.findAllPolygonsByParameterId(geo.id()),
-                    geospatial_rule_port.findRouteByParameterId(geo.id())
-            );
-        } else if (parameter instanceof StringParameter str) {
-            persistStringRules(platform_id, objetId, str.id(), body);
-            List<PossibleValue> values = possible_value_port.findAllByStringParameterId(str.id());
-            dto = V1Mapper.toParametreChaineComplet(str, values);
-        } else {
-            dto = V1Mapper.toParametre(parameter);
-        }
-
-        return Mono.just(ResponseEntity.status(HttpStatus.CREATED).body(dto));
+        ParameterDetails details = readDetails(body, ParameterDetails.NONE);
+        details_port.save(parameter.id(), details);
+        persistRules(platform_id, objetId, parameter, body);
+        return Mono.just(ResponseEntity.status(HttpStatus.CREATED).body(toComplete(parameter, details)));
     }
 
     @PutMapping("/{parametreId}")
@@ -231,39 +199,10 @@ public class V1ParametreController {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paramètre introuvable."));
         }
 
-        // Persist configuration rules
-        Object dto;
-        if (parameter instanceof NumericParameter numeric) {
-            if (body.containsKey("regles")) {
-                persistNumericRules(platform_id, objetId, parametreId, body);
-            }
-            dto = V1Mapper.toParametreNumeriqueComplet(
-                    numeric,
-                    numeric_rule_port.findSimpleByParameterId(parametreId),
-                    numeric_rule_port.findDynamicByParameterId(parametreId),
-                    numeric_rule_port.findTrendByParameterId(parametreId)
-            );
-        } else if (parameter instanceof GeospatialParameter geo) {
-            if (body.containsKey("configuration")) {
-                persistGeospatialRules(platform_id, objetId, parametreId, body);
-            }
-            dto = V1Mapper.toParametreGeospatialComplet(
-                    geo,
-                    geospatial_rule_port.findAllCirclesByParameterId(parametreId),
-                    geospatial_rule_port.findAllPolygonsByParameterId(parametreId),
-                    geospatial_rule_port.findRouteByParameterId(parametreId)
-            );
-        } else if (parameter instanceof StringParameter str) {
-            if (body.containsKey("configuration")) {
-                persistStringRules(platform_id, objetId, parametreId, body);
-            }
-            List<PossibleValue> values = possible_value_port.findAllByStringParameterId(parametreId);
-            dto = V1Mapper.toParametreChaineComplet(str, values);
-        } else {
-            dto = V1Mapper.toParametre(parameter);
-        }
-
-        return Mono.just(ResponseEntity.ok(dto));
+        ParameterDetails details = readDetails(body, details_port.find(parametreId));
+        details_port.save(parametreId, details);
+        persistRules(platform_id, objetId, parameter, body);
+        return Mono.just(ResponseEntity.ok(toComplete(parameter, details)));
     }
 
     @org.springframework.web.bind.annotation.DeleteMapping("/{parametreId}")
@@ -325,6 +264,55 @@ public class V1ParametreController {
         return value.toString().trim();
     }
 
+    /** Unit and phone sensor of the payload; a key left out keeps its current value. */
+    private static ParameterDetails readDetails(Map<String, Object> body, ParameterDetails current) {
+        return new ParameterDetails(
+                body.containsKey("unite") ? text(body.get("unite")) : current.unit(),
+                body.containsKey("capteurMobileId") ? text(body.get("capteurMobileId")) : current.sensorId()
+        );
+    }
+
+    private static String text(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    /** Stores the rules of the payload; a payload without rules leaves the current ones untouched. */
+    private void persistRules(UUID platform_id, UUID object_id, ObjectParameter parameter, Map<String, Object> body) {
+        if (parameter instanceof NumericParameter) {
+            if (body.containsKey("regles")) {
+                persistNumericRules(platform_id, object_id, parameter.id(), body);
+            }
+        } else if (parameter instanceof GeospatialParameter) {
+            persistGeospatialRules(platform_id, object_id, parameter.id(), body);
+        } else if (parameter instanceof StringParameter) {
+            persistStringRules(platform_id, object_id, parameter.id(), body);
+        }
+    }
+
+    private Object toComplete(ObjectParameter parameter, ParameterDetails details) {
+        UUID id = parameter.id();
+        return switch (parameter) {
+            case NumericParameter numeric -> V1Mapper.toParametreNumeriqueComplet(
+                    numeric,
+                    numeric_rule_port.findSimpleByParameterId(id),
+                    numeric_rule_port.findDynamicByParameterId(id),
+                    numeric_rule_port.findTrendByParameterId(id),
+                    details
+            );
+            case GeospatialParameter geo -> V1Mapper.toParametreGeospatialComplet(
+                    geo,
+                    geospatial_rule_port.findAllCirclesByParameterId(id),
+                    geospatial_rule_port.findAllPolygonsByParameterId(id),
+                    geospatial_rule_port.findRouteByParameterId(id),
+                    details
+            );
+            case StringParameter str -> V1Mapper.toParametreChaineComplet(
+                    str, possible_value_port.findAllByStringParameterId(id), details
+            );
+            default -> V1Mapper.toParametre(parameter, details);
+        };
+    }
+
     // -------------------------------------------------------------------------
     // Rule persistence helpers
     // -------------------------------------------------------------------------
@@ -334,7 +322,8 @@ public class V1ParametreController {
      *
      * <p>The payload contains a "regles" array where each rule has a "type" discriminator.
      * Rule kinds are independent (separate tables): SEUIL_SIMPLE, SEUIL_DYNAMIQUE and TENDANCE
-     * may be combined on the same parameter, so every kind present in the payload is persisted.</p>
+     * may be combined on the same parameter, so every kind present in the payload is persisted.
+     * The payload is the full set of rules: a kind it does not contain is removed.</p>
      */
     @SuppressWarnings("unchecked")
     private void persistNumericRules(UUID platformId, UUID objectId, UUID parameterId, Map<String, Object> body) {
@@ -409,12 +398,16 @@ public class V1ParametreController {
 
         if (dynamicSlots != null) {
             numeric_rules_use_case.setDynamicThreshold(platformId, objectId, parameterId, dynamicSlots);
+        } else {
+            numeric_rules_use_case.clearDynamicThreshold(platformId, objectId, parameterId);
         }
 
         if (trendType != null && trendDelta != null && trendDurationMinutes != null) {
             numeric_rules_use_case.setTrend(
                     platformId, objectId, parameterId, trendType, trendDelta, trendDurationMinutes
             );
+        } else {
+            numeric_rules_use_case.clearTrend(platformId, objectId, parameterId);
         }
     }
 

@@ -231,6 +231,18 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.CONFLICT, "DEVICE_ALREADY_ASSOCIATED", exception.getMessage(), exchange);
     }
 
+    @ExceptionHandler(com.yowyob.geofence.domain.exception.DeviceManagerException.class)
+    public ResponseEntity<Object> handleDeviceManager(
+            com.yowyob.geofence.domain.exception.DeviceManagerException exception,
+            ServerWebExchange exchange
+    ) {
+        HttpStatus status = switch (exception.kind()) {
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CONFLICT -> HttpStatus.CONFLICT;
+        };
+        return buildError(status, exception.code(), exception.getMessage(), exchange);
+    }
+
     @ExceptionHandler(ParameterNotFoundException.class)
     public ResponseEntity<Object> handleParameterNotFound(
             ParameterNotFoundException exception,

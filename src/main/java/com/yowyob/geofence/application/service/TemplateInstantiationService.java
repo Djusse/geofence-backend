@@ -1,5 +1,7 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.domain.model.ParameterDetails;
+import com.yowyob.geofence.domain.port.out.ParameterDetailsPersistencePort;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,6 +53,7 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
     private final ManageNumericParameterRulesUseCase numeric_rules_use_case;
     private final ManageGeospatialParameterRulesUseCase geo_rules_use_case;
     private final ManageStringParameterRulesUseCase string_rules_use_case;
+    private final ParameterDetailsPersistencePort parameter_details_port;
     private final IngestionProperties ingestionProperties;
 
     private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory(new PrecisionModel(), 4326);
@@ -63,6 +66,7 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
             ManageNumericParameterRulesUseCase numeric_rules_use_case,
             ManageGeospatialParameterRulesUseCase geo_rules_use_case,
             ManageStringParameterRulesUseCase string_rules_use_case,
+            ParameterDetailsPersistencePort parameter_details_port,
             IngestionProperties ingestionProperties
     ) {
         this.manage_object_template_use_case = manage_object_template_use_case;
@@ -72,6 +76,7 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         this.numeric_rules_use_case = numeric_rules_use_case;
         this.geo_rules_use_case = geo_rules_use_case;
         this.string_rules_use_case = string_rules_use_case;
+        this.parameter_details_port = parameter_details_port;
         this.ingestionProperties = ingestionProperties;
     }
 
@@ -138,6 +143,9 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
                     template.parameter_types_json(),
                     paramInput.parameterName()
             );
+            if (hint.unite() != null || hint.capteurMobileId() != null) {
+                parameter_details_port.save(parameter.id(), new ParameterDetails(hint.unite(), hint.capteurMobileId()));
+            }
             mobileSources.add(new MobileQrConfigBuilder.ParameterSource(
                     parameter.id(),
                     parameter.name(),

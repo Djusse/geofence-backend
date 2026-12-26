@@ -1,7 +1,13 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
 import com.yowyob.geofence.application.service.V1PlatformContextService;
+import com.yowyob.geofence.application.service.devicemanager.DeviceActivationService;
 import com.yowyob.geofence.domain.model.Device;
+import com.yowyob.geofence.domain.model.devicemanager.DeviceConnector;
+import com.yowyob.geofence.domain.model.devicemanager.ModelMeasure;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.GestionCapteursV1.DemandeActivation;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.GestionCapteursV1.EtatCapteur;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.GestionCapteursV1.ResultatActivation;
 import com.yowyob.geofence.domain.model.DeviceType;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.port.in.ManageDeviceUseCase;
@@ -14,6 +20,7 @@ import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.JetonConfigMobil
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.mapper.V1Mapper;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1Authentication;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1AuthenticationWebFilter;
+import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +36,7 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -49,6 +57,8 @@ public class V1AppareilController {
     private final ManageMobileConfigTokenUseCase manage_mobile_config_token_use_case;
     private final V1PlatformContextService v1_platform_context_service;
     private final com.yowyob.geofence.domain.port.out.DevicePersistencePort device_persistence_port;
+    private final DeviceActivationService device_activation_service;
+    private final ParameterMeasurementPersistencePort measurement_persistence_port;
 
     public V1AppareilController(
             ManagePlatformObjectUseCase manage_platform_object_use_case,
@@ -56,7 +66,9 @@ public class V1AppareilController {
             RegenerateDeviceApiKeyUseCase regenerate_device_api_key_use_case,
             ManageMobileConfigTokenUseCase manage_mobile_config_token_use_case,
             V1PlatformContextService v1_platform_context_service,
-            com.yowyob.geofence.domain.port.out.DevicePersistencePort device_persistence_port
+            com.yowyob.geofence.domain.port.out.DevicePersistencePort device_persistence_port,
+            DeviceActivationService device_activation_service,
+            ParameterMeasurementPersistencePort measurement_persistence_port
     ) {
         this.manage_platform_object_use_case = manage_platform_object_use_case;
         this.manage_device_use_case = manage_device_use_case;
@@ -64,6 +76,8 @@ public class V1AppareilController {
         this.manage_mobile_config_token_use_case = manage_mobile_config_token_use_case;
         this.v1_platform_context_service = v1_platform_context_service;
         this.device_persistence_port = device_persistence_port;
+        this.device_activation_service = device_activation_service;
+        this.measurement_persistence_port = measurement_persistence_port;
     }
 
     @GetMapping
@@ -77,7 +91,7 @@ public class V1AppareilController {
         if (devices.isEmpty()) {
             return Mono.just(ResponseEntity.notFound().build());
         }
-        return Mono.just(ResponseEntity.ok(V1Mapper.toAppareil(devices.get(0))));
+        return Mono.just(ResponseEntity.ok(toAppareil(devices.get(0))));
     }
 
     @PostMapping("/regenerer-cle")
@@ -91,7 +105,7 @@ public class V1AppareilController {
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Appareil introuvable."));
         Device updated = regenerate_device_api_key_use_case.regenerateApiKey(platform_id, objetId, device.id());
-        return Mono.just(ResponseEntity.ok(V1Mapper.toAppareil(updated)));
+        return Mono.just(ResponseEntity.ok(toAppareil(updated)));
     }
 
     /**
@@ -145,7 +159,7 @@ public class V1AppareilController {
      * {
      *   "typeAppareil": "mobile_app" | "hardware_sensor",
      *   "transmissionIntervalSeconds": 30,
-     *   "cleActivation": "GF-XXXX-XXXX-XXXX"   // hardware only, stored as device name for now
+     *   "cleActivation": "YF-XXXX-XXXX-XXXX"   // hardware only, code of a sensor in stock
      * }
      * </pre>
      */
@@ -157,7 +171,7 @@ public class V1AppareilController {
     ) {
         return Mono.fromCallable(() -> {
             UUID platform_id = resolvePlatformId(exchange);
-            requireObject(platform_id, objetId);
+            PlatformObject object = requireObject(platform_id, objetId);
 
             Device device = manage_device_use_case.listDevices(platform_id, objetId).stream()
                     .findFirst()
@@ -191,24 +205,73 @@ public class V1AppareilController {
                 }
             }
 
-            // For hardware devices, the activation key is stored as the device name
-            // so it appears in the management UI and audit logs.
-            String device_name = device.name();
-            if (requested_type == DeviceType.HARDWARE_SENSOR && body.containsKey("cleActivation")) {
+            if (requested_type == DeviceType.HARDWARE_SENSOR && body.get("cleActivation") != null) {
                 String cle = String.valueOf(body.get("cleActivation")).trim();
-                if (!cle.isEmpty()) {
-                    device_name = "Boîtier — " + cle;
+                // Keys recorded before codes were verified stay accepted as long as they do not change.
+                boolean unchanged = device.name().equals(DeviceActivationService.DEVICE_NAME_PREFIX + cle)
+                        && device_activation_service.findLinked(objetId).isEmpty();
+                if (!cle.isEmpty() && !unchanged) {
+                    return ResponseEntity.ok(toAppareil(
+                            device_activation_service.activate(platform_id, objetId, cle).device()));
                 }
             }
+            if (requested_type != DeviceType.HARDWARE_SENSOR) {
+                device_activation_service.release(objetId);
+            }
+
+            // A phone must not keep the name of the sensor it replaces.
+            String name = requested_type != DeviceType.HARDWARE_SENSOR
+                    && device.name().startsWith(DeviceActivationService.DEVICE_NAME_PREFIX)
+                    ? "Dispositif — " + object.name() : device.name();
 
             // Apply all changes in a single save — no delete+recreate needed.
             // withSettings() returns a new Device instance preserving the same id
             // and api_key, so the unique constraint uq_devices_one_per_object is
             // never violated.
-            Device updated = device.withSettings(requested_type, requested_interval, device_name);
+            Device updated = device.withSettings(requested_type, requested_interval, name);
             Device saved = device_persistence_port.save(updated);
-            return ResponseEntity.ok(V1Mapper.toAppareil(saved));
+            return ResponseEntity.ok(toAppareil(saved));
 
+        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
+    }
+
+    /** Links the sensor carrying this activation code to the object and creates its parameters. */
+    @PostMapping("/activer")
+    public Mono<ResponseEntity<ResultatActivation>> activate(
+            ServerWebExchange exchange,
+            @PathVariable UUID objetId,
+            @RequestBody DemandeActivation body
+    ) {
+        return Mono.fromCallable(() -> {
+            UUID platform_id = resolvePlatformId(exchange);
+            requireObject(platform_id, objetId);
+            if (body.codeActivation() == null || body.codeActivation().isBlank()) {
+                throw new IllegalArgumentException("Le code d'activation est requis.");
+            }
+            DeviceActivationService.Activation activation =
+                    device_activation_service.activate(platform_id, objetId, body.codeActivation());
+            return ResponseEntity.ok(new ResultatActivation(toAppareil(activation.device()),
+                    activation.model().name(), activation.created(), activation.skipped()));
+        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
+    }
+
+    /** State of the sensor linked to the object, without the technical details kept for the superAdmin. */
+    @GetMapping("/capteur")
+    public Mono<ResponseEntity<EtatCapteur>> sensorState(ServerWebExchange exchange, @PathVariable UUID objetId) {
+        return Mono.fromCallable(() -> {
+            requireObject(resolvePlatformId(exchange), objetId);
+            return ResponseEntity.ok(device_activation_service.findLinked(objetId).map(linked -> {
+                int interval = linked.connector().pollIntervalSeconds();
+                boolean pull = linked.connector().mode() == DeviceConnector.Mode.PULL;
+                return new EtatCapteur(true, linked.model().name(), linked.model().manufacturer(),
+                        linked.device().activationCode(),
+                        linked.device().status(Instant.now(), DeviceActivationService.silentAfterSeconds(interval)),
+                        linked.device().lastContactAt(), linked.device().battery(), pull ? interval : null,
+                        linked.model().measures().stream().map(ModelMeasure::parameterName).toList(),
+                        linked.model().measures().stream()
+                                .filter(measure -> !linked.device().parameterIds().containsKey(measure.key()))
+                                .map(ModelMeasure::parameterName).toList());
+            }).orElseGet(() -> new EtatCapteur(false, null, null, null, null, null, null, null, List.of(), List.of())));
         }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
     }
 
@@ -217,6 +280,10 @@ public class V1AppareilController {
         return v1_platform_context_service.resolvePlatformId(
                 authentication.user_id(), authentication.role(), authentication.platform_id()
         );
+    }
+
+    private AppareilV1 toAppareil(Device device) {
+        return V1Mapper.toAppareil(device, measurement_persistence_port.findLatestDate(device.object_id()).orElse(null));
     }
 
     private PlatformObject requireObject(UUID platform_id, UUID object_id) {

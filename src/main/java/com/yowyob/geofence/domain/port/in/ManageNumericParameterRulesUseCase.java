@@ -41,6 +41,10 @@ public interface ManageNumericParameterRulesUseCase {
     /** Removes only the simple threshold rule, leaving dynamic/trend rules untouched. */
     void clearSimpleThreshold(UUID platformId, UUID objectId, UUID parameterId);
 
+    void clearDynamicThreshold(UUID platformId, UUID objectId, UUID parameterId);
+
+    void clearTrend(UUID platformId, UUID objectId, UUID parameterId);
+
     void clearRules(UUID platformId, UUID objectId, UUID parameterId);
 
     /** Carrier for an incoming time slot definition. */

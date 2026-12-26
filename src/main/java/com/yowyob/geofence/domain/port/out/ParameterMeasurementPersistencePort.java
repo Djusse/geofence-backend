@@ -4,6 +4,7 @@ import com.yowyob.geofence.domain.model.ParameterMeasurement;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +22,12 @@ public interface ParameterMeasurementPersistencePort {
     ParameterMeasurement incrementOccurrence(UUID measurementId, Instant recordedAt);
 
     Optional<ParameterMeasurement> findLatestByParameterId(UUID parameterId);
+
+    /** Date of the latest measurement of each object of a platform; objects never measured are absent. */
+    Map<UUID, Instant> findLatestDateByObject(UUID platformId);
+
+    /** Date of the latest measurement of one object, empty when it was never measured. */
+    Optional<Instant> findLatestDate(UUID objectId);
 
     /** Measurements for a parameter recorded at or after {@code since}, oldest first. */
     List<ParameterMeasurement> findByParameterIdSince(UUID parameterId, Instant since);

@@ -1,5 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.mapper;
 
+import java.util.Map;
+import com.yowyob.geofence.domain.model.ParameterDetails;
 import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.AlertStatus;
 import com.yowyob.geofence.domain.model.CircleZoneRule;
@@ -137,7 +139,8 @@ public final class V1Mapper {
             List<ObjectParameter> parametres,
             List<Device> appareils,
             List<PhotoObjetV1> photos,
-            boolean include_nested
+            boolean include_nested,
+            Map<UUID, ParameterDetails> details
     ) {
         return new ObjetSurveilleV1(
                 object.id(),
@@ -151,17 +154,19 @@ public final class V1Mapper {
                 object.created_at(),
                 object.updated_at(),
                 derniere_mesure_at,
-                include_nested ? parametres.stream().map(V1Mapper::toParametre).toList() : List.of(),
-                include_nested ? appareils.stream().map(V1Mapper::toAppareil).toList() : List.of(),
+                include_nested ? parametres.stream().map(p -> toParametre(p, details.getOrDefault(p.id(), ParameterDetails.NONE))).toList() : List.of(),
+                include_nested ? appareils.stream().map(d -> toAppareil(d, derniere_mesure_at)).toList() : List.of(),
                 photos != null ? photos : List.of()
         );
     }
 
-    public static ParametreV1 toParametre(ObjectParameter parameter) {
+    public static ParametreV1 toParametre(ObjectParameter parameter, ParameterDetails details) {
         return new ParametreV1(
                 parameter.id(),
                 parameter.name(),
                 parameter.parameter_type().name(),
+                details.unit(),
+                details.sensorId(),
                 parameter.last_value(),
                 parameter.updated_at()
         );
@@ -173,13 +178,14 @@ public final class V1Mapper {
 
     /**
      * Maps a NumericParameter with all its rules to the complete V1 DTO.
-     * Rules are mutually exclusive: only one type (simple, dynamic, trend) is active.
+     * Several kinds of rules (simple, dynamic, trend) may be combined.
      */
     public static ParametreNumeriqueCompletV1 toParametreNumeriqueComplet(
             NumericParameter parameter,
             Optional<SimpleThresholdRule> simpleRule,
             Optional<DynamicThresholdRule> dynamicRule,
-            Optional<TrendRule> trendRule
+            Optional<TrendRule> trendRule,
+            ParameterDetails details
     ) {
         List<Object> regles = new ArrayList<>();
 
@@ -230,30 +236,14 @@ public final class V1Mapper {
                 parameter.id(),
                 parameter.name(),
                 parameter.parameter_type().name(),
-                null,          // unit not yet in domain model — will be added in V15
+                details.unit(),
+                details.sensorId(),
                 regles,
                 null,          // description not yet in domain model
                 true,          // isActive not yet in domain model
                 parameter.last_value(),
                 parameter.created_at(),
                 parameter.updated_at()
-        );
-    }
-
-    /**
-     * Maps a GeospatialParameter with all its zone/route rules to the complete V1 DTO.
-     */
-    public static ParametreGeospatialCompletV1 toParametreGeospatialComplet(
-            GeospatialParameter parameter,
-            Optional<CircleZoneRule> circleRule,
-            Optional<PolygonZoneRule> polygonRule,
-            Optional<PredefinedRoute> routeRule
-    ) {
-        return toParametreGeospatialComplet(
-                parameter,
-                circleRule.map(List::of).orElseGet(List::of),
-                polygonRule.map(List::of).orElseGet(List::of),
-                routeRule
         );
     }
 
@@ -267,7 +257,8 @@ public final class V1Mapper {
             GeospatialParameter parameter,
             List<CircleZoneRule> circleRules,
             List<PolygonZoneRule> polygonRules,
-            Optional<PredefinedRoute> routeRule
+            Optional<PredefinedRoute> routeRule,
+            ParameterDetails details
     ) {
         List<ZoneCercleV1> zonesCercle = new ArrayList<>();
         List<ZonePolygoneV1> zonesPolygone = new ArrayList<>();
@@ -337,6 +328,8 @@ public final class V1Mapper {
                 parameter.name(),
                 parameter.parameter_type().name(),
                 configuration,
+                details.unit(),
+                details.sensorId(),
                 null,   // description not yet in domain model
                 true,   // isActive not yet in domain model
                 parameter.last_value(),
@@ -350,7 +343,8 @@ public final class V1Mapper {
      */
     public static ParametreChaineCompletV1 toParametreChaineComplet(
             StringParameter parameter,
-            List<PossibleValue> possibleValues
+            List<PossibleValue> possibleValues,
+            ParameterDetails details
     ) {
         List<String> valeursAutorisees = possibleValues.stream()
                 .map(PossibleValue::value)
@@ -369,6 +363,8 @@ public final class V1Mapper {
                 parameter.name(),
                 parameter.parameter_type().name(),
                 configuration,
+                details.unit(),
+                details.sensorId(),
                 null,   // description not yet in domain model
                 true,   // isActive not yet in domain model
                 parameter.last_value(),
@@ -393,7 +389,7 @@ public final class V1Mapper {
         };
     }
 
-    public static AppareilV1 toAppareil(Device device) {
+    public static AppareilV1 toAppareil(Device device, Instant derniere_mesure_at) {
         return new AppareilV1(
                 device.id(),
                 device.object_id(),
@@ -402,6 +398,7 @@ public final class V1Mapper {
                 device.transmission_interval_seconds(),
                 device.api_key(),
                 device.isActive() ? "actif" : "inactif",
+                derniere_mesure_at,
                 device.created_at(),
                 device.updated_at()
         );

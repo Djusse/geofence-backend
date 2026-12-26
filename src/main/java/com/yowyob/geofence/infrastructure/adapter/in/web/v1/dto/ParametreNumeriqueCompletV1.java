@@ -19,6 +19,7 @@ public record ParametreNumeriqueCompletV1(
         String nom,
         String type,            // Always "NUMERIC"
         String unite,
+        String capteurMobileId,
         List<Object> regles,    // List of SeuilSimpleV1 | SeuilDynamiqueV1 | RegleTendanceV1
         String description,
         boolean estActif,

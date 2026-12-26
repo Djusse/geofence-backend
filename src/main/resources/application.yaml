@@ -100,6 +100,15 @@ geofence:
     allowed-origins: ${GEOFENCE_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   system-alerts:
     poll-interval-ms: 60000
+  device-manager:
+    # Lecture périodique des capteurs chez leurs fabricants.
+    polling-enabled: ${GEOFENCE_DEVICE_POLLING_ENABLED:true}
+    tick-ms: 10000
+    # Chiffre les identifiants des fabricants en base. Par défaut, dérivée du
+    # secret JWT : si celui-ci change, ces identifiants sont à ressaisir.
+    secret-key: ${GEOFENCE_DEVICE_SECRET_KEY:${GEOFENCE_JWT_SECRET}}
+    # À n'activer que pour un fabricant joignable sur le réseau interne.
+    allow-private-networks: ${GEOFENCE_DEVICE_ALLOW_PRIVATE_NETWORKS:false}
   daily-report:
     # Rapport journalier du superAdmin (activable dans l'écran Paramètres).
     cron: ${GEOFENCE_DAILY_REPORT_CRON:0 0 7 * * *}

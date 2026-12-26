@@ -8,7 +8,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -55,6 +57,22 @@ public class ParameterMeasurementPersistenceAdapter implements ParameterMeasurem
                 .stream()
                 .findFirst()
                 .map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<Instant> findLatestDate(UUID objectId) {
+        return Optional.ofNullable(repository.findLatestDate(objectId));
+    }
+
+    @Override
+    public Map<UUID, Instant> findLatestDateByObject(UUID platformId) {
+        Map<UUID, Instant> dates = new HashMap<>();
+        for (Object[] row : repository.findLatestDateByObject(platformId)) {
+            if (row[1] != null) {
+                dates.merge((UUID) row[0], (Instant) row[1], (a, b) -> a.isAfter(b) ? a : b);
+            }
+        }
+        return dates;
     }
 
     @Override
