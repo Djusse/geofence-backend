@@ -19,7 +19,6 @@ import com.yowyob.geofence.domain.model.PredefinedRoute;
 import com.yowyob.geofence.domain.model.Severity;
 import com.yowyob.geofence.domain.model.SimpleThresholdRule;
 import com.yowyob.geofence.domain.model.StringParameter;
-import com.yowyob.geofence.domain.model.TimeSlot;
 import com.yowyob.geofence.domain.model.TrendRule;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;

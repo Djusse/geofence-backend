@@ -69,17 +69,6 @@ public class V1PlansCatalog {
                 .toList();
     }
 
-    public List<PlanAbonnementV1> listByType(String type_plan) {
-        if (type_plan == null || type_plan.isBlank()) {
-            return listAll();
-        }
-        String normalized = type_plan.trim().toLowerCase(Locale.ROOT);
-        return repository.findByTypePlanIgnoreCase(normalized).stream()
-                .map(mapper::toDto)
-                .sorted(DISPLAY_ORDER)
-                .toList();
-    }
-
     public Optional<PlanAbonnementV1> findById(String plan_id) {
         return repository.findById(plan_id).map(mapper::toDto);
     }

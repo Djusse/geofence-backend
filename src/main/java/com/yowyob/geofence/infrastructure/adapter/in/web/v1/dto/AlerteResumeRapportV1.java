@@ -1,6 +1,5 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto;
 
-import java.util.List;
 
 /**
  * Alert severity breakdown in a generated report.

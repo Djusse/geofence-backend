@@ -2,7 +2,6 @@ package com.yowyob.geofence.infrastructure.adapter.out.persistence.repository;
 
 import com.yowyob.geofence.domain.model.PossibleValue;
 import com.yowyob.geofence.domain.port.out.PossibleValuePersistencePort;
-import com.yowyob.geofence.infrastructure.adapter.out.persistence.entity.PossibleValueEntity;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.mapper.PossibleValuePersistenceMapper;
 import org.springframework.stereotype.Component;
 

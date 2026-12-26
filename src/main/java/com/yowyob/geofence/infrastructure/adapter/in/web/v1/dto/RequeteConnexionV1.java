@@ -14,8 +14,4 @@ public record RequeteConnexionV1(
         @NotBlank String motDePasse,
         Boolean seRappelerDeMoi  // Nullable to match frontend optional field
 ) {
-    // Helper method with different name to avoid conflict with record accessor
-    public boolean doitSeRappeler() {
-        return seRappelerDeMoi != null && seRappelerDeMoi;
-    }
 }

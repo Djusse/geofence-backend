@@ -10,7 +10,6 @@ import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.PlatformObjectSummary;
-import com.yowyob.geofence.domain.model.Subscription;
 import com.yowyob.geofence.domain.port.in.GetActiveSubscriptionUseCase;
 import com.yowyob.geofence.domain.port.in.ManageObjectImagesUseCase;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;

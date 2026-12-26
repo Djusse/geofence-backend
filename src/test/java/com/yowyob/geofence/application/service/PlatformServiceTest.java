@@ -2,14 +2,11 @@ package com.yowyob.geofence.application.service;
 
 import com.yowyob.geofence.domain.exception.PlatformAlreadyExistsException;
 import com.yowyob.geofence.domain.exception.PlatformLimitExceededException;
-import com.yowyob.geofence.domain.exception.PlatformNotFoundException;
-import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
 import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformSummary;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;
-import com.yowyob.geofence.domain.model.Webhook;
 import com.yowyob.geofence.domain.port.in.GetActiveSubscriptionUseCase;
 import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;

@@ -307,14 +307,6 @@ public class V1ObjetController {
         return "asc".equalsIgnoreCase(ordreTri) ? comparator : comparator.reversed();
     }
 
-    private static String requireField(Map<String, String> body, String field) {
-        String value = body.get(field);
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " est requis.");
-        }
-        return value.trim();
-    }
-
     private static String requireStringField(Map<String, Object> body, String field) {
         Object value = body.get(field);
         if (value == null || String.valueOf(value).isBlank()) {

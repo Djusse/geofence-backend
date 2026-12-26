@@ -17,7 +17,6 @@ import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.MesureGeospatial
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PointGeoJsonV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PointHistoriqueV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PositionObjetV1;
-import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Point;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;

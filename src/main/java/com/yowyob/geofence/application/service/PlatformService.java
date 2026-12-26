@@ -5,7 +5,6 @@ import com.yowyob.geofence.domain.exception.PlatformLimitExceededException;
 import com.yowyob.geofence.domain.exception.PlatformNotFoundException;
 import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
 import com.yowyob.geofence.domain.exception.UserNotFoundException;
-import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformSummary;
 import com.yowyob.geofence.domain.model.Subscription;

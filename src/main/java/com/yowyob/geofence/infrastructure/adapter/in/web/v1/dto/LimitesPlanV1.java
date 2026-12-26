@@ -1,8 +1,5 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto;
 
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
 
 /**
  * Subscription plan limits exposed on {@code /v1}.

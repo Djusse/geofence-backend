@@ -2,7 +2,6 @@ package com.yowyob.geofence.application.service;
 
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ParameterMeasurement;
-import com.yowyob.geofence.domain.model.ParameterType;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.UserRole;
@@ -15,8 +14,6 @@ import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PlageDateV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ResultatExportV1;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -255,38 +252,5 @@ public class V1ExportService {
             return sample;
         }
         return List.copyOf(lignes.subList(0, limite));
-    }
-
-    static Double averageNumeric(List<ParameterMeasurement> measurements) {
-        List<BigDecimal> values = measurements.stream()
-                .filter(measurement -> measurement.parameterType() == ParameterType.NUMERIC)
-                .map(ParameterMeasurement::numericValue)
-                .filter(value -> value != null)
-                .toList();
-        if (values.isEmpty()) {
-            return null;
-        }
-        BigDecimal sum = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        return sum.divide(BigDecimal.valueOf(values.size()), 4, java.math.RoundingMode.HALF_UP).doubleValue();
-    }
-
-    static Double minNumeric(List<ParameterMeasurement> measurements) {
-        return measurements.stream()
-                .filter(measurement -> measurement.parameterType() == ParameterType.NUMERIC)
-                .map(ParameterMeasurement::numericValue)
-                .filter(value -> value != null)
-                .map(BigDecimal::doubleValue)
-                .min(Double::compareTo)
-                .orElse(null);
-    }
-
-    static Double maxNumeric(List<ParameterMeasurement> measurements) {
-        return measurements.stream()
-                .filter(measurement -> measurement.parameterType() == ParameterType.NUMERIC)
-                .map(ParameterMeasurement::numericValue)
-                .filter(value -> value != null)
-                .map(BigDecimal::doubleValue)
-                .max(Double::compareTo)
-                .orElse(null);
     }
 }

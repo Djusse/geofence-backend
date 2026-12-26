@@ -89,37 +89,6 @@ public final class UserAccount extends GenericUser {
         );
     }
 
-    public static UserAccount createPendingVerificationAccount(
-            String first_name,
-            String last_name,
-            String email,
-            String username,
-            String password_hash,
-            UserRole role
-    ) {
-        Instant now = Instant.now();
-        return new UserAccount(
-                UUID.randomUUID(),
-                first_name,
-                last_name,
-                email,
-                username,
-                password_hash,
-                role,
-                true,
-                false,
-                null,
-                false,
-                "fr",
-                "Europe/Paris",
-                true,
-                false,
-                "auto",
-                now,
-                now
-        );
-    }
-
     /**
      * Factory method used to restore an existing account from persistence.
      */

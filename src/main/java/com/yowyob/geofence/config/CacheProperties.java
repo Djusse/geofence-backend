@@ -31,8 +31,4 @@ public class CacheProperties {
     public void setKeyPrefix(String keyPrefix) {
         this.keyPrefix = keyPrefix;
     }
-
-    public boolean redisEnabled() {
-        return "redis".equalsIgnoreCase(type);
-    }
 }

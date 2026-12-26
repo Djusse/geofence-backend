@@ -1,6 +1,5 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
 
-import com.yowyob.geofence.domain.exception.UserNotFoundException;
 import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.IndividualSubscription;
 import com.yowyob.geofence.domain.model.UserAccount;

@@ -23,7 +23,6 @@ import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PlanAbonnementV1
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.UtilisationAbonnementV1;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;

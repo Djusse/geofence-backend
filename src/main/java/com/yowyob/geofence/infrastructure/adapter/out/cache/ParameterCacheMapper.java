@@ -4,7 +4,6 @@ import com.yowyob.geofence.domain.model.GeospatialParameter;
 import com.yowyob.geofence.domain.model.NumericParameter;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ParameterMeasurement;
-import com.yowyob.geofence.domain.model.ParameterType;
 import com.yowyob.geofence.domain.model.StringParameter;
 import com.yowyob.geofence.infrastructure.adapter.out.cache.dto.CachedMeasurementDto;
 import com.yowyob.geofence.infrastructure.adapter.out.cache.dto.CachedParameterDto;

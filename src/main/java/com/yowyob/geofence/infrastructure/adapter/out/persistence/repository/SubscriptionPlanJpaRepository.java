@@ -14,10 +14,6 @@ import java.util.Optional;
  */
 public interface SubscriptionPlanJpaRepository extends JpaRepository<SubscriptionPlanEntity, String> {
 
-    List<SubscriptionPlanEntity> findByTypePlanIgnoreCase(String typePlan);
-
-    Optional<SubscriptionPlanEntity> findByNomIgnoreCase(String nom);
-
     /** Deux plans de types différents peuvent porter le même nom (« Gratuit ») : on prend le premier. */
     Optional<SubscriptionPlanEntity> findFirstByNomIgnoreCaseAndEstActifTrueOrderByCreatedAtAsc(String nom);
 

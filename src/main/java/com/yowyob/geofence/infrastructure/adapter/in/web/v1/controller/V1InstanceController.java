@@ -2,7 +2,6 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
 import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.domain.port.in.InstantiateTemplateUseCase;
-import com.yowyob.geofence.domain.port.in.InstantiationResult;
 import com.yowyob.geofence.domain.port.in.ParameterInstantiationInput;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ParametreInstanciationV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponseInstanciationV1;
