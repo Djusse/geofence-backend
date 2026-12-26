@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotNull;
  * Request payload for registering a device.
  *
  * <p>{@code typeAppareil} is optional: {@code mobile_app} (default) for the
- * Yeofencer mobile application paired with a QR code, {@code hardware_sensor} for
+ * Yowfencer mobile application paired with a QR code, {@code hardware_sensor} for
  * a dedicated probe provisioned physically. Any other value is rejected with 400.</p>
  *
  * <p>{@code transmissionIntervalSeconds} is mandatory (L6): the interval is

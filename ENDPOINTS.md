@@ -1,4 +1,4 @@
-# Référence des endpoints — Yeofencer API (façade historique `/api`)
+# Référence des endpoints — Yowfencer API (façade historique `/api`)
 
 > ⚠️ **Ce document décrit la façade historique `/api`, pas le contrat public.**
 >

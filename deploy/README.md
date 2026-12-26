@@ -1,4 +1,4 @@
-# Déploiement EC2 — Yeofencer
+# Déploiement EC2 — Yowfencer
 
 Ce répertoire contient tout ce qui est nécessaire pour déployer le backend et le
 frontend sur **une seule** instance EC2 Ubuntu 24.04 LTS, pilotée depuis AWS

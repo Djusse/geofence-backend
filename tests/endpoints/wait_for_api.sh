@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Attend que l'API Yeofencer reponde sur /api/health (usage : apres ./start.sh).
+# Attend que l'API Yowfencer reponde sur /api/health (usage : apres ./start.sh).
 #
 # Usage : bash tests/endpoints/wait_for_api.sh [BASE_URL] [MAX_ATTEMPTS]
 # Defaut  : http://localhost:8080, 60 tentatives (3 s d'intervalle)

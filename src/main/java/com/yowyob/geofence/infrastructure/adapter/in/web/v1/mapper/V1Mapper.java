@@ -82,7 +82,7 @@ public final class V1Mapper {
      * Maps a {@link UserAccount} to {@link UtilisateurV1}, optionally enriched with
      * live data from the Kernel actor profile.
      *
-     * @param user       the local Yeofencer user account
+     * @param user       the local Yowfencer user account
      * @param platform_id the resolved active platform identifier
      * @param kernel_actor optional Kernel actor data for enrichment
      * @return the populated V1 DTO

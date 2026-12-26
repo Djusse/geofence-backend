@@ -7,7 +7,7 @@ import java.util.UUID;
  * Represents a location observation to be pushed to the Kernel resource tracker.
  * Maps to the Kernel {@code POST /api/resources/{resourceId}/location-observations} body.
  *
- * @param resourceId  the Kernel resource identifier linked to the Yeofencer object/device
+ * @param resourceId  the Kernel resource identifier linked to the Yowfencer object/device
  * @param latitude    WGS-84 latitude
  * @param longitude   WGS-84 longitude
  * @param altitude    altitude in metres (optional, may be null)

@@ -1,6 +1,6 @@
-# Déploiement local — Yeofencer API
+# Déploiement local — Yowfencer API
 
-Ce document décrit comment lancer l'application Yeofencer en local, de la façon la
+Ce document décrit comment lancer l'application Yowfencer en local, de la façon la
 plus simple (tout en conteneurs) jusqu'à l'exécution manuelle pour le développement.
 
 ---

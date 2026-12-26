@@ -95,7 +95,7 @@ else
 fi
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "🚀 Déploiement Yeofencer"
+echo "🚀 Déploiement Yowfencer"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "Instance : $GEOFENCE_INSTANCE_ID"
 echo "Commande : $REMOTE_CMD"

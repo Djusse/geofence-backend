@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Provisionnement automatique d'une instance EC2 pour Yeofencer
+# Provisionnement automatique d'une instance EC2 pour Yowfencer
 #
-# Ce script crée une instance EC2 configurée pour héberger Yeofencer avec :
+# Ce script crée une instance EC2 configurée pour héberger Yowfencer avec :
 # - Ubuntu 24.04 LTS
 # - Type d'instance : t3.micro, t3.small, ou m7i-flex.large
 # - SSM Agent pré-installé
@@ -190,7 +190,7 @@ ok "Subnet : $SUBNET_ID (VPC: $VPC_ID)"
 log "🔒 Configuration du groupe de sécurité..."
 
 SG_NAME="geofence-sg"
-SG_DESCRIPTION="Security group for Yeofencer application (HTTP, HTTPS, SSH)"
+SG_DESCRIPTION="Security group for Yowfencer application (HTTP, HTTPS, SSH)"
 
 # Vérifier si le groupe existe déjà
 SG_ID=$(aws ec2 describe-security-groups \
@@ -278,7 +278,7 @@ EOF
     aws iam create-role \
         --role-name "$ROLE_NAME" \
         --assume-role-policy-document file:///tmp/trust-policy.json \
-        --description "Role for Yeofencer EC2 instances with SSM access" >/dev/null
+        --description "Role for Yowfencer EC2 instances with SSM access" >/dev/null
     
     # Attacher la policy SSM
     aws iam attach-role-policy \
@@ -527,7 +527,7 @@ fi
 # ---------------------------------------------------------------------------
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "✅ Instance Yeofencer provisionnée avec succès !"
+echo "✅ Instance Yowfencer provisionnée avec succès !"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 echo "📋 Informations de l'instance :"
@@ -565,7 +565,7 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 
 # Sauvegarder les infos dans un fichier
 cat > "$INSTANCE_NAME-info.txt" <<INFO
-Instance Yeofencer: $INSTANCE_NAME
+Instance Yowfencer: $INSTANCE_NAME
 ID: $INSTANCE_ID
 Type: $INSTANCE_TYPE
 Région: $REGION

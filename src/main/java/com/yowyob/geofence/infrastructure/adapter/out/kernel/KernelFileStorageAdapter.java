@@ -23,7 +23,7 @@ import java.util.UUID;
  * Kernel's {@code POST /api/files} endpoint using multipart form data.
  *
  * <p>The Kernel is the single source of truth for binary assets across all
- * Yowyob applications; Yeofencer stores only the Kernel-assigned {@code fileId}
+ * Yowyob applications; Yowfencer stores only the Kernel-assigned {@code fileId}
  * and the public URL locally.</p>
  *
  * @author Yowyob Geofence Team

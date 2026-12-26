@@ -8,7 +8,7 @@ import java.util.Optional;
  *
  * <p>Two kinds are supported:
  * <ul>
- *   <li>{@link #MOBILE_APP} — the Yeofencer mobile application running on a
+ *   <li>{@link #MOBILE_APP} — the Yowfencer mobile application running on a
  *       smartphone. Pairing is done by scanning a QR code, and the sensors are
  *       the physical sensors embedded in the phone.</li>
  *   <li>{@link #HARDWARE_SENSOR} — a dedicated hardware probe paired through a
@@ -21,7 +21,7 @@ import java.util.Optional;
  */
 public enum DeviceType {
 
-    /** Yeofencer mobile app on a smartphone, paired with a QR code. */
+    /** Yowfencer mobile app on a smartphone, paired with a QR code. */
     MOBILE_APP("mobile_app"),
 
     /** Dedicated hardware sensor, paired by physical provisioning. */

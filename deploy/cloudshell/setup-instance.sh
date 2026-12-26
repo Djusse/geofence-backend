@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Bootstrap complet de l'instance EC2 Yeofencer.
+# Bootstrap complet de l'instance EC2 Yowfencer.
 #
 # Ce script s'exécute SUR l'instance, EN ROOT :
 #   sudo bash setup-instance.sh

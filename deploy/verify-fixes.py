@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Vérification post-déploiement des correctifs Yeofencer — à exécuter SUR la VM.
+Vérification post-déploiement des correctifs Yowfencer — à exécuter SUR la VM.
 
     sudo python3 verify-fixes.py            # lecture de /etc/geofence/api.env
     sudo python3 verify-fixes.py --keep     # conserve les données de test
@@ -567,7 +567,7 @@ def cleanup(tokens):
 
 
 def main():
-    print(f"Yeofencer — vérification des correctifs  (run {RUN})\nAPI : {BASE}")
+    print(f"Yowfencer — vérification des correctifs  (run {RUN})\nAPI : {BASE}")
     srv = ThreadingHTTPServer(("127.0.0.1", HOOK_PORT), Hook)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     tokens = []

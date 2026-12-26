@@ -79,7 +79,7 @@ public class V1ScheduledReportMonitorScheduler {
                         " - Objets concernés : " + genere.statistiques().objetsConcernes() + "\n" +
                         " - Total mesures : " + genere.statistiques().nombreMesures() + "\n" +
                         " - Total alertes : " + genere.statistiques().nombreAlertes() + "\n\n" +
-                        "Cordialement,\nL'équipe Yeofencer";
+                        "Cordialement,\nL'équipe Yowfencer";
 
                 String htmlContent = """
                     <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0;">

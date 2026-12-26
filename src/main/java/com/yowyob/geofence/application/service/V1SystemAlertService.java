@@ -142,9 +142,9 @@ public class V1SystemAlertService {
     }
 
     private void notifySuperAdmin(SystemSettings settings, SystemAlert alert) {
-        String subject = "[Yeofencer] Alerte système — " + alert.alertType();
+        String subject = "[Yowfencer] Alerte système — " + alert.alertType();
         String textFallback = """
-                Une alerte système a été déclenchée sur la plateforme Yeofencer.
+                Une alerte système a été déclenchée sur la plateforme Yowfencer.
 
                 Type : %s
                 Message : %s
