@@ -51,8 +51,7 @@ fi
 
 # --- Secrets applicatifs ---------------------------------------------------
 JWT_SECRET="$(openssl rand -base64 48 | tr -d '\n')"
-ADMIN_LINK_SECRET="$(openssl rand -hex 32)"
-info "Secrets JWT et magic-link générés"
+info "Secret JWT généré"
 
 # --- Email -----------------------------------------------------------------
 echo
@@ -93,7 +92,6 @@ GEOFENCE_DB_USERNAME=geofence
 GEOFENCE_DB_PASSWORD=$DB_PASS
 
 GEOFENCE_JWT_SECRET=$JWT_SECRET
-GEOFENCE_ADMIN_LINK_SECRET=$ADMIN_LINK_SECRET
 
 GEOFENCE_CACHE_TYPE=redis
 GEOFENCE_REDIS_HOST=127.0.0.1
@@ -113,7 +111,6 @@ GEOFENCE_MAIL_PORT=465
 GEOFENCE_MAIL_USERNAME=$MAIL_USER
 GEOFENCE_MAIL_PASSWORD=$MAIL_PASS
 
-GEOFENCE_ADMIN_LINK_TTL_MINUTES=-1
 EOF
 
 chown "root:$SERVICE_GROUP" "$TARGET"
@@ -124,7 +121,7 @@ echo
 info "vérifications"
 
 MISSING=()
-for key in GEOFENCE_JWT_SECRET GEOFENCE_ADMIN_LINK_SECRET GEOFENCE_DB_PASSWORD; do
+for key in GEOFENCE_JWT_SECRET GEOFENCE_DB_PASSWORD; do
     value="$(grep -E "^${key}=" "$TARGET" | cut -d= -f2- || true)"
     [[ -n "$value" ]] || MISSING+=("$key")
 done

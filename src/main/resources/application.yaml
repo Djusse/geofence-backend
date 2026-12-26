@@ -63,6 +63,10 @@ geofence:
     refresh-grace-hours: 24
   super-admin:
     max-active: 1
+    # Identifiants posés une seule fois, à la création du compte. Ils ne sont
+    # jamais réappliqués ensuite : un mot de passe changé reste changé.
+    email: ${GEOFENCE_SUPER_ADMIN_EMAIL:admin@yowfencer.com}
+    password: ${GEOFENCE_SUPER_ADMIN_PASSWORD:MotDePasse}
   mobile-config:
     # Absolute base URL of THIS API (not the web frontend): it is embedded in
     # every pairing QR code, so the phone must be able to reach it. Empty means
@@ -96,13 +100,10 @@ geofence:
     allowed-origins: ${GEOFENCE_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   system-alerts:
     poll-interval-ms: 60000
-  admin:
-    link:
-      # No default: HMAC signing key for super-admin magic links.
-      secret: ${GEOFENCE_ADMIN_LINK_SECRET}
-      ttl-minutes: ${GEOFENCE_ADMIN_LINK_TTL_MINUTES:-1}
-      bootstrap-key: ${GEOFENCE_ADMIN_BOOTSTRAP_KEY:}
-      frontend-url: ${GEOFENCE_FRONTEND_URL:http://localhost:3000}
+  daily-report:
+    # Rapport journalier du superAdmin (activable dans l'écran Paramètres).
+    cron: ${GEOFENCE_DAILY_REPORT_CRON:0 0 7 * * *}
+    zone: ${GEOFENCE_DAILY_REPORT_ZONE:Europe/Paris}
   kernel:
     base-url: ${GEOFENCE_KERNEL_BASE_URL:https://kernel-core.yowyob.com}
     timeout-seconds: ${GEOFENCE_KERNEL_TIMEOUT_SECONDS:5}

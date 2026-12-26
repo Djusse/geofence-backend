@@ -28,7 +28,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -158,7 +157,12 @@ class V1DashboardQueryServiceTest {
                 individual_date
         );
 
-        when(platform_persistence_port.findRecent(anyInt())).thenReturn(List.of(platform));
+        // L'« Espace personnel » technique du particulier ne doit pas apparaître une seconde fois
+        Platform personal = new Platform(
+                UUID.randomUUID(), individual_id, "Espace personnel", null, true, individual_date, individual_date, null
+        );
+        when(platform_persistence_port.findAll()).thenReturn(List.of(personal, platform));
+        when(user_persistence_port.findById(individual_id)).thenReturn(Optional.of(individual));
         when(user_persistence_port.findById(developer_id)).thenReturn(Optional.of(developer));
         when(user_persistence_port.findRecentByRole(UserRole.INDIVIDUAL, 20))
                 .thenReturn(List.of(individual));

@@ -182,14 +182,14 @@ public class UserManagementService implements
 
         String normalized_email = normalizeEmail(email);
         UserAccount user_account = user_persistence_port.findByEmail(normalized_email)
-                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password."));
+                .orElseThrow(() -> new InvalidCredentialsException("Email ou mot de passe incorrect."));
 
         if (!user_account.isActive()) {
-            throw new InactiveAccountException("Account is inactive.");
+            throw new InactiveAccountException("Ce compte est désactivé.");
         }
 
         if (user_account.isSuspended()) {
-            throw new SuspendedAccountException("Account is suspended.");
+            throw new SuspendedAccountException("Ce compte est suspendu. Contactez l'administrateur.");
         }
 
         if (!user_account.isEmailVerified()) {
@@ -198,7 +198,7 @@ public class UserManagementService implements
 
         boolean password_matches = password_hasher_port.matches(raw_password, user_account.passwordHash());
         if (!password_matches) {
-            throw new InvalidCredentialsException("Invalid email or password.");
+            throw new InvalidCredentialsException("Email ou mot de passe incorrect.");
         }
 
         user_account.login();
@@ -217,6 +217,7 @@ public class UserManagementService implements
         if (!user_account.isActive()) {
             throw new InactiveAccountException("Cannot reset password for inactive account.");
         }
+        rejectSuperAdmin(user_account);
 
         user_account.resetPassword(password_hasher_port.hash(new_raw_password));
         user_persistence_port.save(user_account);
@@ -226,6 +227,7 @@ public class UserManagementService implements
     public void deleteAccount(UUID user_id) {
         UserAccount user_account = user_persistence_port.findById(user_id)
                 .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        rejectSuperAdmin(user_account);
         user_account.deleteAccount();
         user_persistence_port.save(user_account);
     }
@@ -315,6 +317,16 @@ public class UserManagementService implements
         });
         if (user_persistence_port.existsByUsername(normalized_username)) {
             throw new UserAlreadyExistsException("Username already used: " + normalized_username);
+        }
+    }
+
+    /**
+     * Ces opérations sont exposées sans authentification par l'ancienne API /api/users : elles ne
+     * doivent jamais toucher le compte superAdmin, qui passe par son profil ou l'email de réinitialisation.
+     */
+    private static void rejectSuperAdmin(UserAccount user_account) {
+        if (user_account.role() == UserRole.SUPER_ADMIN) {
+            throw new IllegalArgumentException("Opération interdite sur le compte superAdmin.");
         }
     }
 

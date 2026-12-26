@@ -1,10 +1,12 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.domain.exception.MaintenanceModeException;
 import com.yowyob.geofence.domain.model.SystemSettings;
 import com.yowyob.geofence.domain.port.out.SystemSettingsPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ParametresSystemeV1;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.Map;
 
 /**
@@ -16,7 +18,10 @@ import java.util.Map;
 @Service
 public class V1SystemSettingsService {
 
+    private record CachedSettings(SystemSettings settings, Instant expires_at) {}
+
     private final SystemSettingsPersistencePort system_settings_persistence_port;
+    private volatile CachedSettings cached;
 
     public V1SystemSettingsService(SystemSettingsPersistencePort system_settings_persistence_port) {
         this.system_settings_persistence_port = system_settings_persistence_port;
@@ -40,7 +45,26 @@ public class V1SystemSettingsService {
                 intOrNull(body, "retentionDonneesDefautJours"),
                 intOrNull(body, "retentionLogsJours")
         ));
-        return toV1(system_settings_persistence_port.save(updated));
+        SystemSettings saved = system_settings_persistence_port.save(updated);
+        cached = null;
+        return toV1(saved);
+    }
+
+    /**
+     * Refuse l'accès pendant la maintenance. Appelé à chaque requête : les réglages sont gardés
+     * quelques secondes en mémoire.
+     */
+    public void requireNotInMaintenance(boolean english) {
+        CachedSettings current = cached;
+        if (current == null || Instant.now().isAfter(current.expires_at())) {
+            current = new CachedSettings(loadOrInitialize(), Instant.now().plusSeconds(5));
+            cached = current;
+        }
+        SystemSettings settings = current.settings();
+        if (settings.modeMaintenance()) {
+            throw new MaintenanceModeException(
+                    english ? settings.messageMaintenanceEn() : settings.messageMaintenanceFr());
+        }
     }
 
     public SystemSettings loadOrInitialize() {

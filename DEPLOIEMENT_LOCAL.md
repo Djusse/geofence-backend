@@ -142,7 +142,7 @@ comportement attendu depuis le durcissement des secrets.
 ### Valeurs par défaut
 
 Les valeurs de connexion ont un défaut adapté au local ; surchargez-les au besoin.
-Les **secrets** (JWT, magic-link, email) n'ont volontairement aucune valeur par
+Les **secrets** (JWT, email) n'ont volontairement aucune valeur par
 défaut.
 
 | Variable | Défaut | Description |

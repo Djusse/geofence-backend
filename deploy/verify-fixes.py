@@ -21,6 +21,7 @@ Un e-mail de vérification est tenté vers une adresse .invalid : il échoue san
 effet (la vérification est forcée en base).
 """
 import hashlib
+import getpass
 import json
 import os
 import re
@@ -65,7 +66,14 @@ if not m:
     sys.exit("GEOFENCE_DB_URL introuvable ou illisible dans api.env")
 DB = dict(host=m.group(1), port=m.group(2) or "5432", name=m.group(3),
           user=ENV.get("GEOFENCE_DB_USERNAME", ""), pw=ENV.get("GEOFENCE_DB_PASSWORD", ""))
-BOOTSTRAP = ENV.get("GEOFENCE_ADMIN_BOOTSTRAP_KEY", "")
+
+
+def superadmin_password():
+    """Mot de passe du superAdmin : variable d'environnement, sinon saisie, sinon valeur d'installation."""
+    pw = os.environ.get("SUPERADMIN_PASSWORD", "")
+    if not pw and sys.stdin.isatty():
+        pw = getpass.getpass("Mot de passe du superAdmin (Entrée = valeur par défaut) : ")
+    return pw or ENV.get("GEOFENCE_SUPER_ADMIN_PASSWORD") or "MotDePasse"
 
 
 def sql(q, check=True):
@@ -76,6 +84,8 @@ def sql(q, check=True):
     if r.returncode != 0 and check:
         raise RuntimeError("psql: " + r.stderr.strip()[:300])
     return r.stdout.strip()
+
+ADMIN_PASSWORD = superadmin_password()
 
 # --------------------------------------------------------------------------
 # Client HTTP + reporting
@@ -176,12 +186,8 @@ def admin_token():
     global ADMIN_TOKEN
     if ADMIN_TOKEN:
         return ADMIN_TOKEN
-    if not BOOTSTRAP:
-        return None
-    c, j, _ = call("POST", "/v1/admin/magic-link", headers={"X-Bootstrap-Key": BOOTSTRAP})
-    if c != 200:
-        return None
-    c, j, _ = call("POST", "/v1/auth/admin-access", {"token": j["url"].split("token=")[-1]})
+    email = sql("select email from users where role='SUPER_ADMIN' and active order by created_at limit 1")
+    c, j, _ = call("POST", "/v1/auth/login", {"email": email, "motDePasse": ADMIN_PASSWORD})
     ADMIN_TOKEN = j["token"] if c == 200 else None
     return ADMIN_TOKEN
 
@@ -296,7 +302,7 @@ def t_plans_admin(T1):
     section("3. P2 — plan créé/modifié par le superAdmin pris en compte en direct")
     A = admin_token()
     if not A:
-        warn("section ignorée : lien magique superAdmin indisponible (GEOFENCE_ADMIN_BOOTSTRAP_KEY ?)")
+        warn("section ignorée : connexion superAdmin refusée (mot de passe ?)")
         return None
     pid = f"selftest-{RUN}"
     CREATED_PLAN_IDS.append(pid)

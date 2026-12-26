@@ -69,6 +69,14 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.CONFLICT, "USER_ALREADY_EXISTS", exception.getMessage(), exchange);
     }
 
+    @ExceptionHandler(com.yowyob.geofence.domain.exception.MaintenanceModeException.class)
+    public ResponseEntity<Object> handleMaintenance(
+            com.yowyob.geofence.domain.exception.MaintenanceModeException exception,
+            ServerWebExchange exchange
+    ) {
+        return buildError(HttpStatus.SERVICE_UNAVAILABLE, "MAINTENANCE", exception.getMessage(), exchange);
+    }
+
     @ExceptionHandler(SuperAdminLimitExceededException.class)
     public ResponseEntity<Object> handleSuperAdminLimit(
             SuperAdminLimitExceededException exception,

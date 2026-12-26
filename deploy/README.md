@@ -349,8 +349,8 @@ sudo systemctl status geofence-api geofence-web nginx postgresql
    `DELETE FROM`, sauf `--acknowledge-destructive`.
 3. **Le rollback ne restaure pas la base.** Flyway ne redescend jamais. En cas
    d'échec après migration, utiliser `--restore-db` explicitement.
-4. **Redis est optionnel côté code** depuis la correction C3 : PostgreSQL reste
-   la source de vérité des nonces de magic-link.
+4. **Redis est optionnel côté code** pour le cache des mesures ; il
+   conserve aussi la liste des sessions fermées.
 5. **Les données vivent hors des releases** : `/var/lib/geofence/object-images`
    et `/var/lib/geofence/frontend`. Une release peut être supprimée sans perte.
 
@@ -403,7 +403,6 @@ cd geofence-backend
 GEOFENCE_MAIL_USERNAME="votre.adresse@gmail.com" \
 GEOFENCE_MAIL_PASSWORD="abcdefghijklmnop" \
 GEOFENCE_JWT_SECRET="$(openssl rand -base64 48)" \
-GEOFENCE_ADMIN_LINK_SECRET="$(openssl rand -hex 32)" \
 GEOFENCE_CACHE_TYPE=none \
 ./mvnw spring-boot:run
 ```
