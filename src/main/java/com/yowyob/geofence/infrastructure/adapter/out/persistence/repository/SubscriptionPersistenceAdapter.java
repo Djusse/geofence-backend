@@ -35,7 +35,7 @@ public class SubscriptionPersistenceAdapter implements SubscriptionPersistencePo
 
     @Override
     public Optional<Subscription> findActiveByUserId(UUID userId) {
-        return repository.findActiveByUserId(userId)
+        return repository.findFirstByUserIdAndActiveTrueOrderByCreatedAtDesc(userId)
                 .map(SubscriptionPersistenceMapper::toDomain);
     }
 

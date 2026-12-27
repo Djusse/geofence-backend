@@ -108,6 +108,7 @@ public class V1AbonnementService {
                     user_id,
                     plan.nom(),
                     plan.prix(),
+                    plan.devise(),
                     expiration,
                     limitOrDefault(plan.limites().maxObjets(), 5),
                     limitOrDefault(plan.limites().maxParametresParObjet(), 3)
@@ -117,6 +118,7 @@ public class V1AbonnementService {
                     user_id,
                     plan.nom(),
                     plan.prix(),
+                    plan.devise(),
                     expiration,
                     limitOrDefault(plan.limites().maxObjets(), 5),
                     limitOrDefault(plan.limites().maxParametresParObjet(), 3)

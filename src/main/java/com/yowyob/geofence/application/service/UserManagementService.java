@@ -159,14 +159,14 @@ public class UserManagementService implements
         if (role == UserRole.INDIVIDUAL) {
             DefaultPlan plan = defaultPlan(false, "Default Individual", 5, 3);
             subscribe_user_use_case.subscribeIndividual(
-                    savedUser.id(), plan.name(), plan.price(),
+                    savedUser.id(), plan.name(), plan.price(), plan.currency(),
                     Instant.now().plus(java.time.Duration.ofDays(30)),
                     plan.max_objects(), plan.max_parameters()
             );
         } else if (role == UserRole.DEVELOPER) {
             DefaultPlan plan = defaultPlan(true, "Default Developer", 5, 3);
             subscribe_user_use_case.subscribeDeveloper(
-                    savedUser.id(), plan.name(), plan.price(),
+                    savedUser.id(), plan.name(), plan.price(), plan.currency(),
                     Instant.now().plus(java.time.Duration.ofDays(30)),
                     plan.max_objects(), plan.max_parameters()
             );
@@ -352,7 +352,7 @@ public class UserManagementService implements
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private record DefaultPlan(String name, BigDecimal price, int max_objects, int max_parameters) {}
+    private record DefaultPlan(String name, BigDecimal price, String currency, int max_objects, int max_parameters) {}
 
     private DefaultPlan defaultPlan(boolean platform, String fallback_name, int fallback_objects, int fallback_parameters) {
         if (v1_plans_catalog != null) {
@@ -363,6 +363,7 @@ public class UserManagementService implements
                 return new DefaultPlan(
                         plan.nom(),
                         plan.prix() != null ? plan.prix() : BigDecimal.ZERO,
+                        plan.devise(),
                         objects == 0 ? fallback_objects : objects,
                         parameters == 0 ? fallback_parameters : parameters
                 );
@@ -371,6 +372,6 @@ public class UserManagementService implements
                         .warn("Plan par défaut indisponible, limites historiques appliquées: {}", e.getMessage());
             }
         }
-        return new DefaultPlan(fallback_name, BigDecimal.ZERO, fallback_objects, fallback_parameters);
+        return new DefaultPlan(fallback_name, BigDecimal.ZERO, null, fallback_objects, fallback_parameters);
     }
 }

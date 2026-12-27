@@ -132,6 +132,7 @@ public class SubscriptionService implements GetActiveSubscriptionUseCase, Subscr
             UUID userId,
             String name,
             BigDecimal price,
+            String currency,
             Instant expirationDate,
             Integer maxObjects,
             Integer maxParametersPerObject
@@ -164,6 +165,7 @@ public class SubscriptionService implements GetActiveSubscriptionUseCase, Subscr
                 maxObjects,
                 maxParametersPerObject
         );
+        newSub.updateCurrency(currency);
         return persistencePort.save(newSub);
     }
 
@@ -172,6 +174,7 @@ public class SubscriptionService implements GetActiveSubscriptionUseCase, Subscr
             UUID userId,
             String name,
             BigDecimal price,
+            String currency,
             Instant expirationDate,
             Integer maxObjectsPerPlatform,
             Integer maxParametersPerObject
@@ -204,6 +207,7 @@ public class SubscriptionService implements GetActiveSubscriptionUseCase, Subscr
                 maxObjectsPerPlatform,
                 maxParametersPerObject
         );
+        newSub.updateCurrency(currency);
         return persistencePort.save(newSub);
     }
 }

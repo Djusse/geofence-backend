@@ -2,6 +2,7 @@ package com.yowyob.geofence.domain.model;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -15,6 +16,8 @@ public abstract class Subscription {
     private final UUID userId;
     private String name;
     private BigDecimal pricePerMonth;
+    /** Currency of {@link #pricePerMonth}; {@code null} when the subscription was not bought from a catalog plan. */
+    private String currency;
     private boolean active;
     private Instant expirationDate;
     private final Instant createdAt;
@@ -65,6 +68,14 @@ public abstract class Subscription {
 
     public String name() {
         return name;
+    }
+
+    public String currency() {
+        return currency;
+    }
+
+    public void updateCurrency(String currency) {
+        this.currency = currency == null || currency.isBlank() ? null : currency.trim().toUpperCase(Locale.ROOT);
     }
 
     public BigDecimal pricePerMonth() {

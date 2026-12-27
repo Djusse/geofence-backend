@@ -13,9 +13,7 @@ import org.springframework.validation.annotation.Validated;
  * token, and how many live tokens a single device may accumulate.</p>
  *
  * <p>{@code geofence.mobile-config.public-base-url} must be the address the
- * phone can reach (the API itself, not the web frontend). When left empty the
- * minted URL is relative and the caller is expected to prefix it with its own
- * API base.</p>
+ * phone can reach. When left empty, the development address is used.</p>
  *
  * @author Yowyob Geofence Team
  * @since 2026-11-28
@@ -24,7 +22,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "geofence.mobile-config")
 public class MobileConfigProperties {
 
-    /** Absolute base URL of this API (e.g. {@code https://api.example.com}). Empty = relative URLs. */
+    /** Absolute base URL of this API (e.g. {@code https://api.example.com}). Empty = localhost. */
     private String publicBaseUrl = "";
 
     /** Path prefix of the public resolution endpoint. */
@@ -81,7 +79,7 @@ public class MobileConfigProperties {
      * configuration.</p>
      */
     public String buildConfigUrl(String raw_token) {
-        String base = (publicBaseUrl == null || publicBaseUrl.isBlank()) ? "" : publicBaseUrl.trim();
+        String base = (publicBaseUrl == null || publicBaseUrl.isBlank()) ? "http://localhost:8080" : publicBaseUrl.trim();
         while (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }

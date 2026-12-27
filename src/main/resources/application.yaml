@@ -68,11 +68,10 @@ geofence:
     email: ${GEOFENCE_SUPER_ADMIN_EMAIL:admin@yowfencer.com}
     password: ${GEOFENCE_SUPER_ADMIN_PASSWORD:MotDePasse}
   mobile-config:
-    # Absolute base URL of THIS API (not the web frontend): it is embedded in
-    # every pairing QR code, so the phone must be able to reach it. Empty means
-    # relative URLs, in which case the caller supplies its own API base.
-    # In production: GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL=https://api.your-domain.tld
-    public-base-url: ${GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL:http://localhost:8080}
+    # Absolute base URL of THIS API: it is embedded in every pairing QR code, so
+    # the phone must be able to reach it. Defaults to GEOFENCE_PUBLIC_BASE_URL; set
+    # this one only when the API lives on another host. Both empty: localhost.
+    public-base-url: ${GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL:${GEOFENCE_PUBLIC_BASE_URL:}}
     path: /v1/config-mobile
     # Lifetime applied when the console mints a token without an explicit one.
     default-validity-days: 30
@@ -83,9 +82,8 @@ geofence:
     geospatial-min-distance-meters: 10
     # Absolute base URL of the measurement ingestion endpoint (including the
     # /mesures segment). It is embedded in every mobile QR payload, so it must
-    # point to the instance that actually receives measurements. In production:
-    # GEOFENCE_INGESTION_BASE_URL=https://api.your-domain.tld/v1/mesures
-    base-url: ${GEOFENCE_INGESTION_BASE_URL:http://localhost:8080/v1/mesures}
+    # point to the instance that actually receives measurements. Same default as above.
+    base-url: ${GEOFENCE_INGESTION_BASE_URL:${GEOFENCE_PUBLIC_BASE_URL:}/v1/mesures}
   images:
     storage-root: ${GEOFENCE_IMAGE_STORAGE_ROOT:./data/object-images}
     url-path-prefix: /media/object-images

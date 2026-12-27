@@ -19,8 +19,8 @@ import java.util.UUID;
  */
 public interface SubscriptionJpaRepository extends JpaRepository<SubscriptionEntity, UUID> {
 
-    @Query("SELECT s FROM SubscriptionEntity s WHERE s.userId = :userId AND s.active = true")
-    Optional<SubscriptionEntity> findActiveByUserId(@Param("userId") UUID userId);
+    /** The latest one wins: a duplicate must not break every screen that lists accounts. */
+    Optional<SubscriptionEntity> findFirstByUserIdAndActiveTrueOrderByCreatedAtDesc(UUID userId);
 
     List<SubscriptionEntity> findAllByUserId(UUID userId);
 

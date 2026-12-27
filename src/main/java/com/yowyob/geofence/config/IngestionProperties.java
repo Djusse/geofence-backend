@@ -47,9 +47,10 @@ public class IngestionProperties {
      * Builds the canonical ingestion URL for one object and its device API key.
      */
     public String buildDeviceIngestionUrl(UUID objectId, String apiKey) {
-        String base = (baseUrl == null || baseUrl.isBlank())
-                ? "http://localhost:8080/v1/mesures"
-                : baseUrl.trim();
+        String base = (baseUrl == null || baseUrl.isBlank()) ? "/v1/mesures" : baseUrl.trim();
+        if (base.startsWith("/")) { // no public URL configured: development machine
+            base = "http://localhost:8080" + base;
+        }
         while (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }
