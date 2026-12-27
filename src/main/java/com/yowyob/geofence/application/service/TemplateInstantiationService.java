@@ -8,6 +8,7 @@ import com.yowyob.geofence.domain.model.Device;
 import com.yowyob.geofence.domain.model.DeviceType;
 import com.yowyob.geofence.domain.model.GeospatialParameter;
 import com.yowyob.geofence.domain.model.NumericParameter;
+import com.yowyob.geofence.domain.model.NumericRuleConfiguration;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ObjectTemplate;
 import com.yowyob.geofence.domain.model.PlatformObject;
@@ -145,23 +146,27 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
             if (hint.unite() != null || hint.capteurMobileId() != null) {
                 parameter_details_port.save(parameter.id(), new ParameterDetails(hint.unite(), hint.capteurMobileId()));
             }
+            // Apply Rules
+            AlertLimits limites = AlertLimits.NONE;
+            if (parameter instanceof NumericParameter) {
+                persistNumericRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
+                NumericRuleConfiguration rules = numeric_rules_use_case.getRules(platformId, object.id(), parameter.id());
+                limites = AlertLimits.of(rules.simpleThreshold(), rules.dynamicThreshold());
+            } else if (parameter instanceof GeospatialParameter) {
+                persistGeospatialRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
+            } else if (parameter instanceof StringParameter) {
+                persistStringRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
+            }
+
             mobileSources.add(new MobileQrConfigBuilder.ParameterSource(
                     parameter.id(),
                     parameter.name(),
                     parameter.parameter_type(),
                     hint.capteurMobileId(),
                     resolveValeursPossibles(paramInput, hint),
-                    hint.unite()
+                    hint.unite(),
+                    limites
             ));
-
-            // Apply Rules
-            if (parameter instanceof NumericParameter) {
-                persistNumericRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
-            } else if (parameter instanceof GeospatialParameter) {
-                persistGeospatialRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
-            } else if (parameter instanceof StringParameter) {
-                persistStringRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
-            }
         }
 
         // Return Result

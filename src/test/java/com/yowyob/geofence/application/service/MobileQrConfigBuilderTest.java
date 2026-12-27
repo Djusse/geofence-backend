@@ -1,8 +1,10 @@
 package com.yowyob.geofence.application.service;
 
 import com.yowyob.geofence.domain.model.ParameterType;
+import com.yowyob.geofence.domain.model.SimpleThresholdRule;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +92,30 @@ class MobileQrConfigBuilderTest {
         assertThat(catalogue).extracting(entry -> entry.get("capteurId"))
                 .containsExactly("gps_position", "gps_vitesse");
         assertThat(payload.get("capteursFictifs")).isEqualTo(List.of());
+    }
+
+    @Test
+    void carriesTheAlertLimitsSoThePhoneSimulatesAroundThem() {
+        UUID id = UUID.randomUUID();
+        SimpleThresholdRule rule = SimpleThresholdRule.create(id, new BigDecimal("200"), new BigDecimal("800"), true, true);
+        SimpleThresholdRule onlyAbove = SimpleThresholdRule.create(id, new BigDecimal("5"), new BigDecimal("45"), false, true);
+
+        Map<String, Object> payload = MobileQrConfigBuilder.build(OBJECT_ID, "Cuve", LIEN, List.of(
+                new MobileQrConfigBuilder.ParameterSource(
+                        id, "Pression", ParameterType.NUMERIC, null, List.of(), "bar", AlertLimits.of(rule, null)),
+                new MobileQrConfigBuilder.ParameterSource(
+                        id, "Vitesse", ParameterType.NUMERIC, null, List.of(), null, AlertLimits.of(onlyAbove, null)),
+                new MobileQrConfigBuilder.ParameterSource(id, "Débit", ParameterType.NUMERIC, null, List.of(), null)
+        ));
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> fictifs = (List<Map<String, Object>>) payload.get("capteursFictifs");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> catalogue = (List<Map<String, Object>>) payload.get("capteursCatalogue");
+        assertThat(fictifs.get(0).get("limites"))
+                .isEqualTo(Map.of("min", new BigDecimal("200"), "max", new BigDecimal("800")));
+        assertThat(catalogue.getFirst().get("limites")).isEqualTo(Map.of("max", new BigDecimal("45")));
+        assertThat(fictifs.get(1)).doesNotContainKey("limites");
     }
 
     @Test

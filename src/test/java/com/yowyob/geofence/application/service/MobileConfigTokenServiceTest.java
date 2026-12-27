@@ -19,6 +19,7 @@ import com.yowyob.geofence.domain.port.in.MobileConfigPayload;
 import com.yowyob.geofence.domain.port.in.MobileConfigTokenIssued;
 import com.yowyob.geofence.domain.port.out.DevicePersistencePort;
 import com.yowyob.geofence.domain.port.out.MobileConfigTokenPersistencePort;
+import com.yowyob.geofence.domain.port.out.NumericRulePersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterDetailsPersistencePort;
@@ -61,6 +62,7 @@ class MobileConfigTokenServiceTest {
     private ParameterPersistencePort parameter_persistence;
     private PossibleValuePersistencePort possible_value_persistence;
     private ParameterDetailsPersistencePort parameter_details;
+    private NumericRulePersistencePort numeric_rules;
     private IngestionProperties ingestion_properties;
     private MobileConfigTokenService service;
 
@@ -78,6 +80,8 @@ class MobileConfigTokenServiceTest {
         parameter_persistence = mock(ParameterPersistencePort.class);
         possible_value_persistence = mock(PossibleValuePersistencePort.class);
         parameter_details = mock(ParameterDetailsPersistencePort.class);
+
+        numeric_rules = mock(NumericRulePersistencePort.class);
 
         ingestion_properties = new IngestionProperties();
         ingestion_properties.setBaseUrl("https://api.test/v1/mesures");
@@ -424,6 +428,7 @@ class MobileConfigTokenServiceTest {
                 parameter_persistence,
                 possible_value_persistence,
                 parameter_details,
+                numeric_rules,
                 ingestion_properties,
                 properties
         );
