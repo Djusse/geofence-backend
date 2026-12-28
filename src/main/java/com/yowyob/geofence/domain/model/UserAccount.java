@@ -20,6 +20,7 @@ public final class UserAccount extends GenericUser {
     private boolean emailNotifications = true;
     private boolean dailySummary = false;
     private String theme = "auto";
+    private String photoPath;
 
     private UserAccount(
             UUID id,
@@ -239,5 +240,14 @@ public final class UserAccount extends GenericUser {
 
     public void setTheme(String theme) {
         this.theme = theme;
+    }
+
+    /** Stored path of the profile photo, or null. */
+    public String getPhotoPath() {
+        return photoPath;
+    }
+
+    public void setPhotoPath(String photoPath) {
+        this.photoPath = photoPath;
     }
 }

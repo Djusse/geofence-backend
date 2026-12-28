@@ -4,6 +4,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.infrastructure.adapter.out.security.JwtTokenProvider;
+import com.yowyob.geofence.application.service.ProfilePhotoService;
 import com.yowyob.geofence.application.service.V1JwtRevocationService;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.domain.model.UserAccount;
@@ -18,16 +19,22 @@ import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.UtilisateurV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.mapper.V1Mapper;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1Authentication;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.V1AuthenticationWebFilter;
+import org.springframework.core.io.buffer.DataBufferLimitException;
+import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.util.List;
 import java.util.Map;
@@ -50,6 +57,7 @@ public class V1ProfilController {
     private final V1PlatformContextService v1_platform_context_service;
     private final V1JwtRevocationService v1_jwt_revocation_service;
     private final JwtTokenProvider jwt_token_provider;
+    private final ProfilePhotoService profile_photo_service;
 
     public V1ProfilController(
             UpdateUserProfileUseCase update_user_profile_use_case,
@@ -58,7 +66,8 @@ public class V1ProfilController {
             UserPersistencePort user_persistence_port,
             V1PlatformContextService v1_platform_context_service,
             V1JwtRevocationService v1_jwt_revocation_service,
-            JwtTokenProvider jwt_token_provider
+            JwtTokenProvider jwt_token_provider,
+            ProfilePhotoService profile_photo_service
     ) {
         this.update_user_profile_use_case = update_user_profile_use_case;
         this.delete_user_use_case = delete_user_use_case;
@@ -67,6 +76,7 @@ public class V1ProfilController {
         this.v1_platform_context_service = v1_platform_context_service;
         this.v1_jwt_revocation_service = v1_jwt_revocation_service;
         this.jwt_token_provider = jwt_token_provider;
+        this.profile_photo_service = profile_photo_service;
     }
 
     @PatchMapping
@@ -81,6 +91,33 @@ public class V1ProfilController {
                 body.get("nom")
         );
         return Mono.just(ResponseEntity.ok(toUtilisateur(user, authentication)));
+    }
+
+    @PostMapping(path = "/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Mono<ResponseEntity<UtilisateurV1>> uploadPhoto(
+            ServerWebExchange exchange,
+            @RequestPart("file") FilePart file
+    ) {
+        V1Authentication authentication = V1AuthenticationWebFilter.requireAuthentication(exchange);
+        return DataBufferUtils.join(file.content(), ProfilePhotoService.MAX_BYTES)
+                .onErrorMap(DataBufferLimitException.class, e -> ProfilePhotoService.tooLarge())
+                .map(buffer -> {
+                    byte[] bytes = new byte[buffer.readableByteCount()];
+                    buffer.read(bytes);
+                    DataBufferUtils.release(buffer);
+                    return bytes;
+                })
+                .defaultIfEmpty(new byte[0])
+                .publishOn(Schedulers.boundedElastic())
+                .map(bytes -> ResponseEntity.ok(
+                        toUtilisateur(profile_photo_service.replace(authentication.user_id(), bytes), authentication)));
+    }
+
+    @DeleteMapping("/photo")
+    public Mono<ResponseEntity<UtilisateurV1>> deletePhoto(ServerWebExchange exchange) {
+        V1Authentication authentication = V1AuthenticationWebFilter.requireAuthentication(exchange);
+        return Mono.just(ResponseEntity.ok(
+                toUtilisateur(profile_photo_service.remove(authentication.user_id()), authentication)));
     }
 
     @PatchMapping("/preferences")
@@ -206,6 +243,7 @@ public class V1ProfilController {
         } catch (InvalidCredentialsException exception) {
             throw new IllegalArgumentException("Mot de passe incorrect.");
         }
+        profile_photo_service.remove(authentication.user_id());
         delete_user_use_case.deleteAccount(authentication.user_id());
         return Mono.just(ResponseEntity.noContent().build());
     }

@@ -105,6 +105,7 @@ public final class V1Mapper {
                 user.createdAt(),
                 user.updatedAt(),
                 user.lastLoginAt(),
+                user.getPhotoPath() == null ? null : "/media/object-images/" + user.getPhotoPath(),
                 // Kernel enrichment — null when actor is absent
                 actor != null ? actor.isVerified() : null,
                 actor != null ? actor.isActive() : null,

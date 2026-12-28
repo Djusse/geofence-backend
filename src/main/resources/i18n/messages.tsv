@@ -406,3 +406,5 @@ Valeur inconnue : '{0}'.	Unknown value: '{0}'.
 Adresse de réception inconnue.	Unknown reception address.
 Le corps de la requête n'est pas du JSON valide.	The request body is not valid JSON.
 Le code d'activation est requis.	The activation code is required.
+La photo dépasse la taille maximale de 5 Mo.	The photo is larger than the 5 MB limit.
+Choisissez une photo au format JPEG, PNG ou WebP.	Choose a JPEG, PNG or WebP photo.

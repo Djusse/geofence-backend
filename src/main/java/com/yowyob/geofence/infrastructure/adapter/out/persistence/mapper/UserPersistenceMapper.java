@@ -35,11 +35,12 @@ public final class UserPersistenceMapper {
         entity.setEmailNotifications(user_account.isEmailNotifications());
         entity.setDailySummary(user_account.isDailySummary());
         entity.setTheme(user_account.getTheme());
+        entity.setPhotoPath(user_account.getPhotoPath());
         return entity;
     }
 
     public static UserAccount toDomain(UserEntity entity) {
-        return UserAccount.restoreAccount(
+        UserAccount user_account = UserAccount.restoreAccount(
                 entity.getId(),
                 entity.getFirstName(),
                 entity.getLastName(),
@@ -59,5 +60,7 @@ public final class UserPersistenceMapper {
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
         );
+        user_account.setPhotoPath(entity.getPhotoPath());
+        return user_account;
     }
 }
