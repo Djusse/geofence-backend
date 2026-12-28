@@ -41,7 +41,7 @@ class MeasurementIngestionServiceTest {
                 new RuleViolation(RuleType.TREND, Severity.WARNING, "30", "trend"));
         ResolvedRecipient recipient = ResolvedRecipient.none(UUID.randomUUID());
         IngestionResult result = new IngestionResult(
-                objectId, List.of("temp"), List.of("temp"), List.of(), List.of(), List.of(), 2, Instant.now()
+                objectId, List.of("temp"), List.of(), 2, Instant.now()
         );
         when(transaction.ingest(any(), any(), any())).thenReturn(new IngestOutcome(result, List.of(a1, a2), recipient));
 
@@ -75,7 +75,7 @@ class MeasurementIngestionServiceTest {
             Alert alert = Alert.raise(objectId, UUID.randomUUID(), param, null, null, UserRole.DEVELOPER,
                     new RuleViolation(RuleType.SIMPLE_THRESHOLD, Severity.CRITICAL, "25", "above"));
             IngestionResult result = new IngestionResult(
-                    objectId, List.of("temp"), List.of("temp"), List.of(), List.of(), List.of(), 1, Instant.now()
+                    objectId, List.of("temp"), List.of(), 1, Instant.now()
             );
             when(transaction.ingest(any(), any(), any()))
                     .thenReturn(new IngestOutcome(result, List.of(alert), ResolvedRecipient.none(UUID.randomUUID())));

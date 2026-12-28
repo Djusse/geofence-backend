@@ -60,7 +60,8 @@ public class V1ObjetMesureHistoriqueController {
             @RequestParam UUID parametreId,
             @RequestParam String dateDebut,
             @RequestParam String dateFin,
-            @RequestParam(defaultValue = "1000") int limite
+            @RequestParam(defaultValue = "1000") int limite,
+            @RequestParam(defaultValue = "false") boolean echantillonnage
     ) {
         UUID platform_id = resolvePlatformId(exchange);
         requireObject(platform_id, objetId);
@@ -70,11 +71,12 @@ public class V1ObjetMesureHistoriqueController {
 
         Instant from = Instant.parse(dateDebut);
         Instant to = Instant.parse(dateFin);
-        // Oldest first: when there are more points than asked for, the most recent ones are kept.
-        List<ParameterMeasurement> period = measurement_persistence_port.findByParameterIdBetween(parametreId, from, to);
-        int kept = Math.clamp(limite, 0, 1000);
+        int kept = Math.clamp(limite, 1, 1000);
+        // Too many readings for the limit: the most recent ones, or a sample of the whole period (charts).
+        List<ParameterMeasurement> period = echantillonnage
+                ? measurement_persistence_port.findSampledBetween(parametreId, from, to, kept)
+                : measurement_persistence_port.findLastBetween(parametreId, from, to, kept);
         List<MesureV1> mesures = period.stream()
-                .skip(Math.max(0, period.size() - kept))
                 .map(measurement -> V1Mapper.toMesure(measurement, objetId, null))
                 .toList();
         return Mono.just(ResponseEntity.ok(mesures));

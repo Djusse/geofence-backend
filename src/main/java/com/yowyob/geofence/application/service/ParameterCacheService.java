@@ -1,19 +1,16 @@
 package com.yowyob.geofence.application.service;
 
 import com.yowyob.geofence.domain.model.ObjectParameter;
-import com.yowyob.geofence.domain.model.ParameterMeasurement;
 import com.yowyob.geofence.domain.port.out.ParameterCachePort;
-import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Cache-aside access to object parameters and last stored measurements.
+ * Cache-aside access to object parameters.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-04
@@ -23,16 +20,13 @@ public class ParameterCacheService {
 
     private final ParameterCachePort cache;
     private final ParameterPersistencePort parameters;
-    private final ParameterMeasurementPersistencePort measurements;
 
     public ParameterCacheService(
             ParameterCachePort cache,
-            ParameterPersistencePort parameters,
-            ParameterMeasurementPersistencePort measurements
+            ParameterPersistencePort parameters
     ) {
         this.cache = cache;
         this.parameters = parameters;
-        this.measurements = measurements;
     }
 
     public List<ObjectParameter> getParametersForObject(UUID objectId) {
@@ -63,18 +57,5 @@ public class ParameterCacheService {
                 }
             }
         });
-    }
-
-    public Optional<ParameterMeasurement> getLastStoredMeasurement(UUID parameterId) {
-        return cache.getLastStoredMeasurement(parameterId)
-                .or(() -> measurements.findLatestByParameterId(parameterId)
-                        .map(latest -> {
-                            cache.putLastStoredMeasurement(latest);
-                            return latest;
-                        }));
-    }
-
-    public void recordLastStoredMeasurement(ParameterMeasurement measurement) {
-        cache.putLastStoredMeasurement(measurement);
     }
 }

@@ -2,7 +2,6 @@ package com.yowyob.geofence.application.service;
 
 import com.yowyob.geofence.application.service.IngestionTransactionService.IngestOutcome;
 import com.yowyob.geofence.application.service.support.MeasurementValueParser;
-import com.yowyob.geofence.config.IngestionProperties;
 import com.yowyob.geofence.domain.exception.InactivePlatformObjectException;
 import com.yowyob.geofence.domain.exception.PlatformObjectNotFoundException;
 import com.yowyob.geofence.domain.model.NumericParameter;
@@ -16,6 +15,7 @@ import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -56,16 +57,10 @@ class IngestionTransactionServiceTest {
         ruleEvaluation = mock(RuleEvaluationService.class);
         recipientResolver = mock(RecipientResolver.class);
 
-        var numericAgent = new NumericMeasurementStorageAgentService(measurements, parameterCache);
-        var stringAgent = new StringMeasurementStorageAgentService(measurements, parameterCache);
-        var geospatialAgent = new GeospatialMeasurementStorageAgentService(
-                measurements, parameterCache, new IngestionProperties()
-        );
-
         service = new IngestionTransactionService(
                 objects, parameters, parameterCache, ruleEvaluation, recipientResolver,
                 new MeasurementValueParser(),
-                numericAgent, stringAgent, geospatialAgent
+                measurements
         );
 
         objectId = UUID.randomUUID();
@@ -77,7 +72,6 @@ class IngestionTransactionServiceTest {
         when(parameterCache.getParametersForObject(objectId)).thenReturn(List.of(numeric, string));
         when(parameters.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(measurements.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(parameterCache.getLastStoredMeasurement(any())).thenReturn(Optional.empty());
         when(recipientResolver.resolve(any())).thenReturn(ResolvedRecipient.none(platformId));
         when(ruleEvaluation.evaluate(any(), any(), any(), any())).thenReturn(List.of());
     }
@@ -92,22 +86,26 @@ class IngestionTransactionServiceTest {
         IngestOutcome outcome = service.ingest(objectId, values, null);
 
         assertThat(outcome.result().accepted()).containsExactlyInAnyOrder("temp", "status");
-        assertThat(outcome.result().stored()).containsExactlyInAnyOrder("temp", "status");
         assertThat(outcome.result().ignored()).hasSize(1);
-        verify(parameterCache, org.mockito.Mockito.times(2)).updateCachedParameter(eq(objectId), any());
+        verify(parameterCache, times(2)).updateCachedParameter(eq(objectId), any());
     }
 
     @Test
-    void skipsNumericStorageWhenDeltaBelowPrecision() {
-        UUID paramId = numeric.id();
-        when(parameterCache.getLastStoredMeasurement(paramId)).thenReturn(Optional.of(
-                ParameterMeasurement.numeric(paramId, new BigDecimal("42"), null, Instant.now())
-        ));
+    void storesEveryReadingEvenWhenTheValueDoesNotChange() {
+        Instant start = Instant.parse("2026-12-28T10:00:00Z");
+        for (int i = 0; i < 3; i++) {
+            service.ingest(objectId, Map.of("temp", 42, "status", "ON"), start.plusSeconds(i));
+        }
+        service.ingest(objectId, Map.of("temp", 42.1), start.plusSeconds(3));
 
-        IngestOutcome outcome = service.ingest(objectId, Map.of("temp", 42.5), null);
-
-        assertThat(outcome.result().skippedStorage()).hasSize(1);
-        assertThat(outcome.result().stored()).isEmpty();
+        ArgumentCaptor<ParameterMeasurement> saved = ArgumentCaptor.forClass(ParameterMeasurement.class);
+        verify(measurements, times(7)).save(saved.capture());
+        assertThat(saved.getAllValues()).filteredOn(m -> m.parameterId().equals(numeric.id()))
+                .extracting(ParameterMeasurement::recordedAt)
+                .containsExactly(start, start.plusSeconds(1), start.plusSeconds(2), start.plusSeconds(3));
+        assertThat(saved.getAllValues()).filteredOn(m -> m.parameterId().equals(string.id()))
+                .extracting(ParameterMeasurement::recordedAt)
+                .containsExactly(start, start.plusSeconds(1), start.plusSeconds(2));
     }
 
     @Test

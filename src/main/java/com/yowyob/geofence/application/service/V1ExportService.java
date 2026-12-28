@@ -69,19 +69,20 @@ public class V1ExportService {
 
         List<UUID> platform_ids = resolvePlatformIds(user_id, role, jwt_platform_id);
         List<LigneExportMesureV1> lignes = new ArrayList<>();
+        long total = 0;
         for (UUID parametre_id : parametre_ids) {
             ObjectParameter parameter = parameter_persistence_port.findById(parametre_id)
                     .orElseThrow(() -> new IllegalArgumentException("Paramètre introuvable: " + parametre_id));
             PlatformObject object = requireAccessibleObject(platform_ids, parameter.object_id(), objet_ids);
-            List<ParameterMeasurement> measurements = measurement_persistence_port.findByParameterIdBetween(
-                    parametre_id, plage.debut(), plage.fin()
-            );
+            total += measurement_persistence_port.countBetween(parametre_id, plage.debut(), plage.fin());
+            List<ParameterMeasurement> measurements = echantillonnage
+                    ? measurement_persistence_port.findSampledBetween(parametre_id, plage.debut(), plage.fin(), limite)
+                    : measurement_persistence_port.findFirstBetween(parametre_id, plage.debut(), plage.fin(), limite);
             for (ParameterMeasurement measurement : measurements) {
                 lignes.add(toLigne(measurement, object, parameter, inclure_metadonnees));
             }
         }
         lignes.sort(Comparator.comparing(LigneExportMesureV1::timestamp));
-        long total = lignes.size();
         List<LigneExportMesureV1> limited = applyLimit(lignes, limite, echantillonnage);
         return new ResultatExportV1(limited, total, total > limited.size(), limite);
     }

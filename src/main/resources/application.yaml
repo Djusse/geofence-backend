@@ -79,7 +79,6 @@ geofence:
     # unbounded set of usable pairing links.
     max-active-tokens-per-device: 5
   ingestion:
-    geospatial-min-distance-meters: 10
     # Absolute base URL of the measurement ingestion endpoint (including the
     # /mesures segment). It is embedded in every mobile QR payload, so it must
     # point to the instance that actually receives measurements. Same default as above.

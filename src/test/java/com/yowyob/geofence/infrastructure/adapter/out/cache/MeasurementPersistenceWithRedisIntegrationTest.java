@@ -1,12 +1,11 @@
 package com.yowyob.geofence.infrastructure.adapter.out.cache;
 
-import com.yowyob.geofence.application.service.NumericMeasurementStorageAgentService;
-import com.yowyob.geofence.domain.model.MeasurementStorageResult;
+import com.yowyob.geofence.application.service.IngestionTransactionService;
 import com.yowyob.geofence.domain.model.NumericParameter;
 import com.yowyob.geofence.domain.model.ParameterMeasurement;
 import com.yowyob.geofence.domain.model.PlatformObject;
-import com.yowyob.geofence.domain.model.StorageOutcome;
 import com.yowyob.geofence.domain.port.out.ParameterCachePort;
+import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.out.persistence.repository.ParameterMeasurementJpaRepository;
@@ -25,13 +24,16 @@ import org.testcontainers.utility.DockerImageName;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Proves that measurements are still persisted in PostgreSQL/H2 while Redis
- * caches the last stored value for the ingestion hot path.
+ * Proves that every reading received reaches the database, and that the history queries
+ * (most recent, sampled) return them, with the Redis parameter cache enabled.
  */
 @SpringBootTest
 @ActiveProfiles("cache-it")
@@ -51,7 +53,10 @@ class MeasurementPersistenceWithRedisIntegrationTest {
     }
 
     @Autowired
-    private NumericMeasurementStorageAgentService numericStorageAgent;
+    private IngestionTransactionService ingestion;
+
+    @Autowired
+    private ParameterMeasurementPersistencePort measurements;
 
     @Autowired
     private ParameterMeasurementJpaRepository measurementRepository;
@@ -88,70 +93,34 @@ class MeasurementPersistenceWithRedisIntegrationTest {
     }
 
     @Test
-    void persistsFirstMeasurementInDatabaseAndRedis() {
-        ParameterMeasurement candidate = ParameterMeasurement.numeric(
-                parameter.id(), new BigDecimal("22.0"), null, Instant.now()
-        );
+    void storesEveryRepeatedReading() {
+        Instant start = Instant.parse("2026-12-28T10:00:00Z");
+        for (int i = 0; i < 5; i++) {
+            ingestion.ingest(objectId, Map.of("temperature", 22), start.plusSeconds(i));
+        }
 
-        MeasurementStorageResult result = numericStorageAgent.storeIfSignificant(parameter, candidate);
-
-        assertThat(result.outcome()).isEqualTo(StorageOutcome.STORED);
-        assertThat(measurementRepository.count()).isEqualTo(1);
-        assertThat(measurementRepository.findAll().getFirst().getNumericValue())
-                .isEqualByComparingTo("22.0");
-
-        assertThat(parameterCache.getLastStoredMeasurement(parameter.id()))
-                .isPresent()
-                .get()
-                .extracting(ParameterMeasurement::numericValue)
-                .isEqualTo(new BigDecimal("22.0"));
-
-        assertThat(redisTemplate.hasKey("it-geofence:param:" + parameter.id() + ":last-measurement"))
-                .isTrue();
+        assertThat(measurements.findLastBetween(parameter.id(), start, start.plusSeconds(60), 3))
+                .extracting(ParameterMeasurement::recordedAt)
+                .containsExactly(start.plusSeconds(2), start.plusSeconds(3), start.plusSeconds(4));
+        assertThat(measurements.countBetween(parameter.id(), start, start.plusSeconds(60))).isEqualTo(5);
+        assertThat(parameterCache.getObjectParameters(objectId).orElseThrow().getFirst().last_value()).isEqualTo("22");
     }
 
     @Test
-    void skipsSecondPersistenceButKeepsDatabaseRowAndUsesRedisForComparison() {
-        numericStorageAgent.storeIfSignificant(
-                parameter,
-                ParameterMeasurement.numeric(parameter.id(), new BigDecimal("30"), null, Instant.now())
-        );
-        assertThat(measurementRepository.count()).isEqualTo(1);
+    void samplingCoversThePeriodAndKeepsThePeak() {
+        Instant start = Instant.parse("2026-12-28T10:00:00Z");
+        for (int i = 0; i < 200; i++) {
+            measurements.save(ParameterMeasurement.numeric(
+                    parameter.id(), new BigDecimal(i == 137 ? "99" : "20"), null, start.plusSeconds(i)));
+        }
 
-        MeasurementStorageResult skipped = numericStorageAgent.storeIfSignificant(
-                parameter,
-                ParameterMeasurement.numeric(parameter.id(), new BigDecimal("30.2"), null, Instant.now())
-        );
+        List<ParameterMeasurement> sample = measurements.findSampledBetween(parameter.id(), start, start.plusSeconds(500), 20);
 
-        assertThat(skipped.outcome()).isEqualTo(StorageOutcome.SKIPPED_STORAGE);
-        assertThat(measurementRepository.count()).isEqualTo(1);
-
-        assertThat(parameterCache.getLastStoredMeasurement(parameter.id()))
-                .isPresent()
-                .get()
-                .extracting(ParameterMeasurement::numericValue)
-                .isEqualTo(new BigDecimal("30"));
-    }
-
-    @Test
-    void persistsSignificantChangeInDatabaseAndUpdatesRedis() {
-        numericStorageAgent.storeIfSignificant(
-                parameter,
-                ParameterMeasurement.numeric(parameter.id(), new BigDecimal("10"), null, Instant.now())
-        );
-
-        MeasurementStorageResult second = numericStorageAgent.storeIfSignificant(
-                parameter,
-                ParameterMeasurement.numeric(parameter.id(), new BigDecimal("11"), null, Instant.now())
-        );
-
-        assertThat(second.outcome()).isEqualTo(StorageOutcome.STORED);
-        assertThat(measurementRepository.count()).isEqualTo(2);
-
-        assertThat(parameterCache.getLastStoredMeasurement(parameter.id()))
-                .isPresent()
-                .get()
-                .extracting(ParameterMeasurement::numericValue)
-                .isEqualTo(new BigDecimal("11"));
+        assertThat(sample).hasSizeBetween(10, 20);
+        assertThat(sample).isSortedAccordingTo(Comparator.comparing(ParameterMeasurement::recordedAt));
+        assertThat(sample.getFirst().recordedAt()).isEqualTo(start);
+        assertThat(sample.getLast().recordedAt()).isEqualTo(start.plusSeconds(199));
+        assertThat(sample).filteredOn(m -> m.numericValue().intValue() == 99).hasSize(1);
+        assertThat(measurements.findSampledBetween(parameter.id(), start, start.plusSeconds(500), 200)).hasSize(200);
     }
 }

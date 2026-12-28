@@ -67,7 +67,7 @@ public class NumericRuleEvaluator implements RuleEvaluator {
                 .ifPresent(rule -> result.add(evaluateDynamic(parameter, value, latest.recordedAt(), rule)));
 
         numericRules.findTrendByParameterId(parameter.id())
-                .ifPresent(rule -> result.add(evaluateTrend(parameter, value, latest.recordedAt(), rule)));
+                .ifPresent(rule -> result.add(evaluateTrend(parameter, latest, rule)));
 
         return result;
     }
@@ -100,17 +100,17 @@ public class NumericRuleEvaluator implements RuleEvaluator {
     }
 
     private RuleEvaluation evaluateTrend(
-            ObjectParameter parameter, BigDecimal value, Instant recordedAt, TrendRule rule
+            ObjectParameter parameter, ParameterMeasurement latest, TrendRule rule
     ) {
-        Instant since = recordedAt.minus(Duration.ofMinutes(rule.durationMinutes()));
-        List<ParameterMeasurement> window = measurements.findByParameterIdSince(parameter.id(), since).stream()
-                .filter(m -> m.numericValue() != null)
-                .toList();
-        if (window.size() < 2) {
-            return RuleEvaluation.ok(RuleType.TREND);
-        }
-        BigDecimal baseline = window.get(0).numericValue();
-        if (baseline.signum() == 0) {
+        BigDecimal value = latest.numericValue();
+        Instant since = latest.recordedAt().minus(Duration.ofMinutes(rule.durationMinutes()));
+        // Only the oldest reading of the window matters: the window itself can hold thousands of them.
+        BigDecimal baseline = measurements.findFirstBetween(parameter.id(), since, latest.recordedAt(), 1).stream()
+                .filter(m -> !m.id().equals(latest.id()))
+                .map(ParameterMeasurement::numericValue)
+                .findFirst()
+                .orElse(null);
+        if (baseline == null || baseline.signum() == 0) {
             return RuleEvaluation.ok(RuleType.TREND);
         }
         BigDecimal deltaPct = value.subtract(baseline)

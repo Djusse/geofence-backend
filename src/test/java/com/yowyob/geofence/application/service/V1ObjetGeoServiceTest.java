@@ -86,6 +86,8 @@ class V1ObjetGeoServiceTest {
         Instant t2 = Instant.parse("2026-06-06T09:00:00Z");
         when(measurements.findByParameterIdBetween(eq(parameterId), any(), any())).thenReturn(List.of(
                 ParameterMeasurement.geospatial(parameterId, point(11.0, 3.0), null, t1),
+                // GPS noise of an object standing still: not a move
+                ParameterMeasurement.geospatial(parameterId, point(11.00002, 3.0), null, t1.plusSeconds(30)),
                 ParameterMeasurement.geospatial(parameterId, point(11.1, 3.1), null, t2)
         ));
 

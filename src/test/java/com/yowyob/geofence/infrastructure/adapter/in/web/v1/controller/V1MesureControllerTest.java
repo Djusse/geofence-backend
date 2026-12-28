@@ -121,7 +121,7 @@ class V1MesureControllerTest {
         when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
         when(parameter_persistence_port.findById(parameter_id)).thenReturn(Optional.of(parameter));
         when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
-                new IngestionResult(object_id, List.of("temperature"), List.of("temperature"), List.of(), List.of(), List.of(), 0, Instant.now())
+                new IngestionResult(object_id, List.of("temperature"), List.of(), 0, Instant.now())
         );
 
         webTestClient.post()
@@ -151,7 +151,7 @@ class V1MesureControllerTest {
         when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
         when(parameter_persistence_port.findById(parameter_id)).thenReturn(Optional.of(parameter));
         when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
-                new IngestionResult(object_id, List.of("temperature"), List.of("temperature"), List.of(), List.of(), List.of(), 0, Instant.now())
+                new IngestionResult(object_id, List.of("temperature"), List.of(), 0, Instant.now())
         );
 
         webTestClient.post()
@@ -183,7 +183,7 @@ class V1MesureControllerTest {
         when(parameter_persistence_port.findById(temperature_id)).thenReturn(Optional.of(temperature));
         when(parameter_persistence_port.findById(humidity_id)).thenReturn(Optional.of(humidity));
         when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
-                new IngestionResult(object_id, List.of("temperature"), List.of("temperature"), List.of(), List.of(), List.of(), 1, Instant.now())
+                new IngestionResult(object_id, List.of("temperature"), List.of(), 1, Instant.now())
         );
 
         webTestClient.post()
@@ -284,7 +284,7 @@ class V1MesureControllerTest {
         when(possible_value_persistence_port.findAllByStringParameterId(charge.id()))
                 .thenReturn(allowed(charge, "EN_CHARGE", "SUR_BATTERIE", "PLEINE", "FAIBLE"));
         when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
-                new IngestionResult(object_id, List.of(), List.of(), List.of(), List.of(), List.of(), 0, Instant.now())
+                new IngestionResult(object_id, List.of(), List.of(), 0, Instant.now())
         );
 
         webTestClient.post()
@@ -319,7 +319,7 @@ class V1MesureControllerTest {
         when(parameter_persistence_port.findById(temperature_id)).thenReturn(Optional.of(temperature));
         when(parameter_persistence_port.findById(unknown_id)).thenReturn(Optional.empty());
         when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
-                new IngestionResult(object_id, List.of("temperature"), List.of("temperature"), List.of(), List.of(), List.of(), 0, Instant.now())
+                new IngestionResult(object_id, List.of("temperature"), List.of(), 0, Instant.now())
         );
 
         webTestClient.post()

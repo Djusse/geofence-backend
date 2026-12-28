@@ -80,12 +80,6 @@ public final class ParameterMeasurement {
         );
     }
 
-    public ParameterMeasurement withOccurrenceCount(int count) {
-        return new ParameterMeasurement(
-                id, parameterId, parameterType, numericValue, stringValue, geoPoint, rawJson, recordedAt, count
-        );
-    }
-
     public UUID id() { return id; }
     public UUID parameterId() { return parameterId; }
     public ParameterType parameterType() { return parameterType; }

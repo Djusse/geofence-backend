@@ -21,11 +21,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -55,17 +53,27 @@ class V1ObjetMesureHistoriqueControllerTest {
     }
 
     @Test
-    void historyKeepsTheMostRecentPointsOldestFirst() {
+    void historyAsksForTheMostRecentReadingsAndCapsTheLimit() {
         UUID parameter_id = parameter();
-        when(measurements.findByParameterIdBetween(any(), any(), any())).thenReturn(
-                IntStream.range(0, 10).mapToObj(i -> measurement(parameter_id, i)).toList());
+        when(measurements.findLastBetween(parameter_id, START, START.plusSeconds(60), 1000))
+                .thenReturn(List.of(measurement(parameter_id, 8), measurement(parameter_id, 8)));
 
-        List<MesureV1> history = controller.history(
-                exchange, object_id, parameter_id, START.toString(), START.plusSeconds(60).toString(), 3
-        ).block().getBody();
+        assertThat(history(parameter_id, false)).extracting(MesureV1::valeur)
+                .containsExactly(BigDecimal.valueOf(8), BigDecimal.valueOf(8));
+    }
 
-        assertThat(history).extracting(MesureV1::valeur)
-                .containsExactly(BigDecimal.valueOf(7), BigDecimal.valueOf(8), BigDecimal.valueOf(9));
+    @Test
+    void historyCanSampleTheWholePeriod() {
+        UUID parameter_id = parameter();
+        when(measurements.findSampledBetween(parameter_id, START, START.plusSeconds(60), 1000))
+                .thenReturn(List.of(measurement(parameter_id, 1)));
+
+        assertThat(history(parameter_id, true)).extracting(MesureV1::valeur).containsExactly(BigDecimal.ONE);
+    }
+
+    private List<MesureV1> history(UUID parameter_id, boolean echantillonnage) {
+        return controller.history(exchange, object_id, parameter_id, START.toString(),
+                START.plusSeconds(60).toString(), 5000, echantillonnage).block().getBody();
     }
 
     @Test

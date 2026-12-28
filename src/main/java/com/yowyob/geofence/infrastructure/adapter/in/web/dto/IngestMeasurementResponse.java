@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * API representation of an ingestion outcome.
+ * API representation of an ingestion outcome. Every accepted reading is stored, so
+ * {@code stored} repeats {@code accepted}; {@code aggregated} and {@code skipped_storage}
+ * are always empty and only kept for existing clients.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-04
@@ -52,11 +54,9 @@ public record IngestMeasurementResponse(
         return new IngestMeasurementResponse(
                 r.objectId(),
                 r.accepted(),
-                r.stored(),
-                r.aggregated(),
-                r.skippedStorage().stream()
-                        .map(s -> new SkippedStorageItem(s.name(), s.reason()))
-                        .toList(),
+                r.accepted(),
+                List.of(),
+                List.of(),
                 r.ignored().stream().map(i -> new IgnoredItem(i.name(), i.reason())).toList(),
                 r.alertsRaised(),
                 r.recordedAt()
