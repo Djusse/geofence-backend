@@ -3,6 +3,7 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 import org.springframework.web.server.ServerWebExchange;
 import com.yowyob.geofence.application.i18n.Messages;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
+import com.yowyob.geofence.application.service.support.AllowedValueMatcher;
 import com.yowyob.geofence.application.service.support.MeasurementValueParser;
 import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
 import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
@@ -35,7 +36,6 @@ import reactor.core.scheduler.Schedulers;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -172,8 +172,7 @@ public class V1MesureController {
         }
 
         Instant recorded_at = body.timestamp() == null ? Instant.now() : body.timestamp();
-        validateMeasurementValue(parameter, body.valeur());
-        Map<String, Object> values = Map.of(parameter.name(), body.valeur());
+        Map<String, Object> values = Map.of(parameter.name(), checkedValue(parameter, body.valeur()));
         return ingest_measurements_use_case.ingest(objet_id, values, recorded_at);
     }
 
@@ -181,17 +180,22 @@ public class V1MesureController {
      * P6 : the documented V1 contract answers 400 when the value does not match the parameter
      * type or falls outside {@code valeursAutorisees}. The historical ingestion pipeline silently
      * ignores such values, so the rejection must happen here, before reaching it.
+     *
+     * @return the value to ingest: a state is replaced by the parameter's own spelling of it
      */
-    private void validateMeasurementValue(ObjectParameter parameter, Object valeur) {
+    private Object checkedValue(ObjectParameter parameter, Object valeur) {
         if (valeur == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La valeur de la mesure est requise.");
         }
         try {
             switch (parameter.parameter_type()) {
                 case NUMERIC -> value_parser.parseNumeric(valeur);
-                case STRING -> requireAllowedValue(parameter, value_parser.parseString(valeur));
+                case STRING -> {
+                    return allowedValue(parameter, value_parser.parseString(valeur));
+                }
                 case GEOSPATIAL -> value_parser.parsePoint(valeur);
             }
+            return valeur;
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage(), exception);
         }
@@ -201,20 +205,16 @@ public class V1MesureController {
      * Rejects a STRING value that is not part of the configured allowed values. Parameters with
      * no configured list accept any non-blank value (backward-compatible behaviour).
      */
-    private void requireAllowedValue(ObjectParameter parameter, String value) {
+    private String allowedValue(ObjectParameter parameter, String value) {
         List<PossibleValue> allowed = possible_value_persistence_port.findAllByStringParameterId(parameter.id());
         if (allowed.isEmpty()) {
-            return;
+            return value;
         }
-        String normalized = value.trim().toLowerCase(Locale.ROOT);
-        boolean matches = allowed.stream().anyMatch(v -> v.normalized().equals(normalized));
-        if (!matches) {
-            throw new IllegalArgumentException(
-                    "La valeur '" + value + "' n'est pas autorisée pour le paramètre '"
-                            + parameter.name() + "'. Valeurs autorisées : "
-                            + allowed.stream().map(PossibleValue::value).toList()
-            );
-        }
+        return AllowedValueMatcher.match(value, allowed).orElseThrow(() -> new IllegalArgumentException(
+                "La valeur '" + value + "' n'est pas autorisée pour le paramètre '"
+                        + parameter.name() + "'. Valeurs autorisées : "
+                        + allowed.stream().map(PossibleValue::value).toList()
+        ));
     }
 
     private Device authenticateDevice(UUID objet_id, String query_api_key, String header_api_key) {

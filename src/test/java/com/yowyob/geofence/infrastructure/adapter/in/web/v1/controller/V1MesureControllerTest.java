@@ -22,11 +22,14 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @WebFluxTest(V1MesureController.class)
@@ -263,6 +266,45 @@ class V1MesureControllerTest {
                         """.formatted(parameter.id()))
                 .exchange()
                 .expectStatus().isBadRequest();
+    }
+
+    /** Installed phones send "4G" and "DECHARGE", the web form declared "MOBILE_4G" and "SUR_BATTERIE". */
+    @Test
+    void ingestBatchUnderstandsPhoneStates() {
+        UUID object_id = UUID.randomUUID();
+        Device device = Device.create(object_id, "Mobile");
+        StringParameter network = StringParameter.create(object_id, "Type de connexion", "WIFI");
+        StringParameter charge = StringParameter.create(object_id, "État de charge", "PLEINE");
+
+        when(device_persistence_port.findByApiKey(device.api_key())).thenReturn(Optional.of(device));
+        when(parameter_persistence_port.findById(network.id())).thenReturn(Optional.of(network));
+        when(parameter_persistence_port.findById(charge.id())).thenReturn(Optional.of(charge));
+        when(possible_value_persistence_port.findAllByStringParameterId(network.id()))
+                .thenReturn(allowed(network, "WIFI", "MOBILE_4G", "MOBILE_3G", "HORS_LIGNE"));
+        when(possible_value_persistence_port.findAllByStringParameterId(charge.id()))
+                .thenReturn(allowed(charge, "EN_CHARGE", "SUR_BATTERIE", "PLEINE", "FAIBLE"));
+        when(ingest_measurements_use_case.ingest(eq(object_id), any(), any())).thenReturn(
+                new IngestionResult(object_id, List.of(), List.of(), List.of(), List.of(), List.of(), 0, Instant.now())
+        );
+
+        webTestClient.post()
+                .uri("/v1/mesures/{objetId}/lot?apiKey={apiKey}", object_id, device.api_key())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {"mesures": [{"parametreId": "%s", "valeur": "4G"}, {"parametreId": "%s", "valeur": "DECHARGE"}]}
+                        """.formatted(network.id(), charge.id()))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.accepte").isEqualTo(2)
+                .jsonPath("$.echecs.length()").isEqualTo(0);
+
+        verify(ingest_measurements_use_case).ingest(eq(object_id), eq(Map.of("Type de connexion", "MOBILE_4G")), any());
+        verify(ingest_measurements_use_case).ingest(eq(object_id), eq(Map.of("État de charge", "SUR_BATTERIE")), any());
+    }
+
+    private static List<PossibleValue> allowed(StringParameter parameter, String... values) {
+        return Stream.of(values).map(value -> PossibleValue.create(parameter.id(), value, false)).toList();
     }
 
     @Test
