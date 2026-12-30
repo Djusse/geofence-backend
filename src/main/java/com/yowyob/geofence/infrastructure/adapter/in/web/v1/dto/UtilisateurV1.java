@@ -24,6 +24,8 @@ public record UtilisateurV1(
         Instant createdAt,
         Instant updatedAt,
         Instant dernierConnexionAt,
+        /** Path of the profile photo on this server, null when there is none. */
+        String photoUrl,
         // ── Kernel enrichment (nullable) ──────────────────────────────────────
         Boolean kernelVerifie,
         Boolean kernelActif,

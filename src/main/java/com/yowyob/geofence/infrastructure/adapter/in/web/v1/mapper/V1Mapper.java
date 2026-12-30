@@ -1,5 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.mapper;
 
+import java.util.Map;
+import com.yowyob.geofence.domain.model.ParameterDetails;
 import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.AlertStatus;
 import com.yowyob.geofence.domain.model.CircleZoneRule;
@@ -17,7 +19,6 @@ import com.yowyob.geofence.domain.model.PredefinedRoute;
 import com.yowyob.geofence.domain.model.Severity;
 import com.yowyob.geofence.domain.model.SimpleThresholdRule;
 import com.yowyob.geofence.domain.model.StringParameter;
-import com.yowyob.geofence.domain.model.TimeSlot;
 import com.yowyob.geofence.domain.model.TrendRule;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;
@@ -82,7 +83,7 @@ public final class V1Mapper {
      * Maps a {@link UserAccount} to {@link UtilisateurV1}, optionally enriched with
      * live data from the Kernel actor profile.
      *
-     * @param user       the local Geofence user account
+     * @param user       the local Yowfencer user account
      * @param platform_id the resolved active platform identifier
      * @param kernel_actor optional Kernel actor data for enrichment
      * @return the populated V1 DTO
@@ -104,6 +105,7 @@ public final class V1Mapper {
                 user.createdAt(),
                 user.updatedAt(),
                 user.lastLoginAt(),
+                user.getPhotoPath() == null ? null : "/media/object-images/" + user.getPhotoPath(),
                 // Kernel enrichment — null when actor is absent
                 actor != null ? actor.isVerified() : null,
                 actor != null ? actor.isActive() : null,
@@ -137,7 +139,8 @@ public final class V1Mapper {
             List<ObjectParameter> parametres,
             List<Device> appareils,
             List<PhotoObjetV1> photos,
-            boolean include_nested
+            boolean include_nested,
+            Map<UUID, ParameterDetails> details
     ) {
         return new ObjetSurveilleV1(
                 object.id(),
@@ -145,22 +148,25 @@ public final class V1Mapper {
                 description != null ? description : object.description(),
                 object_type != null ? object_type : object.objectType(),
                 owner_user_id,
+                object.external_user_id(),
                 object.platform_id(),
                 toStatutObjet(object.isActive()),
                 object.created_at(),
                 object.updated_at(),
                 derniere_mesure_at,
-                include_nested ? parametres.stream().map(V1Mapper::toParametre).toList() : List.of(),
-                include_nested ? appareils.stream().map(V1Mapper::toAppareil).toList() : List.of(),
+                include_nested ? parametres.stream().map(p -> toParametre(p, details.getOrDefault(p.id(), ParameterDetails.NONE))).toList() : List.of(),
+                include_nested ? appareils.stream().map(d -> toAppareil(d, derniere_mesure_at)).toList() : List.of(),
                 photos != null ? photos : List.of()
         );
     }
 
-    public static ParametreV1 toParametre(ObjectParameter parameter) {
+    public static ParametreV1 toParametre(ObjectParameter parameter, ParameterDetails details) {
         return new ParametreV1(
                 parameter.id(),
                 parameter.name(),
                 parameter.parameter_type().name(),
+                details.unit(),
+                details.sensorId(),
                 parameter.last_value(),
                 parameter.updated_at()
         );
@@ -172,13 +178,14 @@ public final class V1Mapper {
 
     /**
      * Maps a NumericParameter with all its rules to the complete V1 DTO.
-     * Rules are mutually exclusive: only one type (simple, dynamic, trend) is active.
+     * Several kinds of rules (simple, dynamic, trend) may be combined.
      */
     public static ParametreNumeriqueCompletV1 toParametreNumeriqueComplet(
             NumericParameter parameter,
             Optional<SimpleThresholdRule> simpleRule,
             Optional<DynamicThresholdRule> dynamicRule,
-            Optional<TrendRule> trendRule
+            Optional<TrendRule> trendRule,
+            ParameterDetails details
     ) {
         List<Object> regles = new ArrayList<>();
 
@@ -229,7 +236,8 @@ public final class V1Mapper {
                 parameter.id(),
                 parameter.name(),
                 parameter.parameter_type().name(),
-                null,          // unit not yet in domain model — will be added in V15
+                details.unit(),
+                details.sensorId(),
                 regles,
                 null,          // description not yet in domain model
                 true,          // isActive not yet in domain model
@@ -241,24 +249,29 @@ public final class V1Mapper {
 
     /**
      * Maps a GeospatialParameter with all its zone/route rules to the complete V1 DTO.
+     *
+     * <p>Every configured circle and polygon zone is exposed with the name it was created with
+     * (falling back to a generic label only when the caller stored no name).</p>
      */
     public static ParametreGeospatialCompletV1 toParametreGeospatialComplet(
             GeospatialParameter parameter,
-            Optional<CircleZoneRule> circleRule,
-            Optional<PolygonZoneRule> polygonRule,
-            Optional<PredefinedRoute> routeRule
+            List<CircleZoneRule> circleRules,
+            List<PolygonZoneRule> polygonRules,
+            Optional<PredefinedRoute> routeRule,
+            ParameterDetails details
     ) {
         List<ZoneCercleV1> zonesCercle = new ArrayList<>();
         List<ZonePolygoneV1> zonesPolygone = new ArrayList<>();
         TrajetPredefiniV1 trajet = null;
 
-        circleRule.ifPresent(r -> {
+        List<CircleZoneRule> circles = circleRules == null ? List.of() : circleRules;
+        for (CircleZoneRule r : circles) {
             String zoneType = mapZoneRuleType(r.zoneRuleType());
             List<RegleZoneV1> regles = List.of(new RegleZoneV1(zoneType, "ALERTE", "critique"));
             double[] coords = { r.center().getX(), r.center().getY() }; // [lng, lat]
             zonesCercle.add(new ZoneCercleV1(
                     r.id(),
-                    "Zone principale",
+                    zoneName(r.name(), "Zone circulaire"),
                     new ZoneCercleV1.CentrePointV1("Point", coords),
                     r.radiusMeters(),
                     regles,
@@ -266,9 +279,10 @@ public final class V1Mapper {
                     r.createdAt(),
                     r.updatedAt()
             ));
-        });
+        }
 
-        polygonRule.ifPresent(r -> {
+        List<PolygonZoneRule> polygons = polygonRules == null ? List.of() : polygonRules;
+        for (PolygonZoneRule r : polygons) {
             String zoneType = mapZoneRuleType(r.zoneRuleType());
             List<RegleZoneV1> regles = List.of(new RegleZoneV1(zoneType, "ALERTE", "critique"));
             Coordinate[] jtsCoords = r.area().getExteriorRing().getCoordinates();
@@ -278,14 +292,14 @@ public final class V1Mapper {
             }
             zonesPolygone.add(new ZonePolygoneV1(
                     r.id(),
-                    "Zone polygone",
+                    zoneName(r.name(), "Zone polygonale"),
                     new ZonePolygoneV1.PolygoneV1("Polygon", List.of(ring)),
                     regles,
                     true,
                     r.createdAt(),
                     r.updatedAt()
             ));
-        });
+        }
 
         if (routeRule.isPresent()) {
             PredefinedRoute r = routeRule.get();
@@ -314,6 +328,8 @@ public final class V1Mapper {
                 parameter.name(),
                 parameter.parameter_type().name(),
                 configuration,
+                details.unit(),
+                details.sensorId(),
                 null,   // description not yet in domain model
                 true,   // isActive not yet in domain model
                 parameter.last_value(),
@@ -327,7 +343,8 @@ public final class V1Mapper {
      */
     public static ParametreChaineCompletV1 toParametreChaineComplet(
             StringParameter parameter,
-            List<PossibleValue> possibleValues
+            List<PossibleValue> possibleValues,
+            ParameterDetails details
     ) {
         List<String> valeursAutorisees = possibleValues.stream()
                 .map(PossibleValue::value)
@@ -346,6 +363,8 @@ public final class V1Mapper {
                 parameter.name(),
                 parameter.parameter_type().name(),
                 configuration,
+                details.unit(),
+                details.sensorId(),
                 null,   // description not yet in domain model
                 true,   // isActive not yet in domain model
                 parameter.last_value(),
@@ -359,6 +378,10 @@ public final class V1Mapper {
      * INTERDITE_SORTIE → "SORTIE" (alert when exiting)
      * INTERDITE_ENTREE → "ENTREE" (alert when entering)
      */
+    private static String zoneName(String name, String fallback) {
+        return name == null || name.isBlank() ? fallback : name;
+    }
+
     private static String mapZoneRuleType(ZoneRuleType zoneRuleType) {
         return switch (zoneRuleType) {
             case INTERDITE_SORTIE -> "SORTIE";
@@ -366,7 +389,7 @@ public final class V1Mapper {
         };
     }
 
-    public static AppareilV1 toAppareil(Device device) {
+    public static AppareilV1 toAppareil(Device device, Instant derniere_mesure_at) {
         return new AppareilV1(
                 device.id(),
                 device.object_id(),
@@ -375,6 +398,7 @@ public final class V1Mapper {
                 device.transmission_interval_seconds(),
                 device.api_key(),
                 device.isActive() ? "actif" : "inactif",
+                derniere_mesure_at,
                 device.created_at(),
                 device.updated_at()
         );

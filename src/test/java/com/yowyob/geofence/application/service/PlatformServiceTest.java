@@ -2,14 +2,11 @@ package com.yowyob.geofence.application.service;
 
 import com.yowyob.geofence.domain.exception.PlatformAlreadyExistsException;
 import com.yowyob.geofence.domain.exception.PlatformLimitExceededException;
-import com.yowyob.geofence.domain.exception.PlatformNotFoundException;
-import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
 import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformSummary;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;
-import com.yowyob.geofence.domain.model.Webhook;
 import com.yowyob.geofence.domain.port.in.GetActiveSubscriptionUseCase;
 import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;
@@ -163,7 +160,8 @@ class PlatformServiceTest {
         assertThat(summary.total_platforms()).isEqualTo(2L);
         assertThat(summary.active_platforms()).isEqualTo(2L);
         assertThat(summary.inactive_platforms()).isEqualTo(0L);
-        assertThat(summary.max_platforms_allowed()).isEqualTo(3);
-        assertThat(summary.remaining_slots()).isEqualTo(1L);
+        // Un développeur = une plateforme (PlatformSummary.forDeveloper), quel que soit l'abonnement.
+        assertThat(summary.max_platforms_allowed()).isEqualTo(1);
+        assertThat(summary.remaining_slots()).isEqualTo(0L);
     }
 }

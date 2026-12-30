@@ -14,11 +14,17 @@ import java.util.Optional;
  */
 public interface SubscriptionPlanJpaRepository extends JpaRepository<SubscriptionPlanEntity, String> {
 
-    List<SubscriptionPlanEntity> findByTypePlanIgnoreCase(String typePlan);
+    /** Deux plans de types différents peuvent porter le même nom (« Gratuit ») : on prend le premier. */
+    Optional<SubscriptionPlanEntity> findFirstByNomIgnoreCaseAndEstActifTrueOrderByCreatedAtAsc(String nom);
 
-    Optional<SubscriptionPlanEntity> findByNomIgnoreCase(String nom);
+    /** Tous statuts confondus : un plan désactivé continue de s'appliquer à ses abonnés. */
+    Optional<SubscriptionPlanEntity> findFirstByNomIgnoreCaseAndTypePlanIgnoreCaseOrderByCreatedAtAsc(
+            String nom, String typePlan);
 
-    Optional<SubscriptionPlanEntity> findByNomIgnoreCaseAndEstActifTrue(String nom);
+    long countByTypePlanIgnoreCase(String typePlan);
+
+    Optional<SubscriptionPlanEntity> findFirstByNomIgnoreCaseAndTypePlanIgnoreCaseAndEstActifTrueOrderByCreatedAtAsc(
+            String nom, String typePlan);
 
     List<SubscriptionPlanEntity> findByEstActifTrue();
 }

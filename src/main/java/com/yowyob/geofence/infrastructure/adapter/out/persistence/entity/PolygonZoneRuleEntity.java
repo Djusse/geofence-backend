@@ -26,8 +26,13 @@ public class PolygonZoneRuleEntity {
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "geospatial_parameter_id", nullable = false, unique = true)
+    // A geospatial parameter may own several polygon zones (migration V25 dropped the
+    // former unique constraint); the flag must therefore not be reintroduced here.
+    @Column(name = "geospatial_parameter_id", nullable = false)
     private UUID geospatialParameterId;
+
+    @Column(name = "name")
+    private String name;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "zone_rule_type", nullable = false, length = 20)
@@ -47,12 +52,13 @@ public class PolygonZoneRuleEntity {
 
     public PolygonZoneRuleEntity(
             UUID id, UUID geospatialParameterId, Polygon area,
-            ZoneRuleType zoneRuleType, Instant createdAt, Instant updatedAt
+            ZoneRuleType zoneRuleType, String name, Instant createdAt, Instant updatedAt
     ) {
         this.id = id;
         this.geospatialParameterId = geospatialParameterId;
         this.area = area;
         this.zoneRuleType = zoneRuleType;
+        this.name = name;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -61,6 +67,8 @@ public class PolygonZoneRuleEntity {
     public void setId(UUID id) { this.id = id; }
     public UUID getGeospatialParameterId() { return geospatialParameterId; }
     public void setGeospatialParameterId(UUID geospatialParameterId) { this.geospatialParameterId = geospatialParameterId; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
     public ZoneRuleType getZoneRuleType() { return zoneRuleType; }
     public void setZoneRuleType(ZoneRuleType zoneRuleType) { this.zoneRuleType = zoneRuleType; }
     public Polygon getArea() { return area; }

@@ -1,5 +1,7 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.domain.model.AlertFilter;
 import com.yowyob.geofence.domain.model.SystemAlert;
 import com.yowyob.geofence.domain.model.SystemAlertType;
@@ -36,6 +38,7 @@ public class V1SystemAlertService {
     private final ManageAlertsUseCase manage_alerts_use_case;
     private final SystemAlertPersistencePort system_alert_persistence_port;
     private final EmailSenderPort email_sender_port;
+    private final UserPersistencePort user_persistence_port;
     private final String frontend_url;
 
     public V1SystemAlertService(
@@ -44,6 +47,7 @@ public class V1SystemAlertService {
             ManageAlertsUseCase manage_alerts_use_case,
             SystemAlertPersistencePort system_alert_persistence_port,
             EmailSenderPort email_sender_port,
+            UserPersistencePort user_persistence_port,
             @Value("${geofence.frontend-url:http://localhost:3000}") String frontend_url
     ) {
         this.v1_system_settings_service = v1_system_settings_service;
@@ -51,6 +55,7 @@ public class V1SystemAlertService {
         this.manage_alerts_use_case = manage_alerts_use_case;
         this.system_alert_persistence_port = system_alert_persistence_port;
         this.email_sender_port = email_sender_port;
+        this.user_persistence_port = user_persistence_port;
         this.frontend_url = frontend_url == null || frontend_url.isBlank()
                 ? "http://localhost:3000"
                 : frontend_url.replaceAll("/+$", "");
@@ -142,9 +147,14 @@ public class V1SystemAlertService {
     }
 
     private void notifySuperAdmin(SystemSettings settings, SystemAlert alert) {
-        String subject = "[Geofence] Alerte système — " + alert.alertType();
-        String textFallback = """
-                Une alerte système a été déclenchée sur la plateforme Geofence.
+        Messages.Lang lang = user_persistence_port.findByEmail(settings.emailAlerteSysteme())
+                .map(user -> Messages.fromTag(user.getLocale()))
+                .orElse(Messages.Lang.FR);
+        String subject = Messages.pick(lang, "[Yowfencer] Alerte système — ", "[Yowfencer] System alert — ")
+                + alert.alertType();
+        String message = Messages.translate(alert.message(), lang);
+        String textFallback = Messages.pick(lang, """
+                Une alerte système a été déclenchée sur la plateforme Yowfencer.
 
                 Type : %s
                 Message : %s
@@ -152,36 +162,48 @@ public class V1SystemAlertService {
                 Seuil configuré : %d
 
                 Consultez le tableau de bord SuperAdmin pour plus de détails.
-                """.formatted(
+                """, """
+                A system alert was raised on the Yowfencer platform.
+
+                Type: %s
+                Message: %s
+                Current value: %d
+                Configured threshold: %d
+
+                See the SuperAdmin dashboard for more details.
+                """).formatted(
                 alert.alertType(),
-                alert.message(),
+                message,
                 alert.currentValue(),
                 alert.thresholdValue()
         );
 
         String htmlContent = """
             <div style="background-color: #fff1f2; border: 1px solid #fecdd3; border-radius: 12px; padding: 24px; margin: 24px 0;">
-                <h3 style="margin-top: 0; color: #991b1b; font-size: 16px; border-bottom: 2px solid #fecdd3; padding-bottom: 8px; font-weight: bold;">Détails de l'alerte</h3>
+                <h3 style="margin-top: 0; color: #991b1b; font-size: 16px; border-bottom: 2px solid #fecdd3; padding-bottom: 8px; font-weight: bold;">%s</h3>
                 <table style="width: 100%%; border-collapse: collapse; font-size: 14px;">
-                    <tr><td style="padding: 10px 0; font-weight: bold; color: #991b1b; border-bottom: 1px solid #fecdd3; width: 40%%;">Type</td><td style="padding: 10px 0; color: #1e293b; border-bottom: 1px solid #fecdd3;">%s</td></tr>
-                    <tr><td style="padding: 10px 0; font-weight: bold; color: #991b1b; border-bottom: 1px solid #fecdd3;">Message</td><td style="padding: 10px 0; color: #1e293b; border-bottom: 1px solid #fecdd3;">%s</td></tr>
-                    <tr><td style="padding: 10px 0; font-weight: bold; color: #991b1b; border-bottom: 1px solid #fecdd3;">Valeur actuelle</td><td style="padding: 10px 0; color: #ef4444; font-weight: bold; border-bottom: 1px solid #fecdd3;">%d</td></tr>
-                    <tr><td style="padding: 10px 0; font-weight: bold; color: #991b1b;">Seuil configuré</td><td style="padding: 10px 0; color: #1e293b;">%d</td></tr>
+                    <tr><td style="padding: 10px 0; font-weight: bold; color: #991b1b; border-bottom: 1px solid #fecdd3; width: 40%%;">%s</td><td style="padding: 10px 0; color: #1e293b; border-bottom: 1px solid #fecdd3;">%s</td></tr>
+                    <tr><td style="padding: 10px 0; font-weight: bold; color: #991b1b; border-bottom: 1px solid #fecdd3;">%s</td><td style="padding: 10px 0; color: #1e293b; border-bottom: 1px solid #fecdd3;">%s</td></tr>
+                    <tr><td style="padding: 10px 0; font-weight: bold; color: #991b1b; border-bottom: 1px solid #fecdd3;">%s</td><td style="padding: 10px 0; color: #ef4444; font-weight: bold; border-bottom: 1px solid #fecdd3;">%d</td></tr>
+                    <tr><td style="padding: 10px 0; font-weight: bold; color: #991b1b;">%s</td><td style="padding: 10px 0; color: #1e293b;">%d</td></tr>
                 </table>
             </div>
             """.formatted(
-                alert.alertType(),
-                alert.message(),
-                alert.currentValue(),
-                alert.thresholdValue()
+                Messages.pick(lang, "Détails de l'alerte", "Alert details"),
+                "Type", alert.alertType(),
+                "Message", message,
+                Messages.pick(lang, "Valeur actuelle", "Current value"), alert.currentValue(),
+                Messages.pick(lang, "Seuil configuré", "Configured threshold"), alert.thresholdValue()
             );
 
         String htmlBody = EmailTemplateHelper.buildHtmlEmail(
+                lang,
                 subject,
-                "Alerte Système Déclenchée",
-                "Une limite système a été dépassée. Action requise de la part de l'administration.",
+                Messages.pick(lang, "Alerte Système Déclenchée", "System alert raised"),
+                Messages.pick(lang, "Une limite système a été dépassée. Action requise de la part de l'administration.",
+                        "A system limit was exceeded. The administration needs to act."),
                 htmlContent,
-                "Gérer l'alerte",
+                Messages.pick(lang, "Gérer l'alerte", "Manage the alert"),
                 frontend_url + "/"
         );
 

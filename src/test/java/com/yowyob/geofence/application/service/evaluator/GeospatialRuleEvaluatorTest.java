@@ -44,8 +44,8 @@ class GeospatialRuleEvaluatorTest {
         evaluator = new GeospatialRuleEvaluator(geoRules);
         parameterId = UUID.randomUUID();
         param = new GeospatialParameter(parameterId, UUID.randomUUID(), "pos", "{}", Instant.now(), Instant.now());
-        when(geoRules.findCircleByParameterId(parameterId)).thenReturn(Optional.empty());
-        when(geoRules.findPolygonByParameterId(parameterId)).thenReturn(Optional.empty());
+        when(geoRules.findAllCirclesByParameterId(parameterId)).thenReturn(List.of());
+        when(geoRules.findAllPolygonsByParameterId(parameterId)).thenReturn(List.of());
         when(geoRules.findRouteByParameterId(parameterId)).thenReturn(Optional.empty());
     }
 
@@ -61,7 +61,7 @@ class GeospatialRuleEvaluatorTest {
 
     @Test
     void circleNoExitRaisesWhenOutside() {
-        when(geoRules.findCircleByParameterId(parameterId)).thenReturn(Optional.of(
+        when(geoRules.findAllCirclesByParameterId(parameterId)).thenReturn(List.of(
                 CircleZoneRule.create(parameterId, point(11.50, 3.86), 1000, ZoneRuleType.INTERDITE_SORTIE)
         ));
         List<RuleEvaluation> result = evaluator.evaluate(param, measure(11.60, 3.86));
@@ -72,21 +72,41 @@ class GeospatialRuleEvaluatorTest {
 
     @Test
     void circleNoExitIsOkWhenInside() {
-        when(geoRules.findCircleByParameterId(parameterId)).thenReturn(Optional.of(
+        when(geoRules.findAllCirclesByParameterId(parameterId)).thenReturn(List.of(
                 CircleZoneRule.create(parameterId, point(11.50, 3.86), 1000, ZoneRuleType.INTERDITE_SORTIE)
         ));
         assertThat(evaluator.evaluate(param, measure(11.5005, 3.86)).get(0).isViolated()).isFalse();
     }
 
+    /**
+     * P4 : a parameter can watch several circles at once; every configured zone must be
+     * evaluated and reported separately (named zones in the alert message).
+     */
+    @Test
+    void everyConfiguredCircleIsEvaluated() {
+        when(geoRules.findAllCirclesByParameterId(parameterId)).thenReturn(List.of(
+                CircleZoneRule.create(parameterId, point(11.50, 3.86), 1000, ZoneRuleType.INTERDITE_SORTIE, "Dépôt A"),
+                CircleZoneRule.create(parameterId, point(11.90, 3.86), 500, ZoneRuleType.INTERDITE_ENTREE, "Dépôt B")
+        ));
+        // Outside circle A (violation) and outside circle B (no violation).
+        List<RuleEvaluation> result = evaluator.evaluate(param, measure(11.60, 3.86));
+        assertThat(result).hasSize(2);
+        assertThat(result).extracting(RuleEvaluation::isViolated).containsExactly(true, false);
+    }
+
     @Test
     void polygonNoEntryRaisesWhenInside() {
         Polygon square = square(11.49, 3.85, 11.51, 3.87);
-        when(geoRules.findPolygonByParameterId(parameterId)).thenReturn(Optional.of(
-                PolygonZoneRule.create(parameterId, square, ZoneRuleType.INTERDITE_ENTREE)
+        Polygon second = square(12.49, 4.85, 12.51, 4.87);
+        when(geoRules.findAllPolygonsByParameterId(parameterId)).thenReturn(List.of(
+                PolygonZoneRule.create(parameterId, square, ZoneRuleType.INTERDITE_ENTREE),
+                PolygonZoneRule.create(parameterId, second, ZoneRuleType.INTERDITE_ENTREE, "Entrepôt nord")
         ));
         List<RuleEvaluation> result = evaluator.evaluate(param, measure(11.50, 3.86));
+        assertThat(result).hasSize(2);
         assertThat(result.get(0).ruleType()).isEqualTo(RuleType.POLYGON_ZONE);
         assertThat(result.get(0).isViolated()).isTrue();
+        assertThat(result.get(1).isViolated()).isFalse();
     }
 
     @Test

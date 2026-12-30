@@ -1,5 +1,8 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
+import com.yowyob.geofence.application.service.SuperAdminInitializer;
 import com.yowyob.geofence.application.service.V1ChiffreAffairesService;
 import com.yowyob.geofence.application.service.V1AdminQueryService;
 import com.yowyob.geofence.application.service.V1DashboardQueryService;
@@ -58,6 +61,7 @@ public class V1AdminController {
     private final V1SystemAlertService v1_system_alert_service;
     private final V1ChiffreAffairesService v1_chiffre_affaires_service;
     private final V1DashboardQueryService v1_dashboard_query_service;
+    private final SuperAdminInitializer super_admin_initializer;
 
     public V1AdminController(
             V1AdminQueryService v1_admin_query_service,
@@ -68,7 +72,8 @@ public class V1AdminController {
             V1SystemSettingsService v1_system_settings_service,
             V1SystemAlertService v1_system_alert_service,
             V1ChiffreAffairesService v1_chiffre_affaires_service,
-            V1DashboardQueryService v1_dashboard_query_service
+            V1DashboardQueryService v1_dashboard_query_service,
+            SuperAdminInitializer super_admin_initializer
     ) {
         this.v1_admin_query_service = v1_admin_query_service;
         this.manage_admin_users_use_case = manage_admin_users_use_case;
@@ -79,6 +84,7 @@ public class V1AdminController {
         this.v1_system_alert_service = v1_system_alert_service;
         this.v1_chiffre_affaires_service = v1_chiffre_affaires_service;
         this.v1_dashboard_query_service = v1_dashboard_query_service;
+        this.super_admin_initializer = super_admin_initializer;
     }
 
     @GetMapping("/plateformes")
@@ -146,7 +152,11 @@ public class V1AdminController {
     @GetMapping("/alertes-systeme")
     public Mono<ResponseEntity<List<AlerteSystemeV1>>> listSystemAlerts(ServerWebExchange exchange) {
         requireSuperAdmin(exchange);
-        return Mono.just(ResponseEntity.ok(v1_system_alert_service.listAndEvaluate()));
+        Messages.Lang lang = RequestLanguage.of(exchange);
+        return Mono.just(ResponseEntity.ok(v1_system_alert_service.listAndEvaluate().stream()
+                .map(alert -> new AlerteSystemeV1(alert.id(), alert.type(), Messages.translate(alert.message(), lang),
+                        alert.cible(), alert.statut(), alert.createdAt()))
+                .toList()));
     }
 
     @GetMapping("/statistiques")
@@ -208,6 +218,16 @@ public class V1AdminController {
         requireSuperAdmin(exchange);
         v1_plans_catalog.delete(planId);
         return Mono.just(ResponseEntity.noContent().build());
+    }
+
+    /** Permet à l'interface d'inviter le superAdmin à remplacer le mot de passe d'installation. */
+    @GetMapping("/securite")
+    public Mono<ResponseEntity<Map<String, Boolean>>> security(ServerWebExchange exchange) {
+        requireSuperAdmin(exchange);
+        UUID user_id = V1AuthenticationWebFilter.requireAuthentication(exchange).user_id();
+        return Mono.just(ResponseEntity.ok(Map.of(
+                "motDePasseParDefaut", super_admin_initializer.usesDefaultPassword(user_id)
+        )));
     }
 
     @GetMapping("/parametres")

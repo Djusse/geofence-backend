@@ -5,9 +5,7 @@ import com.yowyob.geofence.domain.exception.ParameterLimitExceededException;
 import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
 import com.yowyob.geofence.domain.exception.PlatformObjectNotFoundException;
 import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
-import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.GeospatialParameter;
-import com.yowyob.geofence.domain.model.IndividualSubscription;
 import com.yowyob.geofence.domain.model.NumericParameter;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ParameterType;
@@ -42,19 +40,22 @@ public class ParameterService implements ManageParameterUseCase {
     private final ParameterCacheService parameter_cache_service;
     private final PlatformPersistencePort platform_persistence_port;
     private final GetActiveSubscriptionUseCase get_active_subscription_use_case;
+    private final PlanLimitsResolver plan_limits_resolver;
 
     public ParameterService(
             PlatformObjectPersistencePort object_persistence_port,
             ParameterPersistencePort parameter_persistence_port,
             ParameterCacheService parameter_cache_service,
             PlatformPersistencePort platform_persistence_port,
-            GetActiveSubscriptionUseCase get_active_subscription_use_case
+            GetActiveSubscriptionUseCase get_active_subscription_use_case,
+            PlanLimitsResolver plan_limits_resolver
     ) {
         this.object_persistence_port = object_persistence_port;
         this.parameter_persistence_port = parameter_persistence_port;
         this.parameter_cache_service = parameter_cache_service;
         this.platform_persistence_port = platform_persistence_port;
         this.get_active_subscription_use_case = get_active_subscription_use_case;
+        this.plan_limits_resolver = plan_limits_resolver;
     }
 
     @Override
@@ -205,7 +206,8 @@ public class ParameterService implements ManageParameterUseCase {
                         "No active subscription for developer: " + platform.developer_id()
                 ));
 
-        int max_parameters = resolveMaxParametersPerObject(subscription);
+        // Le plan du catalogue fait foi (modifiable par le superAdmin à tout moment).
+        int max_parameters = plan_limits_resolver.maxParameters(subscription);
         if (max_parameters < 0) {
             // -1 = illimité
             return;
@@ -217,21 +219,9 @@ public class ParameterService implements ManageParameterUseCase {
             // Un IllegalStateException generique produisait un 500 INTERNAL_ERROR,
             // indiscernable d'un vrai incident serveur cote client.
             throw new ParameterLimitExceededException(
-                    "Parameter limit reached for object " + object_id
-                    + " (limit: " + max_parameters + "). Upgrade your subscription to add more parameters."
+                    "Limite de paramètres atteinte pour l'objet " + object_id
+                    + " (limite : " + max_parameters + "). Passez à une offre supérieure pour ajouter d'autres paramètres."
             );
         }
-    }
-
-    private static int resolveMaxParametersPerObject(Subscription subscription) {
-        if (subscription instanceof IndividualSubscription individual) {
-            Integer max = individual.maxParametersPerObject();
-            return max != null ? max : -1;
-        }
-        if (subscription instanceof DeveloperSubscription developer) {
-            Integer max = developer.maxParametersPerObject();
-            return max != null ? max : -1;
-        }
-        return -1;
     }
 }

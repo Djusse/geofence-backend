@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -69,13 +70,12 @@ public class V1ChiffreAffairesService {
                 .filter(sub -> !excluded_user_ids.contains(sub.userId()))
                 .collect(Collectors.groupingBy(Subscription::userId));
 
-        // Split users by the currency of their current active subscription
-        Map<String, Map<UUID, List<Subscription>>> by_devise = groupByCurrentDevise(subscriptions_by_user);
-
-        // Build one TrancheDeviseV1 per currency, sorted alphabetically for stable output
-        List<TrancheDeviseV1> tranches = by_devise.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(entry -> buildTranche(entry.getKey(), entry.getValue()))
+        // One slice per currency: amounts in different currencies are never added together.
+        // The currency with the most paying subscribers comes first (amounts are not comparable).
+        List<TrancheDeviseV1> tranches = currenciesInUse(subscriptions_by_user).stream()
+                .map(devise -> buildTranche(devise, subscriptions_by_user))
+                .sorted(Comparator.comparingLong(V1ChiffreAffairesService::payingSubscribers).reversed()
+                        .thenComparing(TrancheDeviseV1::devise))
                 .toList();
 
         // Legacy flat fields — mirror the first (or only) tranche
@@ -95,49 +95,43 @@ public class V1ChiffreAffairesService {
     }
 
     // -------------------------------------------------------------------------
-    // Currency grouping
+    // Currencies
     // -------------------------------------------------------------------------
 
-    /**
-     * Groups users by the currency of their effective subscription right now.
-     * Users with no active subscription are excluded entirely.
-     * Users whose subscription has no currency fall into the FALLBACK_DEVISE bucket.
-     */
-    private Map<String, Map<UUID, List<Subscription>>> groupByCurrentDevise(
-            Map<UUID, List<Subscription>> subscriptions_by_user
-    ) {
-        Map<String, Map<UUID, List<Subscription>>> result = new LinkedHashMap<>();
+    /** Currencies of the current subscriptions, plus those that earned something over the history period. */
+    private static Set<String> currenciesInUse(Map<UUID, List<Subscription>> subscriptions_by_user) {
         Instant now = Instant.now();
-
-        for (Map.Entry<UUID, List<Subscription>> entry : subscriptions_by_user.entrySet()) {
-            UUID user_id = entry.getKey();
-            List<Subscription> user_subs = entry.getValue();
-            Optional<Subscription> current = effectiveSubscriptionAt(user_subs, now);
-            if (current.isEmpty()) continue; // no active subscription — skip
-
-            // Subscription.currency() may not exist yet; fall back gracefully
-            String devise = resolveDevise(current.get());
-            result.computeIfAbsent(devise, ignored -> new LinkedHashMap<>())
-                    .put(user_id, user_subs);
+        Instant history_start = YearMonth.now(ZoneOffset.UTC).minusMonths(HISTORY_MONTHS - 1L)
+                .atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+        Set<String> currencies = new TreeSet<>();
+        for (List<Subscription> user_subscriptions : subscriptions_by_user.values()) {
+            effectiveSubscriptionAt(user_subscriptions, now).ifPresent(sub -> currencies.add(currencyOf(sub)));
+            user_subscriptions.stream()
+                    .filter(sub -> sub.pricePerMonth().signum() > 0 && sub.expirationDate().isAfter(history_start))
+                    .forEach(sub -> currencies.add(currencyOf(sub)));
         }
-        return result;
+        return currencies;
     }
 
-    /**
-     * Resolves the currency for a subscription.
-     * Uses reflection-safe approach: tries {@code currency()} accessor; if absent falls back.
-     */
-    private static String resolveDevise(Subscription subscription) {
-        try {
-            // Subscription domain model may expose currency() in a future version
-            var method = subscription.getClass().getMethod("currency");
-            Object value = method.invoke(subscription);
-            if (value instanceof String s && !s.isBlank()) return s.toUpperCase();
-        } catch (Exception ignored) {
-            // currency() not present — fall through to default
-        }
-        // Fall back: try to infer from pricePerMonth (0 = free = EUR)
-        return FALLBACK_DEVISE;
+    private static String currencyOf(Subscription subscription) {
+        String currency = subscription.currency();
+        if (currency == null) return FALLBACK_DEVISE;
+        // Both CFA francs share the same parity and are displayed as one currency.
+        return currency.equals("XAF") || currency.equals("XOF") ? "FCFA" : currency;
+    }
+
+    /** Subscription of this currency in force at the given time. */
+    private static Optional<Subscription> effectiveSubscriptionAt(
+            List<Subscription> user_subscriptions, Instant at, String devise
+    ) {
+        return effectiveSubscriptionAt(user_subscriptions, at).filter(sub -> currencyOf(sub).equals(devise));
+    }
+
+    private static long payingSubscribers(TrancheDeviseV1 tranche) {
+        return tranche.repartitionParPlan().stream()
+                .filter(plan -> plan.montantMensuel().signum() > 0)
+                .mapToLong(RepartitionRevenuPlanV1::abonnementsActifs)
+                .sum();
     }
 
     // -------------------------------------------------------------------------
@@ -148,8 +142,8 @@ public class V1ChiffreAffairesService {
             String devise,
             Map<UUID, List<Subscription>> subscriptions_by_user
     ) {
-        List<PointRevenuMensuelV1> evolution = buildEvolution(subscriptions_by_user);
-        BigDecimal mrr = computeCurrentMrr(subscriptions_by_user);
+        List<PointRevenuMensuelV1> evolution = buildEvolution(subscriptions_by_user, devise);
+        BigDecimal mrr = computeMrrAt(subscriptions_by_user, Instant.now(), devise);
         BigDecimal arr = mrr.multiply(BigDecimal.valueOf(12));
         BigDecimal variation = computeVariationPct(evolution);
 
@@ -159,7 +153,7 @@ public class V1ChiffreAffairesService {
                 arr,
                 variation,
                 evolution,
-                buildPlanDistribution(subscriptions_by_user)
+                buildPlanDistribution(subscriptions_by_user, devise)
         );
     }
 
@@ -180,37 +174,25 @@ public class V1ChiffreAffairesService {
     }
 
     // -------------------------------------------------------------------------
-    // Computation helpers (unchanged logic, now per-currency)
+    // Computation helpers
     // -------------------------------------------------------------------------
 
-    private BigDecimal computeCurrentMrr(Map<UUID, List<Subscription>> subscriptions_by_user) {
-        BigDecimal total = BigDecimal.ZERO;
-        Instant now = Instant.now();
-        for (List<Subscription> user_subscriptions : subscriptions_by_user.values()) {
-            Optional<Subscription> sub = effectiveSubscriptionAt(user_subscriptions, now);
-            if (sub.isPresent()) {
-                total = total.add(sub.get().pricePerMonth());
-            }
-        }
-        return total.setScale(2, RoundingMode.HALF_UP);
-    }
-
-    private List<PointRevenuMensuelV1> buildEvolution(Map<UUID, List<Subscription>> subscriptions_by_user) {
+    private List<PointRevenuMensuelV1> buildEvolution(Map<UUID, List<Subscription>> subscriptions_by_user, String devise) {
         YearMonth current = YearMonth.now(ZoneOffset.UTC);
         List<PointRevenuMensuelV1> points = new ArrayList<>(HISTORY_MONTHS);
         for (int offset = HISTORY_MONTHS - 1; offset >= 0; offset--) {
             YearMonth month = current.minusMonths(offset);
             Instant snapshot = endOfMonthInstant(month);
-            BigDecimal ca = computeMrrAt(subscriptions_by_user, snapshot);
+            BigDecimal ca = computeMrrAt(subscriptions_by_user, snapshot, devise);
             points.add(new PointRevenuMensuelV1(month.toString(), ca));
         }
         return points;
     }
 
-    private BigDecimal computeMrrAt(Map<UUID, List<Subscription>> subscriptions_by_user, Instant at) {
+    private BigDecimal computeMrrAt(Map<UUID, List<Subscription>> subscriptions_by_user, Instant at, String devise) {
         BigDecimal total = BigDecimal.ZERO;
         for (List<Subscription> user_subscriptions : subscriptions_by_user.values()) {
-            Optional<Subscription> sub = effectiveSubscriptionAt(user_subscriptions, at);
+            Optional<Subscription> sub = effectiveSubscriptionAt(user_subscriptions, at, devise);
             if (sub.isPresent()) {
                 total = total.add(sub.get().pricePerMonth());
             }
@@ -219,12 +201,13 @@ public class V1ChiffreAffairesService {
     }
 
     private List<RepartitionRevenuPlanV1> buildPlanDistribution(
-            Map<UUID, List<Subscription>> subscriptions_by_user
+            Map<UUID, List<Subscription>> subscriptions_by_user,
+            String devise
     ) {
         Map<String, PlanAggregate> aggregates = new LinkedHashMap<>();
         Instant now = Instant.now();
         for (List<Subscription> user_subscriptions : subscriptions_by_user.values()) {
-            effectiveSubscriptionAt(user_subscriptions, now).ifPresent(sub -> {
+            effectiveSubscriptionAt(user_subscriptions, now, devise).ifPresent(sub -> {
                 PlanAggregate agg = aggregates.computeIfAbsent(sub.name(), ignored -> new PlanAggregate());
                 agg.count++;
                 agg.monthly_total = agg.monthly_total.add(sub.pricePerMonth());

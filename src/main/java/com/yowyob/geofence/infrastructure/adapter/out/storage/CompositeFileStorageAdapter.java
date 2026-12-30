@@ -43,7 +43,7 @@ public class CompositeFileStorageAdapter implements FileStoragePort {
      * Stores the file content. Tries the Kernel first; falls back to local storage
      * transparently if the Kernel upload fails.
      *
-     * @param objectId    the owning Geofence object identifier
+     * @param objectId    the owning Yowfencer object identifier
      * @param imageId     the local image identifier used as filename
      * @param contentType MIME type of the content
      * @param content     raw bytes of the file

@@ -65,17 +65,18 @@ class V1PlatformStatsServiceTest {
     @Test
     void computeGlobalStats_aggregatesDbCountsAndTrendSeries() {
         UUID platform_id = UUID.randomUUID();
+        UserAccount developer = UserAccount.createAccount("Paul", "Martin", "p@acme.io", "paul", "hash", UserRole.DEVELOPER);
         when(platform_persistence_port.findAll()).thenReturn(List.of(
-                new Platform(platform_id, UUID.randomUUID(), "Acme", null, true, Instant.now(), Instant.now(), null)
+                new Platform(platform_id, developer.id(), "Acme", null, true, Instant.now(), Instant.now(), null),
+                new Platform(UUID.randomUUID(), UUID.randomUUID(), "Espace personnel", null, true, Instant.now(), Instant.now(), null)
         ));
-        when(user_persistence_port.findAllByRole(UserRole.DEVELOPER)).thenReturn(List.of());
+        when(user_persistence_port.findAllByRole(UserRole.DEVELOPER)).thenReturn(List.of(developer));
         when(user_persistence_port.findAllByRole(UserRole.INDIVIDUAL)).thenReturn(List.of(
                 mockIndividual(true, false)
         ));
         when(object_persistence_port.countByPlatformId(platform_id)).thenReturn(4L);
         when(measurement_persistence_port.sumOccurrenceCountBetween(any(), any())).thenReturn(42L);
         when(manage_alerts_use_case.summary(any())).thenReturn(new AlertSummary(7, 3, 4));
-        when(platform_persistence_port.countCreatedBetween(any(), any())).thenReturn(1L);
         when(user_persistence_port.countByRoleCreatedBetween(eq(UserRole.INDIVIDUAL), any(), any())).thenReturn(2L);
         when(subscription_persistence_port.findAllActive()).thenReturn(List.of(
                 activeSubscription("Business"),

@@ -1,5 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.out.notification;
 
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.Webhook;
@@ -39,7 +41,11 @@ public class WebhookDispatchAdapter implements WebhookDispatchPort {
     private final HttpClient httpClient;
     private final WebhookDeliveryPersistencePort webhook_delivery_persistence_port;
 
-    public WebhookDispatchAdapter(WebhookDeliveryPersistencePort webhook_delivery_persistence_port) {
+    private final UserPersistencePort users;
+
+    public WebhookDispatchAdapter(WebhookDeliveryPersistencePort webhook_delivery_persistence_port,
+                                  UserPersistencePort users) {
+        this.users = users;
         this.webhook_delivery_persistence_port = webhook_delivery_persistence_port;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3))
@@ -126,9 +132,17 @@ public class WebhookDispatchAdapter implements WebhookDispatchPort {
         map.put("objetId", alert.objectId());
         map.put("identifiantUtilisateur", alert.externalUserId());
         map.put("parametre", alert.parameterName());
-        map.put("message", alert.message());
+        map.put("typeRegle", alert.ruleType() != null ? alert.ruleType().name() : null);
+        map.put("severite", alert.severity() != null
+                ? com.yowyob.geofence.infrastructure.adapter.in.web.v1.mapper.V1Mapper.toSeveriteV1(alert.severity())
+                : "critique");
+        // Dans la langue du compte propriétaire de la plateforme.
+        map.put("message", Messages.translate(alert.message(), users.findById(alert.ownerUserId())
+                .map(user -> Messages.fromTag(user.getLocale()))
+                .orElse(Messages.Lang.FR)));
         map.put("valeurDeclenchante", alert.triggeringValue());
-        map.put("createdAt", alert.createdAt());
+        // P8 fix : ISO 8601 au lieu de secondes Unix décimales
+        map.put("createdAt", alert.createdAt() != null ? alert.createdAt().toString() : null);
         return map;
     }
 

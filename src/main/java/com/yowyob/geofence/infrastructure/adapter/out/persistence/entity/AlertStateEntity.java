@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * JPA entity for per-(parameter, rule type) debounce state.
+ * JPA entity for per-(parameter, rule) debounce state.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-04
@@ -33,6 +33,11 @@ public class AlertStateEntity {
     @Column(name = "rule_type", nullable = false, length = 30)
     private RuleType ruleType;
 
+    /** Zone id, or a nil UUID for the rule types limited to one rule per parameter. */
+    @Id
+    @Column(name = "rule_id", nullable = false)
+    private UUID ruleId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "current_state", nullable = false, length = 20)
     private AlertEvaluationState currentState;
@@ -43,9 +48,12 @@ public class AlertStateEntity {
     public AlertStateEntity() {
     }
 
-    public AlertStateEntity(UUID parameterId, RuleType ruleType, AlertEvaluationState currentState, Instant changedAt) {
+    public AlertStateEntity(
+            UUID parameterId, RuleType ruleType, UUID ruleId, AlertEvaluationState currentState, Instant changedAt
+    ) {
         this.parameterId = parameterId;
         this.ruleType = ruleType;
+        this.ruleId = ruleId;
         this.currentState = currentState;
         this.changedAt = changedAt;
     }
@@ -54,6 +62,8 @@ public class AlertStateEntity {
     public void setParameterId(UUID parameterId) { this.parameterId = parameterId; }
     public RuleType getRuleType() { return ruleType; }
     public void setRuleType(RuleType ruleType) { this.ruleType = ruleType; }
+    public UUID getRuleId() { return ruleId; }
+    public void setRuleId(UUID ruleId) { this.ruleId = ruleId; }
     public AlertEvaluationState getCurrentState() { return currentState; }
     public void setCurrentState(AlertEvaluationState currentState) { this.currentState = currentState; }
     public Instant getChangedAt() { return changedAt; }

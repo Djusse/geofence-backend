@@ -3,6 +3,7 @@ package com.yowyob.geofence.domain.model;
 import com.yowyob.geofence.domain.exception.InvalidRuleConfigurationException;
 import org.locationtech.jts.geom.Point;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -19,6 +20,11 @@ public final class CircleZoneRule {
     private final Point center;
     private final int radiusMeters;
     private final ZoneRuleType zoneRuleType;
+    /**
+     * Optional human readable zone name. Several circle zones may exist on the same parameter,
+     * so the name is the only way for the caller to tell them apart in the API.
+     */
+    private final String name;
     private final Instant createdAt;
     private final Instant updatedAt;
 
@@ -28,6 +34,19 @@ public final class CircleZoneRule {
             Point center,
             int radiusMeters,
             ZoneRuleType zoneRuleType,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, geospatialParameterId, center, radiusMeters, zoneRuleType, null, createdAt, updatedAt);
+    }
+
+    public CircleZoneRule(
+            UUID id,
+            UUID geospatialParameterId,
+            Point center,
+            int radiusMeters,
+            ZoneRuleType zoneRuleType,
+            String name,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -51,6 +70,7 @@ public final class CircleZoneRule {
         this.center = center;
         this.radiusMeters = radiusMeters;
         this.zoneRuleType = zoneRuleType;
+        this.name = name == null || name.isBlank() ? null : name.trim();
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -58,10 +78,29 @@ public final class CircleZoneRule {
     public static CircleZoneRule create(
             UUID geospatialParameterId, Point center, int radiusMeters, ZoneRuleType zoneRuleType
     ) {
+        return create(geospatialParameterId, center, radiusMeters, zoneRuleType, null);
+    }
+
+    public static CircleZoneRule create(
+            UUID geospatialParameterId, Point center, int radiusMeters, ZoneRuleType zoneRuleType, String name
+    ) {
         Instant now = Instant.now();
         return new CircleZoneRule(
-                UUID.randomUUID(), geospatialParameterId, center, radiusMeters, zoneRuleType, now, now
+                stableId(geospatialParameterId, center, radiusMeters, zoneRuleType, name),
+                geospatialParameterId, center, radiusMeters, zoneRuleType, name, now, now
         );
+    }
+
+    /**
+     * Same definition, same id: sending an unchanged configuration again keeps the alert state of
+     * the zone, instead of raising a second alert for an object that has not moved.
+     */
+    private static UUID stableId(
+            UUID geospatialParameterId, Point center, int radiusMeters, ZoneRuleType zoneRuleType, String name
+    ) {
+        String definition = "circle|" + geospatialParameterId + '|' + center + '|' + radiusMeters
+                + '|' + zoneRuleType + '|' + (name == null ? "" : name.trim());
+        return UUID.nameUUIDFromBytes(definition.getBytes(StandardCharsets.UTF_8));
     }
 
     public UUID id() { return id; }
@@ -69,6 +108,7 @@ public final class CircleZoneRule {
     public Point center() { return center; }
     public int radiusMeters() { return radiusMeters; }
     public ZoneRuleType zoneRuleType() { return zoneRuleType; }
+    public String name() { return name; }
     public Instant createdAt() { return createdAt; }
     public Instant updatedAt() { return updatedAt; }
 }

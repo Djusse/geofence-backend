@@ -79,6 +79,49 @@ class V1ChiffreAffairesServiceTest {
         assertThat(revenue.mrr()).isEqualByComparingTo("29.99");
     }
 
+    @Test
+    void computeRevenue_neverMixesCurrencies() {
+        Instant start = Instant.now().minusSeconds(86400L * 10);
+        when(user_persistence_port.findAllByRole(UserRole.SUPER_ADMIN)).thenReturn(List.of());
+        when(subscription_persistence_port.findAllOrderByCreatedAtAsc()).thenReturn(List.of(
+                priced("Business", "5000", "XAF", start),
+                priced("Business", "5000", "FCFA", start),
+                priced("Pro", "20", "USD", start)
+        ));
+
+        var revenue = v1_chiffre_affaires_service.computeRevenue();
+
+        assertThat(revenue.parDevise()).extracting("devise").containsExactly("FCFA", "USD");
+        assertThat(revenue.parDevise().get(0).mrr()).isEqualByComparingTo("10000");
+        assertThat(revenue.parDevise().get(1).mrr()).isEqualByComparingTo("20");
+        assertThat(revenue.parDevise().get(1).repartitionParPlan()).hasSize(1);
+    }
+
+    @Test
+    void computeRevenue_movesAUserToTheNewCurrencyWhenThePlanChanges() {
+        UUID user_id = UUID.randomUUID();
+        Instant now = Instant.now();
+        Subscription euros = subscription(user_id, "Business", "10", now.minusSeconds(86400L * 70));
+        euros.updateCurrency("EUR");
+        Subscription francs = subscription(user_id, "Local", "5000", now.minusSeconds(3600));
+        francs.updateCurrency("FCFA");
+        when(user_persistence_port.findAllByRole(UserRole.SUPER_ADMIN)).thenReturn(List.of());
+        when(subscription_persistence_port.findAllOrderByCreatedAtAsc()).thenReturn(List.of(euros, francs));
+
+        var tranches = v1_chiffre_affaires_service.computeRevenue().parDevise();
+
+        assertThat(tranches).extracting("devise").containsExactly("FCFA", "EUR");
+        assertThat(tranches.get(0).mrr()).isEqualByComparingTo("5000");
+        assertThat(tranches.get(1).mrr()).isEqualByComparingTo("0");
+        assertThat(tranches.get(1).evolution12Mois().get(10).ca()).isEqualByComparingTo("10");
+    }
+
+    private static Subscription priced(String name, String price, String currency, Instant created_at) {
+        Subscription subscription = subscription(UUID.randomUUID(), name, price, created_at);
+        subscription.updateCurrency(currency);
+        return subscription;
+    }
+
     private static Subscription subscription(
             UUID user_id,
             String name,

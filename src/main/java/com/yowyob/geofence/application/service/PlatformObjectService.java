@@ -36,17 +36,32 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
     private final PlatformObjectPersistencePort object_persistence_port;
     private final GetActiveSubscriptionUseCase get_active_subscription_use_case;
     private final ManageObjectImagesUseCase manage_object_images_use_case;
+    private final PlanLimitsResolver plan_limits_resolver;
 
+    /** Sans résolveur de plan : limites portées par l'abonnement (tests unitaires). */
     public PlatformObjectService(
             PlatformPersistencePort platform_persistence_port,
             PlatformObjectPersistencePort object_persistence_port,
             GetActiveSubscriptionUseCase get_active_subscription_use_case,
             ManageObjectImagesUseCase manage_object_images_use_case
     ) {
+        this(platform_persistence_port, object_persistence_port, get_active_subscription_use_case,
+                manage_object_images_use_case, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PlatformObjectService(
+            PlatformPersistencePort platform_persistence_port,
+            PlatformObjectPersistencePort object_persistence_port,
+            GetActiveSubscriptionUseCase get_active_subscription_use_case,
+            ManageObjectImagesUseCase manage_object_images_use_case,
+            PlanLimitsResolver plan_limits_resolver
+    ) {
         this.platform_persistence_port = platform_persistence_port;
         this.object_persistence_port = object_persistence_port;
         this.get_active_subscription_use_case = get_active_subscription_use_case;
         this.manage_object_images_use_case = manage_object_images_use_case;
+        this.plan_limits_resolver = plan_limits_resolver;
     }
 
     @Override
@@ -71,6 +86,18 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
             );
         }
 
+        // P5 : l'identifiant utilisateur externe doit rester unique au sein d'une plateforme.
+        String normalized_external_user_id = normalizeExternalUserId(external_user_id);
+        if (normalized_external_user_id != null
+                && object_persistence_port
+                        .findFirstByPlatformIdAndExternalUserId(platform_id, normalized_external_user_id)
+                        .isPresent()) {
+            throw new PlatformObjectAlreadyExistsException(
+                    "Object with external user identifier already exists on platform: "
+                            + normalized_external_user_id
+            );
+        }
+
         int max_objects = resolveMaxObjectsPerPlatform(platform);
         long current_count = object_persistence_port.countByPlatformId(platform_id);
         // -1 means unlimited
@@ -81,9 +108,21 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
         }
 
         PlatformObject object = PlatformObject.create(
-                platform_id, name, external_identifier, description, object_type, external_user_id
+                platform_id, name, external_identifier, description, object_type, normalized_external_user_id
         );
         return object_persistence_port.save(object);
+    }
+
+    /**
+     * Trims the partner-side user identifier and turns blank input into {@code null} so the
+     * uniqueness check and the stored value stay consistent.
+     */
+    private static String normalizeExternalUserId(String external_user_id) {
+        if (external_user_id == null) {
+            return null;
+        }
+        String trimmed = external_user_id.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     @Override
@@ -183,6 +222,10 @@ public class PlatformObjectService implements ManagePlatformObjectUseCase {
             throw new SubscriptionNotFoundException("Active subscription is expired or inactive.");
         }
 
+        if (plan_limits_resolver != null) {
+            // Le plan du catalogue fait foi (modifiable par le superAdmin à tout moment).
+            return plan_limits_resolver.maxObjects(active_sub);
+        }
         int max_objects = 1;
         if (active_sub instanceof DeveloperSubscription developer_sub) {
             max_objects = developer_sub.maxObjectsPerPlatform();

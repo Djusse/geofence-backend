@@ -1,5 +1,5 @@
 [Unit]
-Description=Geofence API (Spring Boot)
+Description=Yowfencer API (Spring Boot)
 Documentation=https://github.com/your-org/geofence-backend
 After=network-online.target postgresql.service redis-server.service
 Wants=network-online.target

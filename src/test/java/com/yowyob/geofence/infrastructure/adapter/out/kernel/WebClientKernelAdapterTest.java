@@ -2,7 +2,6 @@ package com.yowyob.geofence.infrastructure.adapter.out.kernel;
 
 import com.yowyob.geofence.domain.model.KernelActor;
 import com.yowyob.geofence.domain.model.KernelActorOnboarding;
-import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.infrastructure.adapter.out.kernel.dto.KernelActorDto;
 import com.yowyob.geofence.infrastructure.adapter.out.kernel.dto.KernelResponseDto;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +12,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  Tests fonctionnels automatises - Module Gestion des Utilisateurs
-#  Geofence API
+#  Yowfencer API
 #
 #  Usage : bash tests/endpoints/test_user_management.sh [BASE_URL]
 #  Defaut : http://localhost:8080
@@ -200,7 +200,7 @@ print_summary() {
 #  Verification de la connectivite au serveur
 # ===========================================================================
 echo ""
-echo -e "${WHITE}Geofence API - Tests fonctionnels automatises${NC}"
+echo -e "${WHITE}Yowfencer API - Tests fonctionnels automatises${NC}"
 echo -e "${DIM}URL de base : ${BASE_URL}${NC}"
 echo ""
 

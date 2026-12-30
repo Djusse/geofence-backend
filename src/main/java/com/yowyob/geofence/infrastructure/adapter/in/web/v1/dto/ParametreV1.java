@@ -1,5 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -13,6 +14,8 @@ public record ParametreV1(
         UUID id,
         String nom,
         String type,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String unite,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String capteurMobileId,
         String derniereValeur,
         Instant updatedAt
 ) {

@@ -38,6 +38,7 @@ import java.util.UUID;
 @Service
 public class V1RapportService {
 
+    private static final int MAX_POINTS_PAR_SERIE = 1000;
     private static final Set<String> PORTEES_VALIDES = Set.of("objet", "utilisateur", "plateforme", "global");
 
     private final V1ExportService v1_export_service;
@@ -269,7 +270,7 @@ public class V1RapportService {
                 continue;
             }
             List<SerieRapportV1.PointSerieRapportV1> points = measurement_persistence_port
-                    .findByParameterIdBetween(parameter.id(), plage.debut(), plage.fin()).stream()
+                    .findSampledBetween(parameter.id(), plage.debut(), plage.fin(), MAX_POINTS_PAR_SERIE).stream()
                     .filter(measurement -> measurement.numericValue() != null)
                     .map(measurement -> new SerieRapportV1.PointSerieRapportV1(
                             measurement.recordedAt(),

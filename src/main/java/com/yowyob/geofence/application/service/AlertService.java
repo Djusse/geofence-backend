@@ -29,6 +29,14 @@ public class AlertService {
             ResolvedRecipient recipient,
             RuleViolation violation
     ) {
+        // Les évaluateurs ne connaissent pas l'objet : ils laissent le marqueur {objet}.
+        String object_label = object.name() != null ? "'" + object.name() + "'" : "inconnu";
+        RuleViolation named_violation = new RuleViolation(
+                violation.ruleType(),
+                violation.severity(),
+                violation.triggeringValue(),
+                violation.message().replace("{objet}", object_label)
+        );
         Alert alert = Alert.raise(
                 object.id(),
                 object.external_identifier(),
@@ -36,7 +44,7 @@ public class AlertService {
                 recipient.platformId(),
                 recipient.ownerUserId(),
                 recipient.ownerType(),
-                violation,
+                named_violation,
                 object.external_user_id()
         );
         return alerts.save(alert);

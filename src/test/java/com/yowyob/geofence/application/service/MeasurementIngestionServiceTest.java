@@ -41,7 +41,7 @@ class MeasurementIngestionServiceTest {
                 new RuleViolation(RuleType.TREND, Severity.WARNING, "30", "trend"));
         ResolvedRecipient recipient = ResolvedRecipient.none(UUID.randomUUID());
         IngestionResult result = new IngestionResult(
-                objectId, List.of("temp"), List.of("temp"), List.of(), List.of(), List.of(), 2, Instant.now()
+                objectId, List.of("temp"), List.of(), 2, Instant.now()
         );
         when(transaction.ingest(any(), any(), any())).thenReturn(new IngestOutcome(result, List.of(a1, a2), recipient));
 
@@ -49,5 +49,48 @@ class MeasurementIngestionServiceTest {
 
         assertThat(out.alertsRaised()).isEqualTo(2);
         verify(notifications, times(2)).dispatch(any(), any());
+    }
+
+    /** P7 : une livraison webhook lente ne doit pas retarder la réponse d'ingestion. */
+    @Test
+    void ingestReturnsWithoutWaitingForSlowNotificationDelivery() throws Exception {
+        IngestionTransactionService transaction = mock(IngestionTransactionService.class);
+        NotificationDispatchService notifications = mock(NotificationDispatchService.class);
+        com.yowyob.geofence.domain.port.out.KernelTelemetryPort telemetryPort = mock(com.yowyob.geofence.domain.port.out.KernelTelemetryPort.class);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch dispatched = new java.util.concurrent.CountDownLatch(1);
+        org.mockito.Mockito.doAnswer(inv -> {
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            dispatched.countDown();
+            return inv.getArgument(0);
+        }).when(notifications).dispatch(any(), any());
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            MeasurementIngestionService service =
+                    new MeasurementIngestionService(transaction, notifications, telemetryPort, pool);
+
+            UUID objectId = UUID.randomUUID();
+            ObjectParameter param = new NumericParameter(UUID.randomUUID(), objectId, "temp", "{}", java.math.BigDecimal.ONE, Instant.now(), Instant.now());
+            Alert alert = Alert.raise(objectId, UUID.randomUUID(), param, null, null, UserRole.DEVELOPER,
+                    new RuleViolation(RuleType.SIMPLE_THRESHOLD, Severity.CRITICAL, "25", "above"));
+            IngestionResult result = new IngestionResult(
+                    objectId, List.of("temp"), List.of(), 1, Instant.now()
+            );
+            when(transaction.ingest(any(), any(), any()))
+                    .thenReturn(new IngestOutcome(result, List.of(alert), ResolvedRecipient.none(UUID.randomUUID())));
+
+            IngestionResult out = service.ingest(objectId, Map.of("temp", 25), null);
+
+            // ingest() est revenu alors que la livraison est encore bloquée.
+            assertThat(out.alertsRaised()).isEqualTo(1);
+            assertThat(dispatched.getCount()).isEqualTo(1);
+
+            release.countDown();
+            assertThat(dispatched.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
     }
 }

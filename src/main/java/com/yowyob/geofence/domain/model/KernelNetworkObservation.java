@@ -7,7 +7,7 @@ import java.util.UUID;
  * Represents a network observation to be pushed to the Kernel resource tracker.
  * Maps to the Kernel {@code POST /api/resources/{resourceId}/network-observations} body.
  *
- * @param resourceId  the Kernel resource identifier linked to the Geofence object/device
+ * @param resourceId  the Kernel resource identifier linked to the Yowfencer object/device
  * @param signalType  type of network signal (e.g., "WIFI", "4G", "LORAWAN", "ZIGBEE")
  * @param signalStrengthDbm  signal strength in dBm (optional)
  * @param isConnected whether the device is online

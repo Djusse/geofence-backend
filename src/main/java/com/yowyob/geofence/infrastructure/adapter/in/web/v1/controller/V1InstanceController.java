@@ -2,7 +2,6 @@ package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
 import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.domain.port.in.InstantiateTemplateUseCase;
-import com.yowyob.geofence.domain.port.in.InstantiationResult;
 import com.yowyob.geofence.domain.port.in.ParameterInstantiationInput;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ParametreInstanciationV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponseInstanciationV1;
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -86,23 +86,23 @@ public class V1InstanceController {
             }
         }
 
-        InstantiationResult result = instantiate_template_use_case.instantiate(
-                authentication.platform_id(),
-                templateId,
-                requete.nom(),
-                requete.identifiantUtilisateur(),
-                paramInputs
-        );
-
-        ReponseInstanciationV1 response = new ReponseInstanciationV1(
-                result.objectId(),
-                new ReponseInstanciationV1.DispositifV1(
-                        result.deviceApiKey(),
-                        result.ingestionUrl()
-                ),
-                result.configurationMobile()
-        );
-
-        return Mono.just(ResponseEntity.status(HttpStatus.CREATED).body(response));
+        UUID platformId = authentication.platform_id();
+        // Appel bloquant (JPA + transaction unique) : hors du thread réactif.
+        return Mono.fromCallable(() -> instantiate_template_use_case.instantiate(
+                        platformId,
+                        templateId,
+                        requete.nom(),
+                        requete.identifiantUtilisateur(),
+                        paramInputs
+                ))
+                .subscribeOn(Schedulers.boundedElastic())
+                .map(result -> ResponseEntity.status(HttpStatus.CREATED).body(new ReponseInstanciationV1(
+                        result.objectId(),
+                        new ReponseInstanciationV1.DispositifV1(
+                                result.deviceApiKey(),
+                                result.ingestionUrl()
+                        ),
+                        result.configurationMobile()
+                )));
     }
 }

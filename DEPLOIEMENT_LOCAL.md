@@ -1,6 +1,6 @@
-# Déploiement local — Geofence API
+# Déploiement local — Yowfencer API
 
-Ce document décrit comment lancer l'application Geofence en local, de la façon la
+Ce document décrit comment lancer l'application Yowfencer en local, de la façon la
 plus simple (tout en conteneurs) jusqu'à l'exécution manuelle pour le développement.
 
 ---
@@ -142,7 +142,7 @@ comportement attendu depuis le durcissement des secrets.
 ### Valeurs par défaut
 
 Les valeurs de connexion ont un défaut adapté au local ; surchargez-les au besoin.
-Les **secrets** (JWT, magic-link, email) n'ont volontairement aucune valeur par
+Les **secrets** (JWT, email) n'ont volontairement aucune valeur par
 défaut.
 
 | Variable | Défaut | Description |

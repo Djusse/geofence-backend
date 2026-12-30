@@ -18,6 +18,8 @@ public record ParametreGeospatialCompletV1(
         String nom,
         String type,                          // Always "GEOSPATIAL"
         ConfigurationGeospatialV1 configuration,
+        String unite,
+        String capteurMobileId,
         String description,
         boolean estActif,
         String derniereValeur,

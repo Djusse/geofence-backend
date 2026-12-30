@@ -29,6 +29,8 @@ geofence:
   admin:
     link:
       secret: test-admin-link-secret-for-tests-only-32ch
+  device-manager:
+    polling-enabled: false
   super-admin:
     max-active: 1
   images:

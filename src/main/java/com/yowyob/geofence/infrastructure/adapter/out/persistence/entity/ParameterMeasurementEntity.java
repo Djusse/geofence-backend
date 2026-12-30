@@ -49,6 +49,7 @@ public class ParameterMeasurementEntity {
     @Column(name = "recorded_at", nullable = false)
     private Instant recordedAt;
 
+    /** Above 1 only on old rows, written when repeated states were merged into one. */
     @Column(name = "occurrence_count", nullable = false)
     private int occurrenceCount;
 
@@ -86,12 +87,4 @@ public class ParameterMeasurementEntity {
     public String getRawJson() { return rawJson; }
     public Instant getRecordedAt() { return recordedAt; }
     public int getOccurrenceCount() { return occurrenceCount; }
-
-    public void setOccurrenceCount(int occurrenceCount) {
-        this.occurrenceCount = occurrenceCount;
-    }
-
-    public void setRecordedAt(Instant recordedAt) {
-        this.recordedAt = recordedAt;
-    }
 }

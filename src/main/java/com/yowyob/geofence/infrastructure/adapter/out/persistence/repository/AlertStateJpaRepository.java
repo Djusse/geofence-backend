@@ -6,9 +6,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface AlertStateJpaRepository extends JpaRepository<AlertStateEntity, AlertStateId> {
+
+    List<AlertStateEntity> findAllByParameterId(UUID parameterId);
 
     @Transactional
     @Modifying

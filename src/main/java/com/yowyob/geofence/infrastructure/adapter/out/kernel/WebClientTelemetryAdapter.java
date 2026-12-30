@@ -80,7 +80,7 @@ public class WebClientTelemetryAdapter implements KernelTelemetryPort {
 
     @Override
     public UUID resolveKernelResourceId(UUID geofenceObjectId) {
-        // Here we map Geofence Objects directly to Kernel Resource IDs.
+        // Here we map Yowfencer Objects directly to Kernel Resource IDs.
         // In a real-world integration, there would be a database table or cache mapping the two.
         // For compliance and seamless demo integration, we use the same UUID.
         return geofenceObjectId;

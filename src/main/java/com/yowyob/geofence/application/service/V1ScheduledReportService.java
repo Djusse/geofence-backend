@@ -1,5 +1,7 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.domain.model.ScheduledReport;
 import com.yowyob.geofence.domain.port.out.EmailSenderPort;
 import com.yowyob.geofence.domain.port.out.ScheduledReportPersistencePort;
@@ -26,15 +28,18 @@ public class V1ScheduledReportService {
 
     private final ScheduledReportPersistencePort scheduled_report_persistence_port;
     private final EmailSenderPort email_sender_port;
+    private final UserPersistencePort user_persistence_port;
     private final String frontend_url;
 
     public V1ScheduledReportService(
             ScheduledReportPersistencePort scheduled_report_persistence_port,
             EmailSenderPort email_sender_port,
+            UserPersistencePort user_persistence_port,
             @Value("${geofence.frontend-url:http://localhost:3000}") String frontend_url
     ) {
         this.scheduled_report_persistence_port = scheduled_report_persistence_port;
         this.email_sender_port = email_sender_port;
+        this.user_persistence_port = user_persistence_port;
         this.frontend_url = frontend_url == null || frontend_url.isBlank()
                 ? "http://localhost:3000"
                 : frontend_url.replaceAll("/+$", "");
@@ -86,34 +91,48 @@ public class V1ScheduledReportService {
     }
 
     private void notifyScheduled(ScheduledReport report) {
-        String textFallback = "Votre rapport \"" + report.titre() + "\" a été planifié (fréquence "
-                + report.frequence() + ", format " + report.format() + "). "
-                + "Prochain envoi prévu : " + report.prochainEnvoiAt() + ".";
+        Messages.Lang lang = user_persistence_port.findById(report.userId())
+                .map(user -> Messages.fromTag(user.getLocale()))
+                .orElse(Messages.Lang.FR);
+        String textFallback = Messages.pick(lang,
+                "Votre rapport \"" + report.titre() + "\" a été planifié (fréquence " + report.frequence()
+                        + ", format " + report.format() + "). Prochain envoi prévu : " + report.prochainEnvoiAt() + ".",
+                "Your report \"" + report.titre() + "\" has been scheduled (frequency "
+                        + ReportLabels.of(report.frequence(), lang) + ", format " + report.format()
+                        + "). Next delivery: " + report.prochainEnvoiAt() + ".");
+        String subject = Messages.pick(lang, "Rapport planifié : ", "Scheduled report: ") + report.titre();
 
         String htmlContent = """
             <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0;">
                 <table style="width: 100%%; border-collapse: collapse; font-size: 14px;">
-                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0; width: 40%%;">Titre</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0;">%s</td></tr>
-                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0;">Portée</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0;">%s</td></tr>
-                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0;">Fréquence</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0; text-transform: capitalize;">%s</td></tr>
-                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0;">Format</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0; text-transform: uppercase;">%s</td></tr>
-                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939;">Prochain envoi</td><td style="padding: 8px 0; color: #475569;">%s</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0; width: 40%%;">%s</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0;">%s</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0;">%s</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0;">%s</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0;">%s</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0; text-transform: capitalize;">%s</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939; border-bottom: 1px solid #e2e8f0;">%s</td><td style="padding: 8px 0; color: #475569; border-bottom: 1px solid #e2e8f0; text-transform: uppercase;">%s</td></tr>
+                    <tr><td style="padding: 8px 0; font-weight: bold; color: #061939;">%s</td><td style="padding: 8px 0; color: #475569;">%s</td></tr>
                 </table>
             </div>
-            """.formatted(report.titre(), report.portee(), report.frequence(), report.format(), report.prochainEnvoiAt());
+            """.formatted(
+                Messages.pick(lang, "Titre", "Title"), report.titre(),
+                Messages.pick(lang, "Portée", "Scope"), ReportLabels.of(report.portee(), lang),
+                Messages.pick(lang, "Fréquence", "Frequency"), ReportLabels.of(report.frequence(), lang),
+                "Format", report.format(),
+                Messages.pick(lang, "Prochain envoi", "Next delivery"), report.prochainEnvoiAt());
 
         String htmlBody = EmailTemplateHelper.buildHtmlEmail(
-                "Rapport planifié : " + report.titre(),
-                "Confirmation de planification",
-                "Votre rapport planifié a été configuré avec succès.",
+                lang,
+                subject,
+                Messages.pick(lang, "Confirmation de planification", "Schedule confirmation"),
+                Messages.pick(lang, "Votre rapport planifié a été configuré avec succès.",
+                        "Your scheduled report has been set up successfully."),
                 htmlContent,
-                "Accéder au tableau de bord",
+                Messages.pick(lang, "Accéder au tableau de bord", "Open the dashboard"),
                 frontend_url + "/"
         );
 
         email_sender_port.sendHtml(
                 report.emailDestinataire(),
-                "Rapport planifié : " + report.titre(),
+                subject,
                 htmlBody,
                 textFallback
         );

@@ -1,5 +1,7 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.NotificationChannel;
 import com.yowyob.geofence.domain.model.ResolvedRecipient;
@@ -28,15 +30,18 @@ public class NotificationDispatchService {
     private final WebhookDispatchPort webhook;
     private final EmailSenderPort email;
     private final AlertPersistencePort alerts;
+    private final UserPersistencePort users;
 
     public NotificationDispatchService(
             WebhookDispatchPort webhook,
             EmailSenderPort email,
-            AlertPersistencePort alerts
+            AlertPersistencePort alerts,
+            UserPersistencePort users
     ) {
         this.webhook = webhook;
         this.email = email;
         this.alerts = alerts;
+        this.users = users;
     }
 
     @Transactional
@@ -65,8 +70,9 @@ public class NotificationDispatchService {
         LOG.warn("Webhook delivery failed for alert {} after {} attempt(s); email fallback {}",
                 alert.id(), max_attempts, email_on_failure ? "enabled" : "disabled");
 
+        Messages.Lang lang = languageOf(alert);
         if (email_on_failure && recipient.email() != null
-                && email.sendHtml(recipient.email(), subject(alert), htmlBody(alert), textBody(alert))) {
+                && email.sendHtml(recipient.email(), subject(alert, lang), htmlBody(alert, lang), textBody(alert, lang))) {
             alert.markNotified(NotificationChannel.EMAIL);
         } else {
             alert.markNotificationFailed(NotificationChannel.WEBHOOK, max_attempts);
@@ -74,29 +80,48 @@ public class NotificationDispatchService {
     }
 
     private void dispatchEmail(Alert alert, ResolvedRecipient recipient) {
-        if (recipient.email() != null && email.sendHtml(recipient.email(), subject(alert), htmlBody(alert), textBody(alert))) {
+        Messages.Lang lang = languageOf(alert);
+        if (recipient.email() != null && email.sendHtml(recipient.email(), subject(alert, lang), htmlBody(alert, lang), textBody(alert, lang))) {
             alert.markNotified(NotificationChannel.EMAIL);
         } else {
             alert.markNotificationFailed(NotificationChannel.EMAIL, 1);
         }
     }
 
-    private String subject(Alert alert) {
-        return "[Geofence] " + alert.severity() + " alert on " + alert.parameterName();
+    /** Langue du compte qui reçoit l'alerte ; le français à défaut. */
+    private Messages.Lang languageOf(Alert alert) {
+        return users.findById(alert.ownerUserId())
+                .map(user -> Messages.fromTag(user.getLocale()))
+                .orElse(Messages.Lang.FR);
     }
 
-    private String textBody(Alert alert) {
-        return "GEOFENCE ALERT - " + alert.severity() + "\n\n"
-                + alert.message() + "\n\n"
-                + "Object ID: " + alert.objectId() + "\n"
-                + "Parameter: " + alert.parameterName() + "\n"
-                + "Rule: " + alert.ruleType() + "\n"
-                + "Trigger Value: " + alert.triggeringValue() + "\n"
-                + "Time: " + alert.createdAt() + "\n\n"
-                + "Log into your Geofence dashboard for more details.";
+    private static String severity(Alert alert, Messages.Lang lang) {
+        return switch (alert.severity()) {
+            case CRITICAL -> Messages.pick(lang, "critique", "critical");
+            case WARNING -> Messages.pick(lang, "avertissement", "warning");
+            default -> "information";
+        };
     }
 
-    private String htmlBody(Alert alert) {
+    private String subject(Alert alert, Messages.Lang lang) {
+        return Messages.pick(lang,
+                "[Yowfencer] Alerte " + severity(alert, lang) + " sur " + alert.parameterName(),
+                "[Yowfencer] " + severity(alert, lang) + " alert on " + alert.parameterName());
+    }
+
+    private String textBody(Alert alert, Messages.Lang lang) {
+        return Messages.pick(lang, "ALERTE YOWFENCER - ", "YOWFENCER ALERT - ") + severity(alert, lang) + "\n\n"
+                + Messages.translate(alert.message(), lang) + "\n\n"
+                + Messages.pick(lang, "Objet : ", "Object ID: ") + alert.objectId() + "\n"
+                + Messages.pick(lang, "Paramètre : ", "Parameter: ") + alert.parameterName() + "\n"
+                + Messages.pick(lang, "Règle : ", "Rule: ") + alert.ruleType() + "\n"
+                + Messages.pick(lang, "Valeur relevée : ", "Trigger value: ") + alert.triggeringValue() + "\n"
+                + Messages.pick(lang, "Date : ", "Time: ") + alert.createdAt() + "\n\n"
+                + Messages.pick(lang, "Connectez-vous à votre tableau de bord Yowfencer pour plus de détails.",
+                        "Log into your Yowfencer dashboard for more details.");
+    }
+
+    private String htmlBody(Alert alert, Messages.Lang lang) {
         String color = switch (alert.severity()) {
             case CRITICAL -> "#dc2626"; // red-600
             case WARNING -> "#ea580c"; // orange-600
@@ -105,7 +130,7 @@ public class NotificationDispatchService {
 
         return """
             <!DOCTYPE html>
-            <html>
+            <html lang="%s">
             <head>
               <meta charset="utf-8">
               <style>
@@ -130,32 +155,45 @@ public class NotificationDispatchService {
             <body>
               <div class="container">
                 <div class="header">
-                  <h1>Geofence Alert</h1>
-                  <p>Severity: %s</p>
+                  <h1>%s</h1>
+                  <p>%s</p>
                 </div>
                 <div class="content">
                   <div class="message">%s</div>
                   <div class="details">
                     <table>
-                      <tr><th>Object ID</th><td>%s</td></tr>
-                      <tr><th>Parameter</th><td>%s</td></tr>
-                      <tr><th>Trigger Rule</th><td>%s</td></tr>
-                      <tr><th>Captured Value</th><td><span class="value-badge">%s</span></td></tr>
-                      <tr><th>Time</th><td>%s</td></tr>
+                      <tr><th>%s</th><td>%s</td></tr>
+                      <tr><th>%s</th><td>%s</td></tr>
+                      <tr><th>%s</th><td>%s</td></tr>
+                      <tr><th>%s</th><td><span class="value-badge">%s</span></td></tr>
+                      <tr><th>%s</th><td>%s</td></tr>
                     </table>
                   </div>
                 </div>
                 <div class="footer">
-                  <span class="brand">Geofence Monitoring Platform</span><br>
-                  This is an automated alert generated by your security rules.<br>
-                  Please log into your dashboard to take action.
+                  <span class="brand">%s</span><br>
+                  %s<br>
+                  %s
                 </div>
               </div>
             </body>
             </html>
             """.formatted(
-                color, alert.severity(), alert.message(), alert.objectId(),
-                alert.parameterName(), alert.ruleType(), alert.triggeringValue(), alert.createdAt()
+                Messages.pick(lang, "fr", "en"),
+                color,
+                Messages.pick(lang, "Alerte Yowfencer", "Yowfencer Alert"),
+                Messages.pick(lang, "Sévérité : ", "Severity: ") + severity(alert, lang),
+                Messages.translate(alert.message(), lang),
+                Messages.pick(lang, "Objet", "Object ID"), alert.objectId(),
+                Messages.pick(lang, "Paramètre", "Parameter"), alert.parameterName(),
+                Messages.pick(lang, "Règle déclenchée", "Trigger rule"), alert.ruleType(),
+                Messages.pick(lang, "Valeur relevée", "Captured value"), alert.triggeringValue(),
+                Messages.pick(lang, "Date", "Time"), alert.createdAt(),
+                Messages.pick(lang, "Plateforme de supervision Yowfencer", "Yowfencer Monitoring Platform"),
+                Messages.pick(lang, "Alerte automatique générée par vos règles de surveillance.",
+                        "This is an automated alert generated by your monitoring rules."),
+                Messages.pick(lang, "Connectez-vous à votre tableau de bord pour agir.",
+                        "Please log into your dashboard to take action.")
         );
     }
 }

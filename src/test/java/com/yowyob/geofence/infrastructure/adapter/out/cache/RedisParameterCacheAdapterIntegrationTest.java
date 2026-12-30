@@ -5,15 +5,11 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.yowyob.geofence.config.CacheProperties;
 import com.yowyob.geofence.domain.model.NumericParameter;
-import com.yowyob.geofence.domain.model.ParameterMeasurement;
 import com.yowyob.geofence.domain.model.ParameterType;
 import com.yowyob.geofence.domain.model.StringParameter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.locationtech.jts.geom.Coordinate;
-import org.locationtech.jts.geom.GeometryFactory;
-import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.containers.GenericContainer;
@@ -22,7 +18,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -87,61 +82,5 @@ class RedisParameterCacheAdapterIntegrationTest {
 
         adapter.evictObjectParameters(objectId);
         assertThat(adapter.getObjectParameters(objectId)).isEmpty();
-    }
-
-    @Test
-    void roundTripsNumericAndGeospatialMeasurements() {
-        UUID parameterId = UUID.randomUUID();
-        Instant recordedAt = Instant.parse("2026-06-04T12:00:00Z");
-
-        ParameterMeasurement numeric = ParameterMeasurement.numeric(
-                parameterId, new BigDecimal("25.5"), "{\"temp\":25.5}", recordedAt
-        );
-        adapter.putLastStoredMeasurement(numeric);
-
-        assertThat(adapter.getLastStoredMeasurement(parameterId))
-                .isPresent()
-                .get()
-                .satisfies(m -> {
-                    assertThat(m.numericValue()).isEqualByComparingTo("25.5");
-                    assertThat(m.parameterType()).isEqualTo(ParameterType.NUMERIC);
-                });
-
-        var geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
-        var point = geometryFactory.createPoint(new Coordinate(2.35, 48.85));
-        ParameterMeasurement geo = ParameterMeasurement.geospatial(
-                parameterId, point, null, recordedAt.plusSeconds(60)
-        );
-        adapter.putLastStoredMeasurement(geo);
-
-        assertThat(adapter.getLastStoredMeasurement(parameterId))
-                .isPresent()
-                .get()
-                .satisfies(m -> {
-                    assertThat(m.geoPoint().getX()).isEqualTo(2.35);
-                    assertThat(m.geoPoint().getY()).isEqualTo(48.85);
-                });
-
-        adapter.evictLastStoredMeasurement(parameterId);
-        assertThat(adapter.getLastStoredMeasurement(parameterId)).isEmpty();
-    }
-
-    @Test
-    void storesStringMeasurementWithOccurrenceCount() {
-        UUID parameterId = UUID.randomUUID();
-        ParameterMeasurement measurement = new ParameterMeasurement(
-                UUID.randomUUID(), parameterId, ParameterType.STRING,
-                null, "ON", null, null, Instant.now(), 3
-        );
-
-        adapter.putLastStoredMeasurement(measurement);
-
-        assertThat(adapter.getLastStoredMeasurement(parameterId))
-                .isPresent()
-                .get()
-                .satisfies(m -> {
-                    assertThat(m.stringValue()).isEqualTo("ON");
-                    assertThat(m.occurrenceCount()).isEqualTo(3);
-                });
     }
 }

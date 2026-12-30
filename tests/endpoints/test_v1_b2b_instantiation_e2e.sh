@@ -134,7 +134,7 @@ do_post_mesure() {
 
 echo ""
 echo -e "${WHITE}╔══════════════════════════════════════════════════════════════╗${NC}"
-echo -e "${WHITE}║     Geofence — E2E Tests B2B Instanciation Plateforme        ║${NC}"
+echo -e "${WHITE}║     Yowfencer — E2E Tests B2B Instanciation Plateforme        ║${NC}"
 echo -e "${WHITE}╚══════════════════════════════════════════════════════════════╝${NC}"
 echo -e "${DIM}URL : ${BASE_URL}${NC}"
 

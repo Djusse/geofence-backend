@@ -34,7 +34,7 @@ class V1SystemSettingsServiceTest {
         var result = v1_system_settings_service.toV1();
 
         assertThat(result.seuilAlertesParJourGlobal()).isEqualTo(10000);
-        assertThat(result.emailAlerteSysteme()).isEqualTo("ops@geofence.io");
+        assertThat(result.emailAlerteSysteme()).isEqualTo("admin@yowfencer.com");
         verify(system_settings_persistence_port).save(any(SystemSettings.class));
     }
 

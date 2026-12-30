@@ -18,9 +18,9 @@ public interface KernelFileStoragePort {
 
     /**
      * Uploads a raw binary file to the Kernel and returns a {@link StoredFile}
-     * descriptor that can be persisted locally by Geofence.
+     * descriptor that can be persisted locally by Yowfencer.
      *
-     * @param objectId    the Geofence object that owns this file (used for path prefixing)
+     * @param objectId    the Yowfencer object that owns this file (used for path prefixing)
      * @param imageId     the local identifier that will become the Kernel {@code fileName}
      * @param contentType MIME type of the payload (e.g., {@code image/png})
      * @param content     the raw byte array of the file

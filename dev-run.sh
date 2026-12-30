@@ -3,7 +3,7 @@
 # Démarre le backend Spring Boot en local avec hot reload (DevTools).
 # PostgreSQL et Redis tournent dans Docker, l'API sur l'hôte.
 #
-# Les secrets (mot de passe SMTP, JWT, magic-link) sont lus depuis le fichier
+# Les secrets (mot de passe SMTP, JWT) sont lus depuis le fichier
 # `.env` local, qui n'est JAMAIS commité (voir .gitignore).
 #
 #   cp .env.example .env      # puis renseigner GEOFENCE_MAIL_PASSWORD
@@ -50,14 +50,13 @@ fi
 
 # ── Secrets obligatoires : échec explicite plutôt qu'un démarrage silencieux ─
 MISSING=()
-for key in GEOFENCE_JWT_SECRET GEOFENCE_ADMIN_LINK_SECRET; do
+for key in GEOFENCE_JWT_SECRET; do
     [[ -n "${!key:-}" ]] || MISSING+=("$key")
 done
 if (( ${#MISSING[@]} > 0 )); then
     echo "❌ Variables obligatoires absentes de .env : ${MISSING[*]}"
     echo "   Générer par exemple :"
     echo "     GEOFENCE_JWT_SECRET=\$(openssl rand -base64 48)"
-    echo "     GEOFENCE_ADMIN_LINK_SECRET=\$(openssl rand -hex 32)"
     exit 1
 fi
 

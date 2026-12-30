@@ -1,6 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
-import com.yowyob.geofence.application.service.V1AdminMagicLinkService;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
+import com.yowyob.geofence.application.service.V1SystemSettingsService;
 import com.yowyob.geofence.application.service.V1JwtRevocationService;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.domain.model.KernelActor;
@@ -58,7 +59,7 @@ public class V1AuthController {
     private final V1PlatformContextService v1_platform_context_service;
     private final UserPersistencePort user_persistence_port;
     private final JwtTokenProvider jwt_token_provider;
-    private final V1AdminMagicLinkService v1_admin_magic_link_service;
+    private final V1SystemSettingsService v1_system_settings_service;
     private final KernelClientPort kernel_client_port;
 
     public V1AuthController(
@@ -71,7 +72,7 @@ public class V1AuthController {
             V1PlatformContextService v1_platform_context_service,
             UserPersistencePort user_persistence_port,
             JwtTokenProvider jwt_token_provider,
-            V1AdminMagicLinkService v1_admin_magic_link_service,
+            V1SystemSettingsService v1_system_settings_service,
             KernelClientPort kernel_client_port
     ) {
         this.login_use_case = login_use_case;
@@ -83,18 +84,28 @@ public class V1AuthController {
         this.v1_platform_context_service = v1_platform_context_service;
         this.user_persistence_port = user_persistence_port;
         this.jwt_token_provider = jwt_token_provider;
-        this.v1_admin_magic_link_service = v1_admin_magic_link_service;
+        this.v1_system_settings_service = v1_system_settings_service;
         this.kernel_client_port = kernel_client_port;
     }
 
     @PostMapping("/login")
-    public Mono<ResponseEntity<ReponseAuthentificationV1>> login(@Valid @RequestBody RequeteConnexionV1 request) {
+    public Mono<ResponseEntity<ReponseAuthentificationV1>> login(
+            @Valid @RequestBody RequeteConnexionV1 request,
+            ServerWebExchange exchange
+    ) {
         UserAccount user = login_use_case.login(request.email(), request.motDePasse());
+        if (user.role() != UserRole.SUPER_ADMIN) {
+            v1_system_settings_service.requireNotInMaintenance(V1AuthenticationWebFilter.prefersEnglish(exchange));
+        }
         return Mono.just(ResponseEntity.ok(buildAuthResponse(user)));
     }
 
     @PostMapping("/register")
-    public Mono<ResponseEntity<ReponseInscriptionV1>> register(@Valid @RequestBody RequeteInscriptionV1 request) {
+    public Mono<ResponseEntity<ReponseInscriptionV1>> register(
+            @Valid @RequestBody RequeteInscriptionV1 request,
+            ServerWebExchange exchange
+    ) {
+        v1_system_settings_service.requireNotInMaintenance(V1AuthenticationWebFilter.prefersEnglish(exchange));
         if (!Boolean.TRUE.equals(request.acceptationCGU())) {
             throw new IllegalArgumentException("Les CGU doivent être acceptées.");
         }
@@ -122,6 +133,11 @@ public class V1AuthController {
                 request.motDePasse(),
                 role
         );
+        // La langue du navigateur devient celle du compte, pour les e-mails qui suivent.
+        if (V1AuthenticationWebFilter.prefersEnglish(exchange)) {
+            user.setLocale("en");
+            user_persistence_port.save(user);
+        }
 
         if (role == UserRole.INDIVIDUAL) {
             ensure_personal_platform_use_case.ensurePersonalPlatform(user.id());
@@ -134,31 +150,34 @@ public class V1AuthController {
         manage_auth_tokens_use_case.issueEmailVerification(user.id());
 
         ReponseInscriptionV1 response = new ReponseInscriptionV1(
-                "Un email de vérification a été envoyé.",
+                RequestLanguage.translate(exchange, "Un email de vérification a été envoyé."),
                 false
         );
         return Mono.just(ResponseEntity.status(HttpStatus.CREATED).body(response));
     }
 
     @PostMapping("/verify-email")
-    public Mono<ResponseEntity<Map<String, Object>>> verifyEmail(@RequestBody Map<String, String> body) {
+    public Mono<ResponseEntity<Map<String, Object>>> verifyEmail(@RequestBody Map<String, String> body,
+            ServerWebExchange exchange) {
         manage_auth_tokens_use_case.verifyEmail(body.get("token"));
         return Mono.just(ResponseEntity.ok(Map.of(
-                "message", "Email vérifié avec succès.",
+                "message", RequestLanguage.translate(exchange, "Email vérifié avec succès."),
                 "emailVerifie", true
         )));
     }
 
     @PostMapping("/resend-verification")
-    public Mono<ResponseEntity<Map<String, String>>> resendVerification(@RequestBody Map<String, String> body) {
+    public Mono<ResponseEntity<Map<String, String>>> resendVerification(@RequestBody Map<String, String> body,
+            ServerWebExchange exchange) {
         manage_auth_tokens_use_case.resendEmailVerification(body.get("email"));
-        return Mono.just(ResponseEntity.ok(Map.of("message", "Si le compte existe, un email a été envoyé.")));
+        return Mono.just(ResponseEntity.ok(Map.of("message", RequestLanguage.translate(exchange, "Si le compte existe, un email a été envoyé."))));
     }
 
     @PostMapping("/mot-de-passe-oublie")
-    public Mono<ResponseEntity<Map<String, String>>> forgotPassword(@RequestBody Map<String, String> body) {
+    public Mono<ResponseEntity<Map<String, String>>> forgotPassword(@RequestBody Map<String, String> body,
+            ServerWebExchange exchange) {
         manage_auth_tokens_use_case.requestPasswordReset(body.get("email"));
-        return Mono.just(ResponseEntity.ok(Map.of("message", "Si le compte existe, un email a été envoyé.")));
+        return Mono.just(ResponseEntity.ok(Map.of("message", RequestLanguage.translate(exchange, "Si le compte existe, un email a été envoyé."))));
     }
 
     @PostMapping("/reinitialiser-mot-de-passe")
@@ -193,24 +212,6 @@ public class V1AuthController {
         return Mono.just(ResponseEntity.noContent().build());
     }
 
-    /**
-     * Validates a SuperAdmin magic-link token and returns a JWT session.
-     * This endpoint is public — no prior authentication is required.
-     */
-    @PostMapping("/admin-access")
-    public Mono<ResponseEntity<ReponseAuthentificationV1>> adminAccess(
-            @RequestBody Map<String, String> body,
-            ServerWebExchange exchange
-    ) {
-        String token = body.get("token");
-        String ip = exchange.getRequest().getRemoteAddress() != null
-                ? exchange.getRequest().getRemoteAddress().getAddress().getHostAddress()
-                : null;
-        String user_agent = exchange.getRequest().getHeaders().getFirst("User-Agent");
-        ReponseAuthentificationV1 response = v1_admin_magic_link_service.validate(token, ip, user_agent);
-        return Mono.just(ResponseEntity.ok(response));
-    }
-
     @PostMapping("/refresh")
     public Mono<ResponseEntity<ReponseAuthentificationV1>> refresh(ServerWebExchange exchange) {
         String authorization = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
@@ -237,10 +238,17 @@ public class V1AuthController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                     "Jeton invalide : sujet absent.", exception);
         }
+        if (v1_jwt_revocation_service.isRevoked(
+                user_id, jwt_token_provider.extractTokenId(claims), claims.getIssuedAt().toInstant())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session fermée : reconnectez-vous.");
+        }
         UserRole role = jwt_token_provider.extractDomainRole(claims);
         UUID platform_id = jwt_token_provider.extractPlatformId(claims);
         UserAccount user = user_persistence_port.findById(user_id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur introuvable."));
+        if (!user.isActive() || user.isSuspended()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Compte suspendu ou inactif.");
+        }
         UUID resolved_platform_id = v1_platform_context_service.resolvePlatformId(user_id, role, platform_id);
         return Mono.just(ResponseEntity.ok(buildAuthResponse(user, resolved_platform_id)));
     }

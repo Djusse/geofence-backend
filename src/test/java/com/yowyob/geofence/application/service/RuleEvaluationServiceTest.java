@@ -14,18 +14,18 @@ import com.yowyob.geofence.domain.model.RuleType;
 import com.yowyob.geofence.domain.model.RuleViolation;
 import com.yowyob.geofence.domain.model.Severity;
 import com.yowyob.geofence.domain.port.out.AlertStatePersistencePort;
+import com.yowyob.geofence.domain.port.out.AlertStatePersistencePort.RuleKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -33,6 +33,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class RuleEvaluationServiceTest {
+
+    private static final RuleKey THRESHOLD = new RuleKey(RuleType.SIMPLE_THRESHOLD, RuleEvaluation.SINGLE_RULE);
 
     private AlertStatePersistencePort states;
     private AlertService alertService;
@@ -69,19 +71,19 @@ class RuleEvaluationServiceTest {
     @Test
     void raisesAlertOnFirstViolation() {
         when(evaluator.evaluate(param, measurement)).thenReturn(List.of(RuleEvaluation.violated(violation)));
-        when(states.find(param.id(), RuleType.SIMPLE_THRESHOLD)).thenReturn(Optional.of(AlertEvaluationState.OK));
+        when(states.findAll(param.id())).thenReturn(Map.of(THRESHOLD, AlertEvaluationState.OK));
 
         List<Alert> raised = service.evaluate(object, param, measurement, recipient);
 
         assertThat(raised).hasSize(1);
         verify(alertService, times(1)).raise(any(), any(), any(), any());
-        verify(states).save(param.id(), RuleType.SIMPLE_THRESHOLD, AlertEvaluationState.VIOLATED);
+        verify(states).save(param.id(), THRESHOLD, AlertEvaluationState.VIOLATED);
     }
 
     @Test
     void suppressesRepeatedViolationWhileAlreadyViolated() {
         when(evaluator.evaluate(param, measurement)).thenReturn(List.of(RuleEvaluation.violated(violation)));
-        when(states.find(param.id(), RuleType.SIMPLE_THRESHOLD)).thenReturn(Optional.of(AlertEvaluationState.VIOLATED));
+        when(states.findAll(param.id())).thenReturn(Map.of(THRESHOLD, AlertEvaluationState.VIOLATED));
 
         List<Alert> raised = service.evaluate(object, param, measurement, recipient);
 
@@ -92,11 +94,11 @@ class RuleEvaluationServiceTest {
     @Test
     void resetsStateWhenBackToNormal() {
         when(evaluator.evaluate(param, measurement)).thenReturn(List.of(RuleEvaluation.ok(RuleType.SIMPLE_THRESHOLD)));
-        when(states.find(param.id(), RuleType.SIMPLE_THRESHOLD)).thenReturn(Optional.of(AlertEvaluationState.VIOLATED));
+        when(states.findAll(param.id())).thenReturn(Map.of(THRESHOLD, AlertEvaluationState.VIOLATED));
 
         service.evaluate(object, param, measurement, recipient);
 
-        verify(states).save(param.id(), RuleType.SIMPLE_THRESHOLD, AlertEvaluationState.OK);
+        verify(states).save(param.id(), THRESHOLD, AlertEvaluationState.OK);
         verify(alertService, never()).raise(any(), any(), any(), any());
     }
 
@@ -111,7 +113,7 @@ class RuleEvaluationServiceTest {
     void debounceDisabledRaisesEveryViolation() {
         RuleEvaluationService noDebounce = new RuleEvaluationService(List.of(evaluator), states, alertService, false);
         when(evaluator.evaluate(param, measurement)).thenReturn(List.of(RuleEvaluation.violated(violation)));
-        when(states.find(eq(param.id()), eq(RuleType.SIMPLE_THRESHOLD))).thenReturn(Optional.of(AlertEvaluationState.VIOLATED));
+        when(states.findAll(param.id())).thenReturn(Map.of(THRESHOLD, AlertEvaluationState.VIOLATED));
 
         assertThat(noDebounce.evaluate(object, param, measurement, recipient)).hasSize(1);
     }

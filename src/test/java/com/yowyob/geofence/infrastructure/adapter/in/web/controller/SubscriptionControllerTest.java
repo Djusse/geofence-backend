@@ -1,6 +1,5 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.controller;
 
-import com.yowyob.geofence.domain.exception.UserNotFoundException;
 import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.IndividualSubscription;
 import com.yowyob.geofence.domain.model.UserAccount;
@@ -108,11 +107,11 @@ class SubscriptionControllerTest {
                 Instant.now(),
                 Instant.now(),
                 50,
-                null
+                3
         );
 
         when(userPersistencePort.findById(userId)).thenReturn(Optional.of(user));
-        when(subscribeUserUseCase.subscribeIndividual(eq(userId), eq("Gold Plan"), eq(BigDecimal.valueOf(9.99)), any(Instant.class), eq(50), eq(null)))
+        when(subscribeUserUseCase.subscribeIndividual(eq(userId), eq("Gold Plan"), eq(BigDecimal.valueOf(9.99)), any(Instant.class), eq(50), eq(3)))
                 .thenReturn(sub);
 
         String requestBody = """
@@ -154,12 +153,12 @@ class SubscriptionControllerTest {
                 Instant.now().plusSeconds(3600),
                 Instant.now(),
                 Instant.now(),
-                5,
-                20
+                20,
+                3
         );
 
         when(userPersistencePort.findById(userId)).thenReturn(Optional.of(user));
-        when(subscribeUserUseCase.subscribeDeveloper(eq(userId), eq("Dev Plan"), eq(BigDecimal.valueOf(19.99)), any(Instant.class), eq(5), eq(20)))
+        when(subscribeUserUseCase.subscribeDeveloper(eq(userId), eq("Dev Plan"), eq(BigDecimal.valueOf(19.99)), any(Instant.class), eq(20), eq(3)))
                 .thenReturn(sub);
 
         String requestBody = """
@@ -167,7 +166,6 @@ class SubscriptionControllerTest {
                     "name": "Dev Plan",
                     "price_per_month": 19.99,
                     "duration_days": 30,
-                    "max_platforms": 5,
                     "max_objects_per_platform": 20
                 }
                 """;
@@ -182,7 +180,6 @@ class SubscriptionControllerTest {
                 .jsonPath("$.type").isEqualTo("DEVELOPER")
                 .jsonPath("$.name").isEqualTo("Dev Plan")
                 .jsonPath("$.price_per_month").isEqualTo(19.99)
-                .jsonPath("$.max_platforms").isEqualTo(5)
                 .jsonPath("$.max_objects_per_platform").isEqualTo(20);
     }
 }

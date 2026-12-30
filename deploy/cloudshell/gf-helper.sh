@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Helper script pour simplifier les opérations courantes Geofence sur AWS
+# Helper script pour simplifier les opérations courantes Yowfencer sur AWS
 #
 # Utilisation :
 #   ./gf-helper.sh status           # État des services
@@ -102,7 +102,7 @@ run_command() {
 cmd_info() {
     local instance_id="$1"
     
-    echo "🔍 Informations sur l'instance Geofence"
+    echo "🔍 Informations sur l'instance Yowfencer"
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     
     aws ec2 describe-instances \
@@ -136,7 +136,7 @@ cmd_info() {
 cmd_status() {
     local instance_id="$1"
     
-    echo "📊 État des services Geofence"
+    echo "📊 État des services Yowfencer"
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     echo ""
     
@@ -148,7 +148,7 @@ cmd_logs() {
     local service="${2:-all}"
     local lines="${3:-100}"
     
-    echo "📋 Logs Geofence - Service: $service"
+    echo "📋 Logs Yowfencer - Service: $service"
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     echo ""
     
@@ -259,7 +259,7 @@ cmd_releases() {
 
 usage() {
     cat <<'USAGE'
-Helper Geofence - Opérations courantes sur AWS
+Helper Yowfencer - Opérations courantes sur AWS
 
 Usage: gf-helper.sh <commande> [options]
 
@@ -296,7 +296,7 @@ USAGE
 COMMAND="${1:-}"
 [[ -z "$COMMAND" ]] && usage
 
-echo "🔍 Détection de l'instance Geofence..."
+echo "🔍 Détection de l'instance Yowfencer..."
 INSTANCE_ID=$(get_instance_id)
 
 if [[ -z "$INSTANCE_ID" || "$INSTANCE_ID" == "None" ]]; then

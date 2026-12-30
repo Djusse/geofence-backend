@@ -22,6 +22,12 @@ public final class SubscriptionPersistenceMapper {
         if (entity == null) {
             return null;
         }
+        Subscription subscription = instantiate(entity);
+        subscription.updateCurrency(entity.getCurrency());
+        return subscription;
+    }
+
+    private static Subscription instantiate(SubscriptionEntity entity) {
         if (entity instanceof IndividualSubscriptionEntity individualEntity) {
             return new IndividualSubscription(
                     individualEntity.getId(),
@@ -68,6 +74,12 @@ public final class SubscriptionPersistenceMapper {
         if (domain == null) {
             return null;
         }
+        SubscriptionEntity entity = instantiate(domain);
+        entity.setCurrency(domain.currency());
+        return entity;
+    }
+
+    private static SubscriptionEntity instantiate(Subscription domain) {
         if (domain instanceof IndividualSubscription individualDomain) {
             return new IndividualSubscriptionEntity(
                     individualDomain.id(),

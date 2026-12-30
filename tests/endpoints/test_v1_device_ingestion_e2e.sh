@@ -126,7 +126,7 @@ do_put() {
 }
 
 echo ""
-echo -e "${WHITE}Geofence — E2E ingestion dispositif /v1/mesures${NC}"
+echo -e "${WHITE}Yowfencer — E2E ingestion dispositif /v1/mesures${NC}"
 echo -e "${DIM}URL : ${BASE_URL}${NC}"
 
 HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/health" 2>/dev/null || echo "000")

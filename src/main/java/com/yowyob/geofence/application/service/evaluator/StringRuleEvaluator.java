@@ -62,8 +62,8 @@ public class StringRuleEvaluator implements RuleEvaluator {
             return List.of(RuleEvaluation.ok(RuleType.POSSIBLE_VALUE));
         }
         if (match.triggersAlert()) {
-            String message = "Value '" + match.value() + "' received for parameter '"
-                    + parameter.name() + "' is configured to trigger an alert";
+            String message = "Objet {objet} : la valeur '" + match.value() + "' reçue pour le paramètre '"
+                    + parameter.name() + "' est configurée pour déclencher une alerte";
             return List.of(RuleEvaluation.violated(
                     new RuleViolation(RuleType.POSSIBLE_VALUE, Severity.CRITICAL, match.value(), message)
             ));

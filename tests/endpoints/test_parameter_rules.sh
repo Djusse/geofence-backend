@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  Tests fonctionnels automatises - Regles de parametres (STRING/NUMERIC/GEO)
-#  Geofence API
+#  Yowfencer API
 #
 #  Usage : bash tests/endpoints/test_parameter_rules.sh [BASE_URL]
 #  Defaut : http://localhost:8080
@@ -121,7 +121,7 @@ print_summary() {
 
 # ===========================================================================
 echo ""
-echo -e "${WHITE}Geofence API - Tests Regles de Parametres${NC}"
+echo -e "${WHITE}Yowfencer API - Tests Regles de Parametres${NC}"
 echo -e "${DIM}URL : ${BASE_URL}${NC}"
 
 HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/health" 2>/dev/null || echo "000")

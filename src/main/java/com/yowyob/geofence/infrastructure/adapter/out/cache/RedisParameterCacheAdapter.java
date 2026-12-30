@@ -4,9 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yowyob.geofence.config.CacheProperties;
 import com.yowyob.geofence.domain.model.ObjectParameter;
-import com.yowyob.geofence.domain.model.ParameterMeasurement;
 import com.yowyob.geofence.domain.port.out.ParameterCachePort;
-import com.yowyob.geofence.infrastructure.adapter.out.cache.dto.CachedMeasurementDto;
 import com.yowyob.geofence.infrastructure.adapter.out.cache.dto.CachedParameterDto;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -17,7 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Redis-backed cache for object parameters and last stored measurements.
+ * Redis-backed cache for object parameters.
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-04
@@ -33,7 +31,6 @@ public class RedisParameterCacheAdapter implements ParameterCachePort {
     private final ObjectMapper objectMapper;
     private final ParameterCacheMapper mapper;
     private final String objectKeyPrefix;
-    private final String measurementKeyPrefix;
 
     public RedisParameterCacheAdapter(
             StringRedisTemplate redis,
@@ -45,9 +42,7 @@ public class RedisParameterCacheAdapter implements ParameterCachePort {
         this.redis = redis;
         this.objectMapper = objectMapper;
         this.mapper = mapper;
-        String prefix = cacheProperties.getKeyPrefix();
-        this.objectKeyPrefix = prefix + ":object:";
-        this.measurementKeyPrefix = prefix + ":param:";
+        this.objectKeyPrefix = cacheProperties.getKeyPrefix() + ":object:";
     }
 
     @Override
@@ -80,44 +75,7 @@ public class RedisParameterCacheAdapter implements ParameterCachePort {
         redis.delete(objectKey(objectId));
     }
 
-    @Override
-    public Optional<ParameterMeasurement> getLastStoredMeasurement(UUID parameterId) {
-        String json = redis.opsForValue().get(measurementKey(parameterId));
-        if (json == null || json.isBlank()) {
-            return Optional.empty();
-        }
-        try {
-            CachedMeasurementDto dto = objectMapper.readValue(json, CachedMeasurementDto.class);
-            return Optional.of(mapper.toDomain(dto));
-        } catch (Exception e) {
-            evictLastStoredMeasurement(parameterId);
-            return Optional.empty();
-        }
-    }
-
-    @Override
-    public void putLastStoredMeasurement(ParameterMeasurement measurement) {
-        try {
-            CachedMeasurementDto dto = mapper.toDto(measurement);
-            redis.opsForValue().set(
-                    measurementKey(measurement.parameterId()),
-                    objectMapper.writeValueAsString(dto)
-            );
-        } catch (Exception ignored) {
-            evictLastStoredMeasurement(measurement.parameterId());
-        }
-    }
-
-    @Override
-    public void evictLastStoredMeasurement(UUID parameterId) {
-        redis.delete(measurementKey(parameterId));
-    }
-
     private String objectKey(UUID objectId) {
         return objectKeyPrefix + objectId + ":parameters";
-    }
-
-    private String measurementKey(UUID parameterId) {
-        return measurementKeyPrefix + parameterId + ":last-measurement";
     }
 }

@@ -1,6 +1,8 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.domain.port.out.ParameterDetailsPersistencePort;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
+import com.yowyob.geofence.application.service.devicemanager.DeviceActivationService;
 import com.yowyob.geofence.domain.model.Device;
 import com.yowyob.geofence.domain.model.DeviceType;
 import com.yowyob.geofence.domain.model.ObjectParameter;
@@ -57,6 +59,8 @@ public class V1ObjetController {
     private final V1PlatformContextService v1_platform_context_service;
     private final PlatformPersistencePort platform_persistence_port;
     private final ParameterMeasurementPersistencePort measurement_persistence_port;
+    private final DeviceActivationService device_activation_service;
+    private final ParameterDetailsPersistencePort parameter_details_port;
 
     public V1ObjetController(
             ManagePlatformObjectUseCase manage_platform_object_use_case,
@@ -65,7 +69,9 @@ public class V1ObjetController {
             ManageObjectImagesUseCase manage_object_images_use_case,
             V1PlatformContextService v1_platform_context_service,
             PlatformPersistencePort platform_persistence_port,
-            ParameterMeasurementPersistencePort measurement_persistence_port
+            ParameterMeasurementPersistencePort measurement_persistence_port,
+            DeviceActivationService device_activation_service,
+            ParameterDetailsPersistencePort parameter_details_port
     ) {
         this.manage_platform_object_use_case = manage_platform_object_use_case;
         this.manage_device_use_case = manage_device_use_case;
@@ -74,6 +80,8 @@ public class V1ObjetController {
         this.v1_platform_context_service = v1_platform_context_service;
         this.platform_persistence_port = platform_persistence_port;
         this.measurement_persistence_port = measurement_persistence_port;
+        this.device_activation_service = device_activation_service;
+        this.parameter_details_port = parameter_details_port;
     }
 
     @GetMapping
@@ -83,17 +91,20 @@ public class V1ObjetController {
             @RequestParam(defaultValue = "10") int limite,
             @RequestParam(required = false) String recherche,
             @RequestParam(required = false) String statut,
+            @RequestParam(required = false) String identifiantUtilisateur,
             @RequestParam(required = false) String triPar,
             @RequestParam(defaultValue = "desc") String ordreTri
     ) {
         return Mono.fromCallable(() -> {
             UUID platform_id = resolvePlatformId(exchange);
             UUID owner_user_id = resolveOwnerUserId(platform_id);
+            Map<UUID, Instant> latest = measurement_persistence_port.findLatestDateByObject(platform_id);
             List<ObjetSurveilleV1> objects = manage_platform_object_use_case.listObjects(platform_id).stream()
                     .filter(obj -> matchesRecherche(obj, recherche))
                     .filter(obj -> matchesStatut(obj, statut))
+                    .filter(obj -> matchesIdentifiantUtilisateur(obj, identifiantUtilisateur))
                     .sorted(buildComparator(triPar, ordreTri))
-                    .map(obj -> toObjetSummary(obj, owner_user_id))
+                    .map(obj -> toObjetSummary(obj, owner_user_id, latest.get(obj.id())))
                     .toList();
             return ResponseEntity.ok(ReponsePaginee.of(objects, page, limite));
         }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
@@ -124,6 +135,9 @@ public class V1ObjetController {
             String nom = requireStringField(body, "nom");
             String description = body.get("description") != null ? String.valueOf(body.get("description")) : null;
             String type = body.containsKey("type") ? String.valueOf(body.get("type")) : "General";
+            String external_user_id = body.get("identifiantUtilisateur") != null
+                    ? String.valueOf(body.get("identifiantUtilisateur"))
+                    : null;
 
             // Device type — defaults to mobile_app when absent (backward compat).
             DeviceType device_type = DeviceType.MOBILE_APP;
@@ -144,24 +158,32 @@ public class V1ObjetController {
                 }
             }
 
-            // Activation key for hardware devices — stored as part of device name.
-            String device_name = "Dispositif — " + nom;
-            if (device_type == DeviceType.HARDWARE_SENSOR && body.containsKey("cleActivation")) {
-                String cle = String.valueOf(body.get("cleActivation")).trim();
-                if (!cle.isEmpty()) {
-                    device_name = "Boîtier — " + cle;
-                }
+            // Activation code of a sensor in stock: refused before anything is created.
+            String activation_code = null;
+            if (device_type == DeviceType.HARDWARE_SENSOR && body.get("cleActivation") != null
+                    && !String.valueOf(body.get("cleActivation")).isBlank()) {
+                activation_code = String.valueOf(body.get("cleActivation"));
+                device_activation_service.check(activation_code, null);
             }
 
             PlatformObject object = manage_platform_object_use_case.registerObject(
-                    platform_id, nom, UUID.randomUUID(), description, type
+                    platform_id, nom, UUID.randomUUID(), description, type, external_user_id
             );
             Device device = manage_device_use_case.registerDevice(
-                    platform_id, object.id(), device_name, device_type, transmission_interval
+                    platform_id, object.id(), "Dispositif — " + nom, device_type, transmission_interval
             );
+            if (activation_code != null) {
+                try {
+                    device = device_activation_service.activate(platform_id, object.id(), activation_code).device();
+                } catch (RuntimeException e) {
+                    manage_platform_object_use_case.deleteObject(platform_id, object.id());
+                    throw e;
+                }
+                return ResponseEntity.status(HttpStatus.CREATED).body(toObjetDetail(object, owner_user_id));
+            }
             ObjetSurveilleV1 response = V1Mapper.toObjet(
                     object, owner_user_id, null, null, null,
-                    List.of(), List.of(device), List.of(), true
+                    List.of(), List.of(device), List.of(), true, Map.of()
             );
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
@@ -216,11 +238,11 @@ public class V1ObjetController {
         return platform.developer_id();
     }
 
-    private ObjetSurveilleV1 toObjetSummary(PlatformObject object, UUID owner_user_id) {
+    private ObjetSurveilleV1 toObjetSummary(PlatformObject object, UUID owner_user_id, Instant derniere_mesure_at) {
         List<PhotoObjetV1> photos = manage_object_images_use_case.listImages(object.platform_id(), object.id()).stream()
                 .map(PhotoObjetV1::fromDomain)
                 .toList();
-        return V1Mapper.toObjet(object, owner_user_id, null, null, null, List.of(), List.of(), photos, false);
+        return V1Mapper.toObjet(object, owner_user_id, null, null, derniere_mesure_at, List.of(), List.of(), photos, false, Map.of());
     }
 
     private ObjetSurveilleV1 toObjetDetail(PlatformObject object, UUID owner_user_id) {
@@ -246,7 +268,8 @@ public class V1ObjetController {
                 parametres,
                 appareils,
                 photos,
-                true
+                true,
+                parameter_details_port.findAll(parametres.stream().map(ObjectParameter::id).toList())
         );
     }
 
@@ -264,6 +287,17 @@ public class V1ObjetController {
         return V1Mapper.toStatutObjet(object.isActive()).equalsIgnoreCase(statut);
     }
 
+    /**
+     * P5 : filtre exact sur l'identifiant utilisateur externe fourni par le partenaire.
+     */
+    private static boolean matchesIdentifiantUtilisateur(PlatformObject object, String identifiantUtilisateur) {
+        if (identifiantUtilisateur == null || identifiantUtilisateur.isBlank()) {
+            return true;
+        }
+        String stored = object.external_user_id();
+        return stored != null && stored.equalsIgnoreCase(identifiantUtilisateur.trim());
+    }
+
     private static Comparator<PlatformObject> buildComparator(String triPar, String ordreTri) {
         Comparator<PlatformObject> comparator = switch (triPar == null ? "createdAt" : triPar) {
             case "nom" -> Comparator.comparing(PlatformObject::name, String.CASE_INSENSITIVE_ORDER);
@@ -271,14 +305,6 @@ public class V1ObjetController {
             default -> Comparator.comparing(PlatformObject::created_at);
         };
         return "asc".equalsIgnoreCase(ordreTri) ? comparator : comparator.reversed();
-    }
-
-    private static String requireField(Map<String, String> body, String field) {
-        String value = body.get(field);
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " est requis.");
-        }
-        return value.trim();
     }
 
     private static String requireStringField(Map<String, Object> body, String field) {

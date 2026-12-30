@@ -80,6 +80,9 @@ public class UserEntity {
     @Column(name = "theme")
     private String theme = "auto";
 
+    @Column(name = "photo_path")
+    private String photoPath;
+
     public UUID getId() {
         return id;
     }
@@ -230,5 +233,13 @@ public class UserEntity {
 
     public void setTheme(String theme) {
         this.theme = theme;
+    }
+
+    public String getPhotoPath() {
+        return photoPath;
+    }
+
+    public void setPhotoPath(String photoPath) {
+        this.photoPath = photoPath;
     }
 }

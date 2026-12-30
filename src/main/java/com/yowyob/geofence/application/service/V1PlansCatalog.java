@@ -23,18 +23,31 @@ public class V1PlansCatalog {
 
     private final SubscriptionPlanJpaRepository repository;
     private final SubscriptionPlanMapper mapper;
+    private final com.yowyob.geofence.infrastructure.adapter.out.persistence.repository.SubscriptionJpaRepository subscription_repository;
 
     public V1PlansCatalog(
             SubscriptionPlanJpaRepository repository,
-            SubscriptionPlanMapper mapper
+            SubscriptionPlanMapper mapper,
+            com.yowyob.geofence.infrastructure.adapter.out.persistence.repository.SubscriptionJpaRepository subscription_repository
     ) {
         this.repository = repository;
         this.mapper = mapper;
+        this.subscription_repository = subscription_repository;
     }
+
+    /**
+     * Ordre d'affichage stable : par type, puis prix croissant, puis nom. Sans tri, PostgreSQL
+     * renvoie les lignes dans l'ordre physique et un plan modifié sautait en fin de liste.
+     */
+    private static final java.util.Comparator<PlanAbonnementV1> DISPLAY_ORDER = java.util.Comparator
+            .comparing((PlanAbonnementV1 p) -> p.typePlan() != null ? p.typePlan().toLowerCase(Locale.ROOT) : "")
+            .thenComparing(p -> p.prix() != null ? p.prix() : java.math.BigDecimal.ZERO)
+            .thenComparing(p -> p.nom() != null ? p.nom().toLowerCase(Locale.ROOT) : "");
 
     public List<PlanAbonnementV1> listAll() {
         return repository.findAll().stream()
                 .map(mapper::toDto)
+                .sorted(DISPLAY_ORDER)
                 .toList();
     }
 
@@ -45,6 +58,7 @@ public class V1PlansCatalog {
     public List<PlanAbonnementV1> listActive(String type_plan) {
         List<PlanAbonnementV1> active = repository.findByEstActifTrue().stream()
                 .map(mapper::toDto)
+                .sorted(DISPLAY_ORDER)
                 .toList();
         if (type_plan == null || type_plan.isBlank()) {
             return active;
@@ -52,16 +66,6 @@ public class V1PlansCatalog {
         String normalized = type_plan.trim().toLowerCase(Locale.ROOT);
         return active.stream()
                 .filter(p -> p.typePlan() != null && p.typePlan().equalsIgnoreCase(normalized))
-                .toList();
-    }
-
-    public List<PlanAbonnementV1> listByType(String type_plan) {
-        if (type_plan == null || type_plan.isBlank()) {
-            return listAll();
-        }
-        String normalized = type_plan.trim().toLowerCase(Locale.ROOT);
-        return repository.findByTypePlanIgnoreCase(normalized).stream()
-                .map(mapper::toDto)
                 .toList();
     }
 
@@ -73,7 +77,39 @@ public class V1PlansCatalog {
         if (nom == null || nom.isBlank()) {
             return Optional.empty();
         }
-        return repository.findByNomIgnoreCaseAndEstActifTrue(nom.trim()).map(mapper::toDto);
+        return repository.findFirstByNomIgnoreCaseAndEstActifTrueOrderByCreatedAtAsc(nom.trim()).map(mapper::toDto);
+    }
+
+    /**
+     * Recherche par nom ET par type de plan (« plateforme » / « particulier ») : le nom seul est
+     * ambigu, les deux familles ayant chacune un plan « Gratuit ».
+     */
+    public Optional<PlanAbonnementV1> findByNom(String nom, String type_plan) {
+        if (nom == null || nom.isBlank()) {
+            return Optional.empty();
+        }
+        if (type_plan == null || type_plan.isBlank()) {
+            return findByNom(nom);
+        }
+        return repository.findFirstByNomIgnoreCaseAndTypePlanIgnoreCaseAndEstActifTrueOrderByCreatedAtAsc(
+                nom.trim(), type_plan.trim()).map(mapper::toDto);
+    }
+
+    /**
+     * Plan auquel un abonnement existant est relié (par nom + type). Un plan actif est préféré,
+     * mais un plan désactivé par le superAdmin reste valable pour ses abonnés actuels : seule la
+     * souscription de nouveaux clients est fermée.
+     */
+    public Optional<PlanAbonnementV1> findForSubscription(String nom, String type_plan) {
+        if (nom == null || nom.isBlank() || type_plan == null || type_plan.isBlank()) {
+            return Optional.empty();
+        }
+        Optional<PlanAbonnementV1> active = findByNom(nom, type_plan);
+        if (active.isPresent()) {
+            return active;
+        }
+        return repository.findFirstByNomIgnoreCaseAndTypePlanIgnoreCaseOrderByCreatedAtAsc(
+                nom.trim(), type_plan.trim()).map(mapper::toDto);
     }
 
     public PlanAbonnementV1 create(PlanAbonnementV1 plan) {
@@ -123,9 +159,11 @@ public class V1PlansCatalog {
         return "plan-" + type + "-" + slug + "-" + System.currentTimeMillis();
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public PlanAbonnementV1 update(String plan_id, PlanAbonnementV1 updated) {
         var existing = repository.findById(plan_id)
                 .orElseThrow(() -> new IllegalArgumentException("Plan introuvable: " + plan_id));
+        String previous_name = existing.getNom();
 
         // Patch partiel : on ne remplace que les champs fournis dans le body.
         // Si un champ est null dans le DTO (ex: envoi partiel { estActif: false }),
@@ -152,7 +190,17 @@ public class V1PlansCatalog {
         }
         existing.setUpdatedAt(Instant.now());
 
-        return mapper.toDto(repository.save(existing));
+        PlanAbonnementV1 saved = mapper.toDto(repository.save(existing));
+        // Les abonnements sont reliés au plan par son nom : un renommage doit les suivre, sinon
+        // les abonnés retomberaient silencieusement sur les limites du plan gratuit.
+        if (previous_name != null && saved.nom() != null && !previous_name.equalsIgnoreCase(saved.nom())) {
+            if ("plateforme".equalsIgnoreCase(saved.typePlan())) {
+                subscription_repository.renameDeveloperSubscriptions(previous_name, saved.nom());
+            } else {
+                subscription_repository.renameIndividualSubscriptions(previous_name, saved.nom());
+            }
+        }
+        return saved;
     }
 
     private String serializeFonctionnalites(java.util.List<String> fonctionnalites) {
@@ -172,12 +220,30 @@ public class V1PlansCatalog {
     }
 
     public PlanAbonnementV1 defaultForParticulier() {
-        return findById("plan-particulier-gratuit")
-                .orElseThrow(() -> new IllegalStateException("Plan par défaut 'particulier' introuvable"));
+        // 1. Cherche d'abord l'ID canonique
+        Optional<PlanAbonnementV1> canonical = findById("plan-particulier-gratuit");
+        if (canonical.isPresent()) return canonical.get();
+        // 2. Fallback : premier plan actif de type particulier (prix le plus bas)
+        return repository.findByEstActifTrue().stream()
+                .filter(e -> "particulier".equalsIgnoreCase(e.getTypePlan()))
+                .min(java.util.Comparator.comparingDouble(
+                        e -> e.getPrix() != null ? e.getPrix().doubleValue() : 0))
+                .map(mapper::toDto)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Aucun plan particulier actif en base. Créez au moins un plan via /v1/admin/plans."));
     }
 
     public PlanAbonnementV1 defaultForPlateforme() {
-        return findById("plan-plateforme-gratuit")
-                .orElseThrow(() -> new IllegalStateException("Plan par défaut 'plateforme' introuvable"));
+        // 1. Cherche d'abord l'ID canonique
+        Optional<PlanAbonnementV1> canonical = findById("plan-plateforme-gratuit");
+        if (canonical.isPresent()) return canonical.get();
+        // 2. Fallback : premier plan actif de type plateforme (prix le plus bas)
+        return repository.findByEstActifTrue().stream()
+                .filter(e -> "plateforme".equalsIgnoreCase(e.getTypePlan()))
+                .min(java.util.Comparator.comparingDouble(
+                        e -> e.getPrix() != null ? e.getPrix().doubleValue() : 0))
+                .map(mapper::toDto)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Aucun plan plateforme actif en base. Créez au moins un plan via /v1/admin/plans."));
     }
 }

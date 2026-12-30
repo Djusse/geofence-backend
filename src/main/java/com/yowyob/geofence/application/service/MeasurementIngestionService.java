@@ -5,23 +5,28 @@ import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.IngestionResult;
 import com.yowyob.geofence.domain.model.KernelLocationObservation;
 import com.yowyob.geofence.domain.model.KernelNetworkObservation;
+import com.yowyob.geofence.config.NotificationExecutorConfig;
 import com.yowyob.geofence.domain.port.in.IngestMeasurementsUseCase;
 import com.yowyob.geofence.domain.port.out.KernelTelemetryPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 
 /**
  * Ingestion agent (orchestration): runs the transactional ingest+evaluation, then
  * dispatches notifications for the alerts that were raised. Dispatch happens after the
  * transaction commits so external calls never hold a database transaction open.
  *
- * <p>Now also relays telemetry observations to the Kernel resource tracker
- * in a non-blocking best-effort fashion.</p>
+ * <p>Dispatch and Kernel telemetry relay are submitted to a dedicated executor (P7): a
+ * failing webhook receiver used to add ~11 s to the ingestion response because retries and
+ * backoff sleeps ran on the request thread.</p>
  *
  * @author Yowyob Geofence Team
  * @since 2026-06-04
@@ -34,34 +39,75 @@ public class MeasurementIngestionService implements IngestMeasurementsUseCase {
     private final IngestionTransactionService transaction;
     private final NotificationDispatchService notifications;
     private final KernelTelemetryPort telemetryPort;
+    private final Executor notification_executor;
 
+    @Autowired
+    public MeasurementIngestionService(
+            IngestionTransactionService transaction,
+            NotificationDispatchService notifications,
+            KernelTelemetryPort telemetryPort,
+            @Qualifier(NotificationExecutorConfig.NOTIFICATION_EXECUTOR) Executor notification_executor
+    ) {
+        this.transaction = transaction;
+        this.notifications = notifications;
+        this.telemetryPort = telemetryPort;
+        this.notification_executor = notification_executor;
+    }
+
+    /**
+     * Convenience constructor delivering notifications on the calling thread. Kept for unit
+     * tests and for callers that do not have an executor configured.
+     */
     public MeasurementIngestionService(
             IngestionTransactionService transaction,
             NotificationDispatchService notifications,
             KernelTelemetryPort telemetryPort
     ) {
-        this.transaction = transaction;
-        this.notifications = notifications;
-        this.telemetryPort = telemetryPort;
+        this(transaction, notifications, telemetryPort, Runnable::run);
     }
 
     @Override
     public IngestionResult ingest(UUID objectId, Map<String, Object> values, Instant recordedAt) {
         IngestOutcome outcome = transaction.ingest(objectId, values, recordedAt);
-        
-        // Dispatch alerts
+
+        // P7 : la livraison des alertes ne doit pas bloquer la réponse d'ingestion.
         for (Alert alert : outcome.alerts()) {
-            notifications.dispatch(alert, outcome.recipient());
+            dispatchAsync(alert, outcome.recipient());
         }
 
-        // Best-effort telemetry forwarding to Kernel
-        try {
-            relayTelemetryToKernel(objectId, values, recordedAt);
-        } catch (Exception e) {
-            log.warn("Failed to initiate telemetry relay to Kernel for objectId={}: {}", objectId, e.getMessage());
-        }
+        // Best-effort telemetry forwarding to Kernel, hors du thread de requête.
+        relayTelemetryAsync(objectId, values, recordedAt);
 
         return outcome.result();
+    }
+
+    private void dispatchAsync(Alert alert, com.yowyob.geofence.domain.model.ResolvedRecipient recipient) {
+        try {
+            notification_executor.execute(() -> {
+                try {
+                    notifications.dispatch(alert, recipient);
+                } catch (Exception e) {
+                    log.error("Alert notification failed for alert {}: {}", alert.id(), e.getMessage(), e);
+                }
+            });
+        } catch (RuntimeException e) {
+            log.error("Could not schedule notification for alert {}: {}", alert.id(), e.getMessage(), e);
+        }
+    }
+
+    private void relayTelemetryAsync(UUID objectId, Map<String, Object> values, Instant recordedAt) {
+        try {
+            notification_executor.execute(() -> {
+                try {
+                    relayTelemetryToKernel(objectId, values, recordedAt);
+                } catch (Exception e) {
+                    log.warn("Failed to initiate telemetry relay to Kernel for objectId={}: {}",
+                            objectId, e.getMessage());
+                }
+            });
+        } catch (RuntimeException e) {
+            log.warn("Could not schedule telemetry relay for objectId={}: {}", objectId, e.getMessage());
+        }
     }
 
     private void relayTelemetryToKernel(UUID objectId, Map<String, Object> values, Instant recordedAt) {

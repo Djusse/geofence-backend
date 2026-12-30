@@ -63,12 +63,15 @@ geofence:
     refresh-grace-hours: 24
   super-admin:
     max-active: 1
+    # Identifiants posés une seule fois, à la création du compte. Ils ne sont
+    # jamais réappliqués ensuite : un mot de passe changé reste changé.
+    email: ${GEOFENCE_SUPER_ADMIN_EMAIL:admin@yowfencer.com}
+    password: ${GEOFENCE_SUPER_ADMIN_PASSWORD:MotDePasse}
   mobile-config:
-    # Absolute base URL of THIS API (not the web frontend): it is embedded in
-    # every pairing QR code, so the phone must be able to reach it. Empty means
-    # relative URLs, in which case the caller supplies its own API base.
-    # In production: GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL=https://api.your-domain.tld
-    public-base-url: ${GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL:http://localhost:8080}
+    # Absolute base URL of THIS API: it is embedded in every pairing QR code, so
+    # the phone must be able to reach it. Defaults to GEOFENCE_PUBLIC_BASE_URL; set
+    # this one only when the API lives on another host. Both empty: localhost.
+    public-base-url: ${GEOFENCE_MOBILE_CONFIG_PUBLIC_BASE_URL:${GEOFENCE_PUBLIC_BASE_URL:}}
     path: /v1/config-mobile
     # Lifetime applied when the console mints a token without an explicit one.
     default-validity-days: 30
@@ -76,12 +79,10 @@ geofence:
     # unbounded set of usable pairing links.
     max-active-tokens-per-device: 5
   ingestion:
-    geospatial-min-distance-meters: 10
     # Absolute base URL of the measurement ingestion endpoint (including the
     # /mesures segment). It is embedded in every mobile QR payload, so it must
-    # point to the instance that actually receives measurements. In production:
-    # GEOFENCE_INGESTION_BASE_URL=https://api.your-domain.tld/v1/mesures
-    base-url: ${GEOFENCE_INGESTION_BASE_URL:http://localhost:8080/v1/mesures}
+    # point to the instance that actually receives measurements. Same default as above.
+    base-url: ${GEOFENCE_INGESTION_BASE_URL:${GEOFENCE_PUBLIC_BASE_URL:}/v1/mesures}
   images:
     storage-root: ${GEOFENCE_IMAGE_STORAGE_ROOT:./data/object-images}
     url-path-prefix: /media/object-images
@@ -96,13 +97,19 @@ geofence:
     allowed-origins: ${GEOFENCE_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   system-alerts:
     poll-interval-ms: 60000
-  admin:
-    link:
-      # No default: HMAC signing key for super-admin magic links.
-      secret: ${GEOFENCE_ADMIN_LINK_SECRET}
-      ttl-minutes: ${GEOFENCE_ADMIN_LINK_TTL_MINUTES:-1}
-      bootstrap-key: ${GEOFENCE_ADMIN_BOOTSTRAP_KEY:}
-      frontend-url: ${GEOFENCE_FRONTEND_URL:http://localhost:3000}
+  device-manager:
+    # Lecture périodique des capteurs chez leurs fabricants.
+    polling-enabled: ${GEOFENCE_DEVICE_POLLING_ENABLED:true}
+    tick-ms: 10000
+    # Chiffre les identifiants des fabricants en base. Par défaut, dérivée du
+    # secret JWT : si celui-ci change, ces identifiants sont à ressaisir.
+    secret-key: ${GEOFENCE_DEVICE_SECRET_KEY:${GEOFENCE_JWT_SECRET}}
+    # À n'activer que pour un fabricant joignable sur le réseau interne.
+    allow-private-networks: ${GEOFENCE_DEVICE_ALLOW_PRIVATE_NETWORKS:false}
+  daily-report:
+    # Rapport journalier du superAdmin (activable dans l'écran Paramètres).
+    cron: ${GEOFENCE_DAILY_REPORT_CRON:0 0 7 * * *}
+    zone: ${GEOFENCE_DAILY_REPORT_ZONE:Europe/Paris}
   kernel:
     base-url: ${GEOFENCE_KERNEL_BASE_URL:https://kernel-core.yowyob.com}
     timeout-seconds: ${GEOFENCE_KERNEL_TIMEOUT_SECONDS:5}

@@ -44,7 +44,7 @@ public class SmtpEmailSenderAdapter implements EmailSenderPort {
     public SmtpEmailSenderAdapter(
             JavaMailSender mailSender,
             @Value("${geofence.mail.from:${GEOFENCE_MAIL_USERNAME:}}") String fromAddress,
-            @Value("${geofence.mail.from-name:Geofence}") String fromName
+            @Value("${geofence.mail.from-name:Yowfencer}") String fromName
     ) {
         this.mailSender = mailSender;
         this.fromAddress = fromAddress == null ? "" : fromAddress.trim();

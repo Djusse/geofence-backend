@@ -5,7 +5,6 @@ import com.yowyob.geofence.domain.exception.PlatformLimitExceededException;
 import com.yowyob.geofence.domain.exception.PlatformNotFoundException;
 import com.yowyob.geofence.domain.exception.SubscriptionNotFoundException;
 import com.yowyob.geofence.domain.exception.UserNotFoundException;
-import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformSummary;
 import com.yowyob.geofence.domain.model.Subscription;
@@ -143,12 +142,27 @@ public class PlatformService implements
             throw new IllegalArgumentException("Invalid webhook URL. Must start with http:// or https://");
         }
 
+        // P9 fix : si le secret est absent du PATCH, on conserve l'ancien secret
+        // plutôt que d'en générer un nouveau. Un secret existant ne doit jamais
+        // être écrasé silencieusement — le client doit fournir explicitement un
+        // nouveau secret s'il veut le changer.
         String webhook_secret = secret;
         if (webhook_secret == null || webhook_secret.trim().isEmpty()) {
-            webhook_secret = generateSecureSecret();
+            Webhook existing = platform.webhook();
+            if (existing != null && existing.secret() != null && !existing.secret().isBlank()) {
+                webhook_secret = existing.secret();
+            } else {
+                webhook_secret = generateSecureSecret();
+            }
         }
 
-        Webhook webhook = new Webhook(url, webhook_secret, true, Instant.now());
+        // Changer l'URL ou le secret ne doit pas réinitialiser les réglages de livraison
+        // (nombre de tentatives, repli email) ni la date de création du webhook.
+        Webhook existing_settings = platform.webhook();
+        Webhook webhook = existing_settings == null
+                ? new Webhook(url, webhook_secret, true, Instant.now())
+                : new Webhook(url, webhook_secret, true, existing_settings.created_at(),
+                        existing_settings.nombreTentativesMax(), existing_settings.alerteEmailApresEchec());
         platform.configureWebhook(webhook);
         return platform_persistence_port.save(platform);
     }
@@ -198,7 +212,7 @@ public class PlatformService implements
         Map<String, Object> payload = Map.of(
                 "event", "ping",
                 "timestamp", Instant.now().toString(),
-                "message", "Geofence webhook test ping"
+                "message", "Yowfencer webhook test ping"
         );
 
         // Le corps doit etre signe exactement comme pour une vraie alerte, afin que

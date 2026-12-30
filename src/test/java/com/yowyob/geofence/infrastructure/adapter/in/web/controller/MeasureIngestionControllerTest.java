@@ -34,9 +34,6 @@ class MeasureIngestionControllerTest {
         IngestionResult result = new IngestionResult(
                 objectId,
                 List.of("temp", "status"),
-                List.of("temp", "status"),
-                List.of(),
-                List.of(),
                 List.of(),
                 1,
                 Instant.now()

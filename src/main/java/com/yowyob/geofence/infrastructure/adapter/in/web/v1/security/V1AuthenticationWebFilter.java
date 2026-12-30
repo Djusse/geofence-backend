@@ -1,5 +1,10 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.security;
 
+import com.yowyob.geofence.application.service.V1SystemSettingsService;
+import com.yowyob.geofence.domain.exception.MaintenanceModeException;
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
+import java.util.UUID;
+import com.yowyob.geofence.application.service.ApiUsageCounter;
 import com.yowyob.geofence.application.service.V1JwtRevocationService;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformApiKey;
@@ -33,22 +38,33 @@ import java.time.Instant;
 public class V1AuthenticationWebFilter implements WebFilter {
 
     private static final String AUTH_ATTRIBUTE = "v1Authentication";
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper();
 
     private final JwtTokenProvider jwt_token_provider;
     private final V1JwtRevocationService v1_jwt_revocation_service;
     private final PlatformApiKeyPersistencePort api_key_persistence_port;
     private final PlatformPersistencePort platform_persistence_port;
+    private final ApiUsageCounter api_usage_counter;
+    private final UserPersistencePort user_persistence_port;
+    private final V1SystemSettingsService v1_system_settings_service;
 
     public V1AuthenticationWebFilter(
             JwtTokenProvider jwt_token_provider,
             V1JwtRevocationService v1_jwt_revocation_service,
             PlatformApiKeyPersistencePort api_key_persistence_port,
-            PlatformPersistencePort platform_persistence_port
+            PlatformPersistencePort platform_persistence_port,
+            ApiUsageCounter api_usage_counter,
+            UserPersistencePort user_persistence_port,
+            V1SystemSettingsService v1_system_settings_service
     ) {
         this.jwt_token_provider = jwt_token_provider;
         this.v1_jwt_revocation_service = v1_jwt_revocation_service;
         this.api_key_persistence_port = api_key_persistence_port;
         this.platform_persistence_port = platform_persistence_port;
+        this.api_usage_counter = api_usage_counter;
+        this.user_persistence_port = user_persistence_port;
+        this.v1_system_settings_service = v1_system_settings_service;
     }
 
     @Override
@@ -90,17 +106,31 @@ public class V1AuthenticationWebFilter implements WebFilter {
         String token = authorization.substring(7).trim();
         try {
             var claims = jwt_token_provider.parseClaims(token);
-            if (v1_jwt_revocation_service.isRevoked(jwt_token_provider.extractTokenId(claims))) {
+            UUID user_id = jwt_token_provider.extractUserId(claims);
+            if (v1_jwt_revocation_service.isRevoked(
+                    user_id, jwt_token_provider.extractTokenId(claims), claims.getIssuedAt().toInstant())) {
                 return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "JWT révoqué."));
             }
+            // Une suspension prend effet tout de suite, sans attendre l'expiration du jeton.
+            if (user_persistence_port.findById(user_id).filter(u -> u.isActive() && !u.isSuspended()).isEmpty()) {
+                return writeError(exchange, HttpStatus.UNAUTHORIZED, "ACCOUNT_DISABLED", "Compte suspendu ou désactivé.");
+            }
+            if (jwt_token_provider.extractDomainRole(claims) != UserRole.SUPER_ADMIN
+                    && !path.equals("/v1/auth/logout")) {
+                v1_system_settings_service.requireNotInMaintenance(prefersEnglish(exchange));
+            }
             V1Authentication authentication = new V1Authentication(
-                    jwt_token_provider.extractUserId(claims),
+                    user_id,
                     jwt_token_provider.extractDomainRole(claims),
                     jwt_token_provider.extractPlatformId(claims),
                     token
             );
             exchange.getAttributes().put(AUTH_ATTRIBUTE, authentication);
+            // P10 : alimente appelsApiAujourdhui dans GET /v1/abonnement.
+            api_usage_counter.record(authentication.user_id());
             return chain.filter(exchange);
+        } catch (MaintenanceModeException exception) {
+            return writeError(exchange, HttpStatus.SERVICE_UNAVAILABLE, "MAINTENANCE", exception.getMessage());
         } catch (JwtException exception) {
             return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "JWT invalide ou expiré."));
         }
@@ -132,8 +162,34 @@ public class V1AuthenticationWebFilter implements WebFilter {
                     null   // API-key flow: no user JWT to relay
             );
             exchange.getAttributes().put(AUTH_ATTRIBUTE, authentication);
+            // P10 : les appels par clé API plateforme comptent aussi dans appelsApiAujourdhui.
+            api_usage_counter.record(authentication.user_id());
             return chain.filter(exchange);
         });
+    }
+
+    /**
+     * Les erreurs levées dans un filtre n'atteignent pas {@code GlobalExceptionHandler} : la
+     * réponse est écrite ici, au même format, pour que le client puisse afficher le message.
+     */
+    private static Mono<Void> writeError(ServerWebExchange exchange, HttpStatus status, String code, String message) {
+        byte[] body;
+        try {
+            body = JSON.writeValueAsBytes(java.util.Map.of(
+                    "message", RequestLanguage.translate(exchange, message), "code", code, "statut", status.value(), "details", java.util.Map.of()));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+            return Mono.error(exception);
+        }
+        var response = exchange.getResponse();
+        response.setStatusCode(status);
+        response.getHeaders().setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
+    }
+
+    /** Langue du navigateur ; le français est la langue par défaut. */
+    public static boolean prefersEnglish(ServerWebExchange exchange) {
+        String accepted = exchange.getRequest().getHeaders().getFirst(HttpHeaders.ACCEPT_LANGUAGE);
+        return accepted != null && accepted.toLowerCase(java.util.Locale.ROOT).startsWith("en");
     }
 
     public static V1Authentication requireAuthentication(ServerWebExchange exchange) {
@@ -169,18 +225,13 @@ public class V1AuthenticationWebFilter implements WebFilter {
         if ("POST".equals(method) && path.equals("/v1/auth/refresh")) {
             return true;
         }
-        if ("POST".equals(method) && path.equals("/v1/auth/admin-access")) {
-            return true;
-        }
-        if ("POST".equals(method) && path.equals("/v1/admin/magic-link")) {
-            return true;
-        }
-        if ("DELETE".equals(method) && path.equals("/v1/admin/magic-link")) {
-            return true;
-        }
         // L8 : the pairing token IS the capability. The mobile app has no
         // credentials before pairing, so this route must stay anonymous. The
         // token is 32 random bytes, always expires and is revocable.
+        // The random token in the address authenticates the sensor manufacturer.
+        if ("POST".equals(method) && path.matches("/v1/capteurs/reception/[A-Za-z0-9_-]+")) {
+            return true;
+        }
         if ("GET".equals(method) && path.matches("/v1/config-mobile/[A-Za-z0-9_-]+")) {
             return true;
         }

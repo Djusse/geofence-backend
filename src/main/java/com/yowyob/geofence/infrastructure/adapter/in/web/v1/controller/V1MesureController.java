@@ -1,13 +1,20 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import org.springframework.web.server.ServerWebExchange;
+import com.yowyob.geofence.application.i18n.Messages;
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
+import com.yowyob.geofence.application.service.support.AllowedValueMatcher;
+import com.yowyob.geofence.application.service.support.MeasurementValueParser;
 import com.yowyob.geofence.domain.exception.DeviceNotFoundException;
 import com.yowyob.geofence.domain.exception.ParameterNotFoundException;
 import com.yowyob.geofence.domain.model.Device;
 import com.yowyob.geofence.domain.model.IngestionResult;
 import com.yowyob.geofence.domain.model.ObjectParameter;
+import com.yowyob.geofence.domain.model.PossibleValue;
 import com.yowyob.geofence.domain.port.in.IngestMeasurementsUseCase;
 import com.yowyob.geofence.domain.port.out.DevicePersistencePort;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
+import com.yowyob.geofence.domain.port.out.PossibleValuePersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponseIngestionLotV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.ReponsePingV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.RequeteIngestionLotV1;
@@ -47,15 +54,21 @@ public class V1MesureController {
     private final IngestMeasurementsUseCase ingest_measurements_use_case;
     private final DevicePersistencePort device_persistence_port;
     private final ParameterPersistencePort parameter_persistence_port;
+    private final PossibleValuePersistencePort possible_value_persistence_port;
+    private final MeasurementValueParser value_parser;
 
     public V1MesureController(
             IngestMeasurementsUseCase ingest_measurements_use_case,
             DevicePersistencePort device_persistence_port,
-            ParameterPersistencePort parameter_persistence_port
+            ParameterPersistencePort parameter_persistence_port,
+            PossibleValuePersistencePort possible_value_persistence_port,
+            MeasurementValueParser value_parser
     ) {
         this.ingest_measurements_use_case = ingest_measurements_use_case;
         this.device_persistence_port = device_persistence_port;
         this.parameter_persistence_port = parameter_persistence_port;
+        this.possible_value_persistence_port = possible_value_persistence_port;
+        this.value_parser = value_parser;
     }
 
     @GetMapping("/{objetId}/ping")
@@ -91,7 +104,8 @@ public class V1MesureController {
             @PathVariable UUID objetId,
             @RequestBody RequeteIngestionLotV1 body,
             @RequestParam(required = false) String apiKey,
-            @RequestHeader(value = "X-Api-Key", required = false) String header_api_key
+            @RequestHeader(value = "X-Api-Key", required = false) String header_api_key,
+            ServerWebExchange exchange
     ) {
         authenticateDevice(objetId, apiKey, header_api_key);
 
@@ -105,12 +119,13 @@ public class V1MesureController {
             );
         }
 
-        return Mono.fromCallable(() -> ingestBatchSync(objetId, body.mesures()))
+        return Mono.fromCallable(() -> ingestBatchSync(objetId, body.mesures(), RequestLanguage.of(exchange)))
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(ResponseEntity::ok);
     }
 
-    private ReponseIngestionLotV1 ingestBatchSync(UUID objet_id, List<RequeteIngestionMesureV1> mesures) {
+    private ReponseIngestionLotV1 ingestBatchSync(UUID objet_id, List<RequeteIngestionMesureV1> mesures,
+                                                  Messages.Lang lang) {
         int accepte = 0;
         int alertes = 0;
         List<ReponseIngestionLotV1.EchecIngestionV1> echecs = new ArrayList<>();
@@ -123,12 +138,15 @@ public class V1MesureController {
             } catch (ResponseStatusException exception) {
                 echecs.add(new ReponseIngestionLotV1.EchecIngestionV1(
                         mesure.parametreId(),
-                        exception.getReason()
+                        mesure.parametreNom(),
+                        Messages.translate(exception.getReason(), lang)
                 ));
             } catch (RuntimeException exception) {
                 echecs.add(new ReponseIngestionLotV1.EchecIngestionV1(
                         mesure.parametreId(),
-                        exception.getMessage() == null ? "Erreur d'ingestion." : exception.getMessage()
+                        mesure.parametreNom(),
+                        Messages.translate(
+                                exception.getMessage() == null ? "Erreur d'ingestion." : exception.getMessage(), lang)
                 ));
             }
         }
@@ -154,8 +172,49 @@ public class V1MesureController {
         }
 
         Instant recorded_at = body.timestamp() == null ? Instant.now() : body.timestamp();
-        Map<String, Object> values = Map.of(parameter.name(), body.valeur());
+        Map<String, Object> values = Map.of(parameter.name(), checkedValue(parameter, body.valeur()));
         return ingest_measurements_use_case.ingest(objet_id, values, recorded_at);
+    }
+
+    /**
+     * P6 : the documented V1 contract answers 400 when the value does not match the parameter
+     * type or falls outside {@code valeursAutorisees}. The historical ingestion pipeline silently
+     * ignores such values, so the rejection must happen here, before reaching it.
+     *
+     * @return the value to ingest: a state is replaced by the parameter's own spelling of it
+     */
+    private Object checkedValue(ObjectParameter parameter, Object valeur) {
+        if (valeur == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La valeur de la mesure est requise.");
+        }
+        try {
+            switch (parameter.parameter_type()) {
+                case NUMERIC -> value_parser.parseNumeric(valeur);
+                case STRING -> {
+                    return allowedValue(parameter, value_parser.parseString(valeur));
+                }
+                case GEOSPATIAL -> value_parser.parsePoint(valeur);
+            }
+            return valeur;
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage(), exception);
+        }
+    }
+
+    /**
+     * Rejects a STRING value that is not part of the configured allowed values. Parameters with
+     * no configured list accept any non-blank value (backward-compatible behaviour).
+     */
+    private String allowedValue(ObjectParameter parameter, String value) {
+        List<PossibleValue> allowed = possible_value_persistence_port.findAllByStringParameterId(parameter.id());
+        if (allowed.isEmpty()) {
+            return value;
+        }
+        return AllowedValueMatcher.match(value, allowed).orElseThrow(() -> new IllegalArgumentException(
+                "La valeur '" + value + "' n'est pas autorisée pour le paramètre '"
+                        + parameter.name() + "'. Valeurs autorisées : "
+                        + allowed.stream().map(PossibleValue::value).toList()
+        ));
     }
 
     private Device authenticateDevice(UUID objet_id, String query_api_key, String header_api_key) {

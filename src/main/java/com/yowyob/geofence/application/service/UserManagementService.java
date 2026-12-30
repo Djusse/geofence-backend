@@ -40,7 +40,9 @@ public class UserManagementService implements
     private final SuperAdminProperties super_admin_properties;
     private final SubscribeUserUseCase subscribe_user_use_case;
     private final com.yowyob.geofence.domain.port.out.KernelClientPort kernel_client_port;
+    private final V1PlansCatalog v1_plans_catalog;
 
+    /** Sans catalogue de plans : limites historiques en dur (tests unitaires). */
     public UserManagementService(
             UserPersistencePort user_persistence_port,
             PasswordHasherPort password_hasher_port,
@@ -48,11 +50,25 @@ public class UserManagementService implements
             SubscribeUserUseCase subscribe_user_use_case,
             com.yowyob.geofence.domain.port.out.KernelClientPort kernel_client_port
     ) {
+        this(user_persistence_port, password_hasher_port, super_admin_properties,
+                subscribe_user_use_case, kernel_client_port, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public UserManagementService(
+            UserPersistencePort user_persistence_port,
+            PasswordHasherPort password_hasher_port,
+            SuperAdminProperties super_admin_properties,
+            SubscribeUserUseCase subscribe_user_use_case,
+            com.yowyob.geofence.domain.port.out.KernelClientPort kernel_client_port,
+            V1PlansCatalog v1_plans_catalog
+    ) {
         this.user_persistence_port = user_persistence_port;
         this.password_hasher_port = password_hasher_port;
         this.super_admin_properties = super_admin_properties;
         this.subscribe_user_use_case = subscribe_user_use_case;
         this.kernel_client_port = kernel_client_port;
+        this.v1_plans_catalog = v1_plans_catalog;
     }
 
     @Override
@@ -137,24 +153,22 @@ public class UserManagementService implements
             // Catch configuration or initialization issues
         }
 
-        // Assign default subscription if not SUPER_ADMIN
+        // Assign default subscription if not SUPER_ADMIN.
+        // Les limites viennent du plan gratuit du catalogue : c'est ce que l'API annonce
+        // (GET /v1/abonnement) et ce que les contrôles de quota doivent appliquer.
         if (role == UserRole.INDIVIDUAL) {
+            DefaultPlan plan = defaultPlan(false, "Default Individual", 5, 3);
             subscribe_user_use_case.subscribeIndividual(
-                    savedUser.id(),
-                    "Default Individual",
-                    BigDecimal.ZERO,
+                    savedUser.id(), plan.name(), plan.price(), plan.currency(),
                     Instant.now().plus(java.time.Duration.ofDays(30)),
-                    5,  // max 5 objects
-                    3   // max 3 parameters per object
+                    plan.max_objects(), plan.max_parameters()
             );
         } else if (role == UserRole.DEVELOPER) {
+            DefaultPlan plan = defaultPlan(true, "Default Developer", 5, 3);
             subscribe_user_use_case.subscribeDeveloper(
-                    savedUser.id(),
-                    "Default Developer",
-                    BigDecimal.ZERO,
+                    savedUser.id(), plan.name(), plan.price(), plan.currency(),
                     Instant.now().plus(java.time.Duration.ofDays(30)),
-                    5,  // max 5 objects per platform
-                    3   // max 3 parameters per object
+                    plan.max_objects(), plan.max_parameters()
             );
         }
 
@@ -168,14 +182,14 @@ public class UserManagementService implements
 
         String normalized_email = normalizeEmail(email);
         UserAccount user_account = user_persistence_port.findByEmail(normalized_email)
-                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password."));
+                .orElseThrow(() -> new InvalidCredentialsException("Email ou mot de passe incorrect."));
 
         if (!user_account.isActive()) {
-            throw new InactiveAccountException("Account is inactive.");
+            throw new InactiveAccountException("Ce compte est désactivé.");
         }
 
         if (user_account.isSuspended()) {
-            throw new SuspendedAccountException("Account is suspended.");
+            throw new SuspendedAccountException("Ce compte est suspendu. Contactez l'administrateur.");
         }
 
         if (!user_account.isEmailVerified()) {
@@ -184,7 +198,7 @@ public class UserManagementService implements
 
         boolean password_matches = password_hasher_port.matches(raw_password, user_account.passwordHash());
         if (!password_matches) {
-            throw new InvalidCredentialsException("Invalid email or password.");
+            throw new InvalidCredentialsException("Email ou mot de passe incorrect.");
         }
 
         user_account.login();
@@ -203,6 +217,7 @@ public class UserManagementService implements
         if (!user_account.isActive()) {
             throw new InactiveAccountException("Cannot reset password for inactive account.");
         }
+        rejectSuperAdmin(user_account);
 
         user_account.resetPassword(password_hasher_port.hash(new_raw_password));
         user_persistence_port.save(user_account);
@@ -212,6 +227,7 @@ public class UserManagementService implements
     public void deleteAccount(UUID user_id) {
         UserAccount user_account = user_persistence_port.findById(user_id)
                 .orElseThrow(() -> new UserNotFoundException("User not found for id: " + user_id));
+        rejectSuperAdmin(user_account);
         user_account.deleteAccount();
         user_persistence_port.save(user_account);
     }
@@ -304,6 +320,16 @@ public class UserManagementService implements
         }
     }
 
+    /**
+     * Ces opérations sont exposées sans authentification par l'ancienne API /api/users : elles ne
+     * doivent jamais toucher le compte superAdmin, qui passe par son profil ou l'email de réinitialisation.
+     */
+    private static void rejectSuperAdmin(UserAccount user_account) {
+        if (user_account.role() == UserRole.SUPER_ADMIN) {
+            throw new IllegalArgumentException("Opération interdite sur le compte superAdmin.");
+        }
+    }
+
     private void enforceSuperAdminLimit(UserRole role) {
         if (role != UserRole.SUPER_ADMIN) {
             return;
@@ -324,5 +350,28 @@ public class UserManagementService implements
 
     private static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private record DefaultPlan(String name, BigDecimal price, String currency, int max_objects, int max_parameters) {}
+
+    private DefaultPlan defaultPlan(boolean platform, String fallback_name, int fallback_objects, int fallback_parameters) {
+        if (v1_plans_catalog != null) {
+            try {
+                var plan = platform ? v1_plans_catalog.defaultForPlateforme() : v1_plans_catalog.defaultForParticulier();
+                int objects = plan.limites().maxObjets();
+                int parameters = plan.limites().maxParametresParObjet();
+                return new DefaultPlan(
+                        plan.nom(),
+                        plan.prix() != null ? plan.prix() : BigDecimal.ZERO,
+                        plan.devise(),
+                        objects == 0 ? fallback_objects : objects,
+                        parameters == 0 ? fallback_parameters : parameters
+                );
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(UserManagementService.class)
+                        .warn("Plan par défaut indisponible, limites historiques appliquées: {}", e.getMessage());
+            }
+        }
+        return new DefaultPlan(fallback_name, BigDecimal.ZERO, null, fallback_objects, fallback_parameters);
     }
 }

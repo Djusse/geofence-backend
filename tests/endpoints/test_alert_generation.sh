@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  Tests fonctionnels automatises - Generation d'alertes (ingestion + evaluation)
-#  Geofence API
+#  Yowfencer API
 #
 #  Usage : bash tests/endpoints/test_alert_generation.sh [BASE_URL]
 #  Defaut : http://localhost:8080
@@ -113,7 +113,7 @@ print_summary() {
 
 # ===========================================================================
 echo ""
-echo -e "${WHITE}Geofence API - Tests Generation d'Alertes${NC}"
+echo -e "${WHITE}Yowfencer API - Tests Generation d'Alertes${NC}"
 echo -e "${DIM}URL : ${BASE_URL}${NC}"
 
 HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/health" 2>/dev/null || echo "000")

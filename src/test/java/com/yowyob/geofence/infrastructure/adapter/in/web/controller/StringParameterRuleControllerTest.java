@@ -4,7 +4,6 @@ import com.yowyob.geofence.domain.exception.DuplicatePossibleValueException;
 import com.yowyob.geofence.domain.exception.ParameterTypeMismatchException;
 import com.yowyob.geofence.domain.model.PossibleValue;
 import com.yowyob.geofence.domain.port.in.ManageStringParameterRulesUseCase;
-import com.yowyob.geofence.domain.port.in.ManageStringParameterRulesUseCase.PossibleValueInput;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;

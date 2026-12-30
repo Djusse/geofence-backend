@@ -7,7 +7,6 @@ import com.yowyob.geofence.domain.model.ResolvedRecipient;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserRole;
 import com.yowyob.geofence.domain.model.Webhook;
-import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformPersistencePort;
 import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import org.springframework.stereotype.Service;
@@ -28,16 +27,13 @@ import java.util.Optional;
 @Service
 public class RecipientResolver {
 
-    private final PlatformObjectPersistencePort objects;
     private final PlatformPersistencePort platforms;
     private final UserPersistencePort users;
 
     public RecipientResolver(
-            PlatformObjectPersistencePort objects,
             PlatformPersistencePort platforms,
             UserPersistencePort users
     ) {
-        this.objects = objects;
         this.platforms = platforms;
         this.users = users;
     }

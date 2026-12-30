@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Entry point for the Geofence Spring Boot application.
+ * Entry point for the Yowfencer Spring Boot application.
  *
  * @author Yowyob Geofence Team
  * @since 2026-05-31

@@ -16,6 +16,7 @@ public record ReponseIngestionLotV1(
 ) {
     public record EchecIngestionV1(
             UUID parametreId,
+            String parametreNom,
             String message
     ) {
     }

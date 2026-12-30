@@ -1,13 +1,20 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.application.i18n.Messages;
+
 /**
- * Utility helper to build beautiful HTML emails themed with Geofence colors:
+ * Utility helper to build beautiful HTML emails themed with Yowfencer colors:
  * Primary: #061939 (Deep Blue)
  * Accent: #f35704 (Orange/Coral)
  */
 public class EmailTemplateHelper {
 
     public static String buildHtmlEmail(String title, String heading, String intro, String content, String actionText, String actionUrl) {
+        return buildHtmlEmail(Messages.Lang.FR, title, heading, intro, content, actionText, actionUrl);
+    }
+
+    public static String buildHtmlEmail(Messages.Lang lang, String title, String heading, String intro, String content,
+                                        String actionText, String actionUrl) {
         String buttonHtml = "";
         if (actionText != null && actionUrl != null) {
             buttonHtml = """
@@ -21,7 +28,7 @@ public class EmailTemplateHelper {
 
         return """
             <!DOCTYPE html>
-            <html>
+            <html lang="%s">
             <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -101,7 +108,7 @@ public class EmailTemplateHelper {
             <body>
                 <div class="email-container">
                     <div class="header">
-                        <h1 class="logo">Geo<span>fence</span></h1>
+                        <h1 class="logo">Yow<span>fencer</span></h1>
                     </div>
                     <div class="content-body">
                         <h2 class="heading">%s</h2>
@@ -110,12 +117,16 @@ public class EmailTemplateHelper {
                         %s
                     </div>
                     <div class="footer">
-                        <p>&copy; 2026 Geofence. Tous droits réservés.</p>
-                        <p>Cet e-mail automatique a été envoyé suite à une action sur votre compte.</p>
+                        <p>&copy; 2026 Yowfencer. %s</p>
+                        <p>%s</p>
                     </div>
                 </div>
             </body>
             </html>
-            """.formatted(title, heading, intro, content, buttonHtml);
+            """.formatted(
+                Messages.pick(lang, "fr", "en"), title, heading, intro, content, buttonHtml,
+                Messages.pick(lang, "Tous droits réservés.", "All rights reserved."),
+                Messages.pick(lang, "Cet e-mail automatique a été envoyé suite à une action sur votre compte.",
+                        "This automated email was sent following an action on your account."));
     }
 }

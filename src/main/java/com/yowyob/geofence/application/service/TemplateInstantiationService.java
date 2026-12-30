@@ -1,12 +1,14 @@
 package com.yowyob.geofence.application.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import com.yowyob.geofence.domain.model.ParameterDetails;
+import com.yowyob.geofence.domain.port.out.ParameterDetailsPersistencePort;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yowyob.geofence.domain.model.Device;
 import com.yowyob.geofence.domain.model.DeviceType;
 import com.yowyob.geofence.domain.model.GeospatialParameter;
 import com.yowyob.geofence.domain.model.NumericParameter;
+import com.yowyob.geofence.domain.model.NumericRuleConfiguration;
 import com.yowyob.geofence.domain.model.ObjectParameter;
 import com.yowyob.geofence.domain.model.ObjectTemplate;
 import com.yowyob.geofence.domain.model.PlatformObject;
@@ -31,10 +33,12 @@ import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -49,6 +53,7 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
     private final ManageNumericParameterRulesUseCase numeric_rules_use_case;
     private final ManageGeospatialParameterRulesUseCase geo_rules_use_case;
     private final ManageStringParameterRulesUseCase string_rules_use_case;
+    private final ParameterDetailsPersistencePort parameter_details_port;
     private final IngestionProperties ingestionProperties;
 
     private static final GeometryFactory GEOMETRY_FACTORY = new GeometryFactory(new PrecisionModel(), 4326);
@@ -61,6 +66,7 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
             ManageNumericParameterRulesUseCase numeric_rules_use_case,
             ManageGeospatialParameterRulesUseCase geo_rules_use_case,
             ManageStringParameterRulesUseCase string_rules_use_case,
+            ParameterDetailsPersistencePort parameter_details_port,
             IngestionProperties ingestionProperties
     ) {
         this.manage_object_template_use_case = manage_object_template_use_case;
@@ -70,10 +76,20 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         this.numeric_rules_use_case = numeric_rules_use_case;
         this.geo_rules_use_case = geo_rules_use_case;
         this.string_rules_use_case = string_rules_use_case;
+        this.parameter_details_port = parameter_details_port;
         this.ingestionProperties = ingestionProperties;
     }
 
+    /**
+     * Instantiates an object from a template.
+     *
+     * <p>The whole operation runs inside a single transaction (P1 bis): if a parameter cannot be
+     * created (for example {@code PARAMETER_LIMIT_EXCEEDED}), the object and device created
+     * earlier in the method are rolled back instead of leaving a phantom object that pollutes the
+     * usage counters.</p>
+     */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public InstantiationResult instantiate(
             UUID platformId,
             UUID templateId,
@@ -83,7 +99,9 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
     ) {
         ObjectTemplate template = manage_object_template_use_case.get(platformId, templateId);
 
-        // Validation against template can be added here parsing template.parameter_types_json()
+        // P1 fix: les paramètres du template (nom, type, règles, configuration) sont toujours
+        // résolus, puis les paramètres explicites de l'appelant prennent le dessus à nom égal.
+        parameters = mergeParameters(resolveParametersFromTemplate(template), parameters);
 
         // 1. Create the Object
         UUID externalIdentifier = UUID.randomUUID();
@@ -125,23 +143,30 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
                     template.parameter_types_json(),
                     paramInput.parameterName()
             );
+            if (hint.unite() != null || hint.capteurMobileId() != null) {
+                parameter_details_port.save(parameter.id(), new ParameterDetails(hint.unite(), hint.capteurMobileId()));
+            }
+            // Apply Rules
+            AlertLimits limites = AlertLimits.NONE;
+            if (parameter instanceof NumericParameter) {
+                persistNumericRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
+                NumericRuleConfiguration rules = numeric_rules_use_case.getRules(platformId, object.id(), parameter.id());
+                limites = AlertLimits.of(rules.simpleThreshold(), rules.dynamicThreshold());
+            } else if (parameter instanceof GeospatialParameter) {
+                persistGeospatialRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
+            } else if (parameter instanceof StringParameter) {
+                persistStringRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
+            }
+
             mobileSources.add(new MobileQrConfigBuilder.ParameterSource(
                     parameter.id(),
                     parameter.name(),
                     parameter.parameter_type(),
                     hint.capteurMobileId(),
                     resolveValeursPossibles(paramInput, hint),
-                    hint.unite()
+                    hint.unite(),
+                    limites
             ));
-
-            // Apply Rules
-            if (parameter instanceof NumericParameter) {
-                persistNumericRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
-            } else if (parameter instanceof GeospatialParameter) {
-                persistGeospatialRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
-            } else if (parameter instanceof StringParameter) {
-                persistStringRules(platformId, object.id(), parameter.id(), paramInput.rulesConfig());
-            }
         }
 
         // Return Result
@@ -185,62 +210,62 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         List<Map<String, Object>> regles = (List<Map<String, Object>>) config.get("regles");
         if (regles == null || regles.isEmpty()) return;
 
-        String ruleType = null;
+        // P3 fix: traiter chaque règle indépendamment au lieu de retourner
+        // dès la première règle non-SEUIL_SIMPLE. Plusieurs règles peuvent
+        // coexister sur un même paramètre (ex: SEUIL_SIMPLE + TENDANCE).
         BigDecimal minVal = null;
         BigDecimal maxVal = null;
         boolean alertBelow = false;
         boolean alertAbove = false;
+        boolean hasSeuilSimple = false;
 
         for (Map<String, Object> regle : regles) {
             String type = regle.getOrDefault("type", "").toString();
-            if ("SEUIL_SIMPLE".equals(type)) {
-                ruleType = "SEUIL_SIMPLE";
-                String direction = regle.getOrDefault("direction", "").toString();
-                Object valeurObj = regle.get("valeur");
-                if (valeurObj != null) {
-                    BigDecimal valeur = new BigDecimal(valeurObj.toString());
-                    if ("min".equals(direction)) {
-                        minVal = valeur;
-                        alertBelow = true;
-                    } else if ("max".equals(direction)) {
-                        maxVal = valeur;
-                        alertAbove = true;
+            switch (type) {
+                case "SEUIL_SIMPLE" -> {
+                    hasSeuilSimple = true;
+                    String direction = regle.getOrDefault("direction", "").toString();
+                    Object valeurObj = regle.get("valeur");
+                    if (valeurObj != null) {
+                        BigDecimal valeur = new BigDecimal(valeurObj.toString());
+                        if ("min".equals(direction)) { minVal = valeur; alertBelow = true; }
+                        else if ("max".equals(direction)) { maxVal = valeur; alertAbove = true; }
                     }
                 }
-            } else if ("SEUIL_DYNAMIQUE".equals(type)) {
-                ruleType = "SEUIL_DYNAMIQUE";
-                List<Map<String, Object>> plages = (List<Map<String, Object>>) regle.get("plagesHoraires");
-                if (plages != null && !plages.isEmpty()) {
-                    List<ManageNumericParameterRulesUseCase.TimeSlotInput> slots = new ArrayList<>();
-                    for (Map<String, Object> plage : plages) {
-                        LocalTime start = LocalTime.parse(plage.get("heureDebut").toString());
-                        LocalTime end   = LocalTime.parse(plage.get("heureFin").toString());
-                        BigDecimal slotMin = plage.get("valeurMin") != null ? new BigDecimal(plage.get("valeurMin").toString()) : null;
-                        BigDecimal slotMax = plage.get("valeurMax") != null ? new BigDecimal(plage.get("valeurMax").toString()) : null;
-                        slots.add(new ManageNumericParameterRulesUseCase.TimeSlotInput(
-                                start, end, slotMin, slotMax, slotMin != null, slotMax != null
-                        ));
+                case "SEUIL_DYNAMIQUE" -> {
+                    List<Map<String, Object>> plages = (List<Map<String, Object>>) regle.get("plagesHoraires");
+                    if (plages != null && !plages.isEmpty()) {
+                        List<ManageNumericParameterRulesUseCase.TimeSlotInput> slots = new ArrayList<>();
+                        for (Map<String, Object> plage : plages) {
+                            LocalTime start = LocalTime.parse(plage.get("heureDebut").toString());
+                            LocalTime end   = LocalTime.parse(plage.get("heureFin").toString());
+                            BigDecimal slotMin = plage.get("valeurMin") != null ? new BigDecimal(plage.get("valeurMin").toString()) : null;
+                            BigDecimal slotMax = plage.get("valeurMax") != null ? new BigDecimal(plage.get("valeurMax").toString()) : null;
+                            slots.add(new ManageNumericParameterRulesUseCase.TimeSlotInput(
+                                    start, end, slotMin, slotMax, slotMin != null, slotMax != null
+                            ));
+                        }
+                        numeric_rules_use_case.setDynamicThreshold(platformId, objectId, parameterId, slots);
                     }
-                    numeric_rules_use_case.setDynamicThreshold(platformId, objectId, parameterId, slots);
                 }
-                return;
-            } else if ("TENDANCE".equals(type)) {
-                ruleType = "TENDANCE";
-                String dir = regle.getOrDefault("direction", "variation").toString().toUpperCase();
-                BigDecimal delta = new BigDecimal(regle.getOrDefault("deltaValeur", "10").toString());
-                int fenetreSecondes = Integer.parseInt(regle.getOrDefault("fenetreSecondes", "300").toString());
-                int dureeMinutes = Math.max(1, fenetreSecondes / 60);
-                TrendType trendType = switch (dir) {
-                    case "HAUSSE" -> TrendType.HAUSSE;
-                    case "BAISSE" -> TrendType.BAISSE;
-                    default -> TrendType.VARIATION;
-                };
-                numeric_rules_use_case.setTrend(platformId, objectId, parameterId, trendType, delta, dureeMinutes);
-                return;
+                case "TENDANCE" -> {
+                    String dir = regle.getOrDefault("direction", "variation").toString().toUpperCase();
+                    BigDecimal delta = new BigDecimal(regle.getOrDefault("deltaValeur", "10").toString());
+                    int fenetreSecondes = Integer.parseInt(regle.getOrDefault("fenetreSecondes", "300").toString());
+                    int dureeMinutes = Math.max(1, fenetreSecondes / 60);
+                    TrendType trendType = switch (dir) {
+                        case "HAUSSE" -> TrendType.HAUSSE;
+                        case "BAISSE" -> TrendType.BAISSE;
+                        default -> TrendType.VARIATION;
+                    };
+                    numeric_rules_use_case.setTrend(platformId, objectId, parameterId, trendType, delta, dureeMinutes);
+                }
+                default -> { /* type inconnu, ignoré */ }
             }
         }
 
-        if ("SEUIL_SIMPLE".equals(ruleType) && (alertBelow || alertAbove)) {
+        // Persiste le SEUIL_SIMPLE après avoir parcouru toutes les règles
+        if (hasSeuilSimple && (alertBelow || alertAbove)) {
             numeric_rules_use_case.setSimpleThreshold(
                     platformId, objectId, parameterId,
                     minVal, maxVal, alertBelow, alertAbove
@@ -254,30 +279,34 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
         Map<String, Object> conf = (Map<String, Object>) config.get("configuration");
         if (conf == null) return;
 
+        // P4 fix : itère sur TOUTES les zones (addCircleZone / addPolygonZone)
+        // au lieu de ne prendre que le premier élément de chaque liste.
         List<Map<String, Object>> zonesCercle = (List<Map<String, Object>>) conf.get("zonesCercle");
-        if (zonesCercle != null && !zonesCercle.isEmpty()) {
-            Map<String, Object> zone = zonesCercle.get(0);
-            Map<String, Object> centre = (Map<String, Object>) zone.get("centre");
-            if (centre != null) {
-                List<Number> coords = (List<Number>) centre.get("coordinates");
-                if (coords != null && coords.size() >= 2) {
-                    double lng = coords.get(0).doubleValue();
-                    double lat = coords.get(1).doubleValue();
-                    Point centerPoint = GEOMETRY_FACTORY.createPoint(new Coordinate(lng, lat));
+        if (zonesCercle != null) {
+            for (Map<String, Object> zone : zonesCercle) {
+                try {
+                    Map<String, Object> centre = (Map<String, Object>) zone.get("centre");
+                    if (centre == null) continue;
+                    List<Number> coords = (List<Number>) centre.get("coordinates");
+                    if (coords == null || coords.size() < 2) continue;
+                    Point centerPoint = GEOMETRY_FACTORY.createPoint(
+                            new Coordinate(coords.get(0).doubleValue(), coords.get(1).doubleValue()));
                     int radius = Integer.parseInt(zone.getOrDefault("rayonMetres", "5000").toString());
                     ZoneRuleType ruleType = extractZoneRuleType(zone);
-                    geo_rules_use_case.setCircleZone(platformId, objectId, parameterId, centerPoint, radius, ruleType);
-                }
+                    String name = zone.containsKey("nom") ? zone.get("nom").toString() : null;
+                    geo_rules_use_case.addCircleZone(platformId, objectId, parameterId, centerPoint, radius, ruleType, name);
+                } catch (Exception ignored) {}
             }
         }
 
         List<Map<String, Object>> zonesPolygone = (List<Map<String, Object>>) conf.get("zonesPolygone");
-        if (zonesPolygone != null && !zonesPolygone.isEmpty()) {
-            Map<String, Object> zone = zonesPolygone.get(0);
-            Map<String, Object> polygone = (Map<String, Object>) zone.get("polygone");
-            if (polygone != null) {
-                List<List<List<Number>>> rings = (List<List<List<Number>>>) polygone.get("coordinates");
-                if (rings != null && !rings.isEmpty()) {
+        if (zonesPolygone != null) {
+            for (Map<String, Object> zone : zonesPolygone) {
+                try {
+                    Map<String, Object> polygone = (Map<String, Object>) zone.get("polygone");
+                    if (polygone == null) continue;
+                    List<List<List<Number>>> rings = (List<List<List<Number>>>) polygone.get("coordinates");
+                    if (rings == null || rings.isEmpty()) continue;
                     List<List<Number>> ring = rings.get(0);
                     Coordinate[] jtsCoords = ring.stream()
                             .map(pt -> new Coordinate(pt.get(0).doubleValue(), pt.get(1).doubleValue()))
@@ -292,8 +321,9 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
                     }
                     Polygon polygon = GEOMETRY_FACTORY.createPolygon(jtsCoords);
                     ZoneRuleType ruleType = extractZoneRuleType(zone);
-                    geo_rules_use_case.setPolygonZone(platformId, objectId, parameterId, polygon, ruleType);
-                }
+                    String name = zone.containsKey("nom") ? zone.get("nom").toString() : null;
+                    geo_rules_use_case.addPolygonZone(platformId, objectId, parameterId, polygon, ruleType, name);
+                } catch (Exception ignored) {}
             }
         }
 
@@ -339,5 +369,132 @@ public class TemplateInstantiationService implements InstantiateTemplateUseCase 
             return "ENTREE".equals(type) ? ZoneRuleType.INTERDITE_ENTREE : ZoneRuleType.INTERDITE_SORTIE;
         }
         return ZoneRuleType.INTERDITE_SORTIE;
+    }
+
+    /**
+     * P1 — Résout la liste de paramètres à créer à partir du JSON du template.
+     *
+     * <p>Chaque entrée {@code typesParametres} porte non seulement le nom et le type, mais aussi
+     * des indices de configuration ({@code valeursAutorisees}, {@code unite}, {@code capteurMobileId})
+     * ainsi que, éventuellement, un bloc {@code regles} / {@code configuration}. Ces éléments sont
+     * convertis en {@code rulesConfig} pour que l'instance hérite réellement des règles du template
+     * (et non seulement des noms et types).</p>
+     */
+    @SuppressWarnings("unchecked")
+    private List<ParameterInstantiationInput> resolveParametersFromTemplate(ObjectTemplate template) {
+        if (template.parameter_types_json() == null || template.parameter_types_json().isBlank()) {
+            return List.of();
+        }
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+            List<Map<String, Object>> types = mapper.readValue(
+                    template.parameter_types_json(),
+                    new com.fasterxml.jackson.core.type.TypeReference<>() {}
+            );
+            return types.stream()
+                    .filter(t -> t.get("nom") != null)
+                    .map(t -> new ParameterInstantiationInput(
+                            null,
+                            t.get("nom").toString(),
+                            t.getOrDefault("type", "STRING").toString().toUpperCase(),
+                            buildRulesConfigFromTemplateEntry(t)
+                    ))
+                    .toList();
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Construit le {@code rulesConfig} attendu par les services de règles à partir d'une entrée
+     * de template. Les clés plates documentées (valeursAutorisees en particulier) sont déplacées
+     * sous {@code configuration}, tandis qu'un éventuel bloc {@code regles}/{@code configuration}
+     * déjà présent est conservé tel quel.
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> buildRulesConfigFromTemplateEntry(Map<String, Object> definition) {
+        Map<String, Object> rulesConfig = new LinkedHashMap<>();
+
+        Object explicitRules = definition.get("regles");
+        if (explicitRules instanceof List<?> list && !list.isEmpty()) {
+            rulesConfig.put("regles", list);
+        }
+
+        Map<String, Object> configuration = new LinkedHashMap<>();
+        Object explicitConfiguration = definition.get("configuration");
+        if (explicitConfiguration instanceof Map<?, ?> existing) {
+            existing.forEach((key, value) -> configuration.put(String.valueOf(key), value));
+        }
+        Object valeursAutorisees = definition.get("valeursAutorisees");
+        if (valeursAutorisees instanceof List<?> values && !values.isEmpty()) {
+            configuration.putIfAbsent("valeursAutorisees", values);
+        }
+        Object valeursDeclenchantes = definition.get("valeursDeclenchantes");
+        if (valeursDeclenchantes instanceof List<?> values && !values.isEmpty()) {
+            configuration.putIfAbsent("valeursDeclenchantes", values);
+        }
+        Object unite = definition.get("unite");
+        if (unite != null) {
+            configuration.putIfAbsent("unite", unite.toString());
+        }
+        Object capteurMobileId = definition.get("capteurMobileId");
+        if (capteurMobileId != null) {
+            configuration.putIfAbsent("capteurMobileId", capteurMobileId.toString());
+        }
+        if (!configuration.isEmpty()) {
+            rulesConfig.put("configuration", configuration);
+        }
+        return rulesConfig;
+    }
+
+    /**
+     * Fusionne les paramètres du template et les paramètres explicites de l'appelant.
+     * Un paramètre explicite remplace l'entrée de template de même nom ; s'il n'apporte pas de
+     * {@code rulesConfig}, il hérite de celui du template. Les paramètres explicites absents du
+     * template sont conservés.
+     */
+    private static List<ParameterInstantiationInput> mergeParameters(
+            List<ParameterInstantiationInput> templateParameters,
+            List<ParameterInstantiationInput> explicitParameters
+    ) {
+        List<ParameterInstantiationInput> merged = new ArrayList<>();
+        List<ParameterInstantiationInput> overrides =
+                explicitParameters == null ? List.of() : explicitParameters;
+
+        for (ParameterInstantiationInput templateParameter : templateParameters) {
+            String templateKey = MobileQrConfigBuilder.normalizeParametreNom(templateParameter.parameterName());
+            ParameterInstantiationInput override = overrides.stream()
+                    .filter(candidate -> candidate.parameterName() != null)
+                    .filter(candidate -> MobileQrConfigBuilder.normalizeParametreNom(candidate.parameterName())
+                            .equals(templateKey))
+                    .findFirst()
+                    .orElse(null);
+            if (override == null) {
+                merged.add(templateParameter);
+                continue;
+            }
+            Map<String, Object> rulesConfig = override.rulesConfig();
+            if (rulesConfig == null || rulesConfig.isEmpty()) {
+                rulesConfig = templateParameter.rulesConfig();
+            }
+            merged.add(new ParameterInstantiationInput(
+                    override.templateParameterId(),
+                    override.parameterName(),
+                    override.parameterType() != null ? override.parameterType() : templateParameter.parameterType(),
+                    rulesConfig
+            ));
+        }
+
+        for (ParameterInstantiationInput override : overrides) {
+            boolean alreadyMerged = merged.stream()
+                    .anyMatch(candidate -> candidate.parameterName() != null
+                            && override.parameterName() != null
+                            && MobileQrConfigBuilder.normalizeParametreNom(candidate.parameterName())
+                                    .equals(MobileQrConfigBuilder.normalizeParametreNom(override.parameterName())));
+            if (!alreadyMerged) {
+                merged.add(override);
+            }
+        }
+        return merged;
     }
 }

@@ -1,0 +1,410 @@
+# Catalogue des textes du backend : français<TAB>anglais. {0}, {1}... = parties variables.
+L'identifiant de l'alerte est obligatoire	Alert ID cannot be null
+L'identifiant de l'objet est obligatoire	Object ID cannot be null
+L'identifiant du paramètre est obligatoire	Parameter ID cannot be null
+Le type de règle est obligatoire	Rule type cannot be null
+Le message de l'alerte ne peut pas être vide	Alert message cannot be blank
+Alerte introuvable : {0}	Alert not found: {0}
+Token requis.	Token required.
+Token invalide ou expiré.	Invalid or expired token.
+Impossible de hacher le jeton.	Unable to hash token.
+Le point central est obligatoire	center point is required
+Le rayon (radius_meters) doit être strictement positif	radius_meters must be strictly positive
+Le type de règle de zone (zone_rule_type) est obligatoire	zone_rule_type is required
+Le nom de l'appareil est obligatoire	Device name cannot be null or empty
+L'objet {0} porte déjà un appareil actif ; un objet ne porte qu'un seul appareil actif.	Object {0} already carries an active device; an object holds exactly one active device.
+L'intervalle de transmission doit être compris entre {0} et {1} secondes, reçu : {2}	Transmission interval must be between {0} and {1} seconds, got {2}
+L'objet est inactif : {0}	Object is inactive: {0}
+Appareil introuvable : {0}	Device not found: {0}
+L'appareil {0} n'appartient pas à l'objet {1}	Device {0} does not belong to object {1}
+Type d'appareil inconnu : '{0}'. Valeurs attendues : mobile_app, hardware_sensor.	Unknown device type: '{0}'. Expected one of: mobile_app, hardware_sensor.
+Une règle dynamique exige au moins un créneau horaire	A dynamic rule requires at least one time slot
+Les créneaux horaires ne doivent pas se chevaucher	Time slots must not overlap
+Une géométrie GeoJSON de type Point est attendue	Expected a GeoJSON Point geometry
+Une géométrie GeoJSON de type Polygon est attendue	Expected a GeoJSON Polygon geometry
+Une géométrie GeoJSON de type LineString est attendue	Expected a GeoJSON LineString geometry
+La géométrie est obligatoire	Geometry is required
+La géométrie ne peut pas être vide	Geometry must not be empty
+Géométrie GeoJSON invalide : {0}	Invalid GeoJSON geometry: {0}
+Impossible de sérialiser la géométrie : {0}	Failed to serialize geometry: {0}
+Une des valeurs fournies est trop longue.	One of the values provided is too long.
+La requête entre en conflit avec des données existantes.	The request conflicts with existing data.
+Erreur de validation	Validation error
+La mesure ne peut pas être vide	Measurement payload cannot be empty
+Rôle V1 inconnu : {0}	Unknown V1 role: {0}
+Échec de l'envoi du fichier au Kernel ({0}) : {1}	Kernel file upload failed ({0}): {1}
+Le Kernel a renvoyé une réponse vide lors de l'envoi du fichier.	Kernel returned empty response for file upload.
+Échec de la suppression du fichier sur le Kernel ({0}) : {1}	Kernel file delete failed ({0}): {1}
+Impossible de créer le dossier de stockage des images : {0}	Cannot create image storage root: {0}
+Le chemin demandé sort du dossier de stockage	Resolved storage path escapes the storage root
+Impossible d'écrire le fichier image : {0}	Failed to write image file: {0}
+Une valeur numérique est requise	numeric value is required
+La valeur '{0}' n'est pas un nombre valide	value '{0}' is not a valid number
+Une valeur textuelle est requise	string value is required
+Une valeur géospatiale est requise	geospatial value is required
+Chaîne JSON géospatiale invalide : {0}	invalid geospatial JSON string: {0}
+Chaîne géospatiale non prise en charge : {0}	unsupported geospatial string value: {0}
+Coordonnées GeoJSON invalides	invalid GeoJSON coordinates
+La valeur géospatiale doit fournir lat/lng ou des coordonnées GeoJSON	geospatial value must provide lat/lng or GeoJSON coordinates
+Valeur géospatiale non prise en charge : {0}	unsupported geospatial value: {0}
+Coordonnées hors limites (lat {0}, lon {1})	coordinates out of range (lat {0}, lon {1})
+L'identifiant du lien de configuration mobile est obligatoire	Mobile config token ID cannot be null
+L'identifiant de l'appareil est obligatoire	Device ID cannot be null
+L'empreinte du jeton est obligatoire	Token hash cannot be null or empty
+La date d'expiration est obligatoire	Expiration instant cannot be null
+Lien de configuration introuvable.	Configuration link not found.
+Ce lien de configuration a été révoqué. Générez un nouveau QR code.	This configuration link has been revoked. Generate a new QR code.
+Ce lien de configuration a expiré. Générez un nouveau QR code.	This configuration link has expired. Generate a new QR code.
+L'objet surveillé est désactivé ; l'appairage est impossible pour le moment.	The monitored object is disabled; pairing is not possible right now.
+Le dispositif est désactivé ; l'appairage est impossible pour le moment.	The device is disabled; pairing is not possible right now.
+L'appareil {0} n'est pas porté par l'objet {1}	Device {0} is not carried by object {1}
+Le dispositif de type '{0}' ne s'appaire pas par QR code. Utilisez le provisionnement matériel.	A device of type '{0}' is not paired by QR code. Use hardware provisioning.
+Impossible de hacher le jeton de configuration mobile.	Unable to hash mobile config token.
+La précision de stockage doit être positive	storagePrecision must be positive
+L'identifiant de l'image est obligatoire	Image ID cannot be null
+Le nom du fichier est obligatoire	File name cannot be blank
+Le chemin de stockage est obligatoire	Storage path cannot be blank
+L'URL est obligatoire	URL cannot be blank
+Le type de contenu est obligatoire	Content type cannot be blank
+La taille doit être strictement positive	Size must be strictly positive
+Impossible d'ajouter des images à un objet inactif : {0}	Cannot add images to an inactive object: {0}
+Nombre maximal d'images atteint pour cet objet (limite : {0})	Image limit reached for object (Limit: {0})
+Image introuvable : {0}	Image not found: {0}
+L'image {0} n'appartient pas à l'objet {1}	Image {0} does not belong to object {1}
+Type de contenu manquant ; un fichier image est requis	Missing content type; an image file is required
+Type d'image non pris en charge : {0}	Unsupported image type: {0}
+Seuls les contenus image/* sont acceptés ; reçu : {0}	Only image/* content types are accepted; got: {0}
+L'image envoyée est vide	Uploaded image is empty
+L'image dépasse la taille maximale autorisée de {0} octets	Image exceeds the maximum allowed size of {0} bytes
+Le nom du paramètre est obligatoire	Parameter name cannot be null or empty
+La dernière valeur est obligatoire	Last value cannot be null or empty
+typesParametres invalides.	Invalid typesParametres.
+Template introuvable: {0}	Template not found: {0}
+Template non associé à la plateforme.	This template does not belong to the platform.
+L'identifiant de la mesure est obligatoire	Measurement ID cannot be null
+Le type de paramètre est obligatoire	Parameter type cannot be null
+La date d'enregistrement (recordedAt) est obligatoire	recordedAt cannot be null
+Le nombre d'occurrences doit être supérieur ou égal à 1	occurrenceCount must be >= 1
+Mesure introuvable : {0}	Measurement not found: {0}
+Le paramètre {0} est de type {1} alors que {2} était attendu	Parameter {0} is of type {1} but {2} was expected
+Paramètre introuvable : {0}	Parameter not found: {0}
+Le paramètre {0} n'appartient pas à l'objet {1}	Parameter {0} does not belong to object {1}
+Aucun abonnement actif pour le développeur : {0}	No active subscription for developer: {0}
+Limite de paramètres atteinte pour l'objet {0} (limite : {1}). Passez à une offre supérieure pour ajouter d'autres paramètres.	Parameter limit reached for object {0} (limit: {1}). Upgrade your subscription to add more parameters.
+L'identifiant du développeur est obligatoire	Developer ID cannot be null
+Le nom de la plateforme est obligatoire	Platform name cannot be null or empty
+Le nom de l'objet est obligatoire	Object name cannot be null or empty
+L'identifiant externe est obligatoire	External identifier cannot be null
+Un identifiant externe est requis	External identifier is required
+Un objet portant cet identifiant externe existe déjà sur la plateforme : {0}	Object with external identifier already exists on platform: {0}
+Un objet portant cet identifiant d'utilisateur externe existe déjà sur la plateforme : {0}	Object with external user identifier already exists on platform: {0}
+Limite d'objets atteinte pour la plateforme (limite : {0})	Object limit reached for platform (Limit: {0})
+Plateforme introuvable : {0}	Platform not found: {0}
+La plateforme est inactive : {0}	Platform is inactive: {0}
+Objet introuvable : {0}	Object not found: {0}
+L'objet {0} n'appartient pas à la plateforme {1}	Object {0} does not belong to platform {1}
+Aucun abonnement actif trouvé pour le développeur : {0}	No active subscription found for developer: {0}
+L'abonnement actif est expiré ou inactif.	Active subscription is expired or inactive.
+Utilisateur introuvable : {0}	User not found: {0}
+Seuls les développeurs peuvent créer des plateformes. Rôle de l'utilisateur : {0}	Only developers can create platforms. User role: {0}
+Ce nom de plateforme existe déjà pour ce développeur : {0}	Platform name already exists for this developer: {0}
+Limite de plateformes atteinte pour l'abonnement actuel (limite : 1)	Platform limit reached for current subscription (Limit: 1)
+URL de webhook invalide. Elle doit commencer par http:// ou https://	Invalid webhook URL. Must start with http:// or https://
+Aucun webhook à activer ou désactiver pour la plateforme : {0}	No webhook configured to toggle for platform: {0}
+Aucun webhook dont régénérer le secret pour la plateforme : {0}	No webhook configured to regenerate secret for platform: {0}
+Aucun webhook configuré pour la plateforme : {0}	No webhook configured for platform: {0}
+Seuls les développeurs disposent de statistiques de plateforme. Rôle de l'utilisateur : {0}	Only developers can have platform statistics. User role: {0}
+La surface du polygone est obligatoire	polygon area is required
+Le polygone doit avoir au moins 3 sommets distincts	polygon must have at least 3 distinct vertices
+Géométrie du polygone invalide (auto-intersection ou contour non fermé)	polygon geometry is invalid (self-intersecting or unclosed)
+L'identifiant de la valeur possible est obligatoire	Possible value ID cannot be null
+L'identifiant du paramètre texte est obligatoire	String parameter ID cannot be null
+La valeur possible ne peut pas être vide	Possible value cannot be empty
+La valeur possible ne peut pas dépasser 100 caractères	Possible value cannot exceed 100 characters
+La valeur possible contient des caractères interdits (autorisés : lettres, chiffres, '_', '-', espace)	Possible value contains forbidden characters (allowed: letters, digits, '_', '-', space)
+L'identifiant de la règle est obligatoire	Rule ID cannot be null
+L'identifiant du paramètre géospatial est obligatoire	Geospatial parameter ID cannot be null
+Le nom du trajet est obligatoire	route name is required
+Le nom du trajet ne peut pas dépasser 100 caractères	route name cannot exceed 100 characters
+Le tracé du trajet est obligatoire	route path is required
+Le tracé du trajet doit comporter au moins 2 points	route path must have at least 2 points
+La tolérance (tolerance_meters) doit être strictement positive	tolerance_meters must be strictly positive
+Le type de règle (ruleType) est obligatoire	ruleType cannot be null
+Le message est obligatoire	message cannot be blank
+L'identifiant du rapport est obligatoire	Report ID cannot be null
+L'identifiant de l'utilisateur est obligatoire	User ID cannot be null
+Le titre du rapport est obligatoire	Report title cannot be blank
+La portée du rapport est obligatoire	Report scope cannot be blank
+La fréquence du rapport est obligatoire	Report frequency cannot be blank
+Le format du rapport est obligatoire	Report format cannot be blank
+L'adresse du destinataire est obligatoire	Recipient email cannot be blank
+La date du prochain envoi est obligatoire	Next send timestamp cannot be null
+La date de création est obligatoire	Created timestamp cannot be null
+Au moins un déclencheur d'alerte doit être activé	At least one alert toggle must be enabled
+Un seuil minimum (min_threshold) est requis quand l'alerte en dessous est activée	min_threshold is required when alert_if_below is enabled
+Un seuil maximum (max_threshold) est requis quand l'alerte au-dessus est activée	max_threshold is required when alert_if_above is enabled
+Le seuil minimum doit être strictement inférieur au seuil maximum	min_threshold must be strictly less than max_threshold
+Cette valeur possible existe déjà (sans tenir compte de la casse) : {0}	Possible value already exists (case-insensitive): {0}
+Au moins une valeur possible est requise	At least one possible value is required
+Valeur possible en double dans la requête (sans tenir compte de la casse) : {0}	Duplicate possible value in payload (case-insensitive): {0}
+Valeur possible introuvable : {0}	Possible value not found: {0}
+La valeur possible {0} n'appartient pas au paramètre {1}	Possible value {0} does not belong to parameter {1}
+Classe d'abonnement inconnue : {0}	Unknown subscription domain class: {0}
+Impossible de lire la liste des fonctionnalités : {0}	Failed to parse fonctionnalites JSON: {0}
+Classe d'abonnement inconnue : {0}	Unknown subscription class: {0}
+Un super administrateur ne peut pas avoir d'abonnement	Super administrators cannot have subscriptions
+Ce rôle ne permet pas un abonnement particulier : {0}	User role does not support individual subscriptions: {0}
+Ce rôle ne permet pas un abonnement développeur : {0}	User role does not support developer subscriptions: {0}
+L'identifiant de l'alerte système est obligatoire	System alert ID cannot be null
+Le type de l'alerte système est obligatoire	System alert type cannot be blank
+Le message de l'alerte système est obligatoire	System alert message cannot be blank
+La cible de l'alerte système est obligatoire	System alert target cannot be blank
+Le statut de l'alerte système est obligatoire	System alert status cannot be blank
+Les dates de l'alerte système sont obligatoires	System alert timestamps cannot be null
+L'identifiant de la ligne des paramètres système doit être {0}	System settings row id must be {0}
+Le message de maintenance en français est obligatoire	French maintenance message cannot be blank
+Le message de maintenance en anglais est obligatoire	English maintenance message cannot be blank
+L'adresse des alertes système est obligatoire	System alert email cannot be blank
+L'adresse du rapport journalier est obligatoire	Daily report email cannot be blank
+Le seuil global d'alertes par jour doit être positif	Global daily alert threshold must be positive
+Le seuil global de mesures par minute doit être positif	Global measures-per-minute threshold must be positive
+La durée de conservation par défaut doit être positive	Default data retention must be positive
+La durée de conservation des journaux doit être positive	Log retention must be positive
+La date de mise à jour est obligatoire	Updated timestamp cannot be null
+Type de paramètre inconnu: {0}	Unknown parameter type: {0}
+L'identifiant du créneau horaire est obligatoire	Time slot ID cannot be null
+Les heures de début et de fin sont obligatoires	start_time and end_time are required
+Les heures de début et de fin ne peuvent pas être identiques	start_time and end_time cannot be equal
+L'identifiant du paramètre numérique est obligatoire	Numeric parameter ID cannot be null
+Le type de tendance (trend_type) est obligatoire	trend_type is required
+Le pourcentage doit être compris entre 0,1 et 100	percentage must be between 0.1 and 100
+La durée en minutes doit être d'au moins 1	duration_minutes must be at least 1
+Email ou mot de passe incorrect.	Incorrect email or password.
+Ce compte est désactivé.	This account is disabled.
+Ce compte est suspendu. Contactez l'administrateur.	This account is suspended. Contact the administrator.
+Email non vérifié.	Email not verified.
+Aucun utilisateur trouvé pour ce nom d'utilisateur : {0}	User not found for username: {0}
+Impossible de réinitialiser le mot de passe d'un compte inactif.	Cannot reset password for inactive account.
+Aucun utilisateur trouvé pour l'identifiant : {0}	User not found for id: {0}
+Mot de passe actuel incorrect.	Current password is incorrect.
+Cet email est déjà utilisé : {0}	Email already used: {0}
+Cet email est déjà utilisé par un compte {0}. Veuillez utiliser une autre adresse email ou vous connecter.	This email is already used by an account ({0}). Please use another email address or sign in.
+Ce nom d'utilisateur est déjà utilisé : {0}	Username already used: {0}
+Opération interdite sur le compte superAdmin.	This operation is not allowed on the superAdmin account.
+Nombre maximal de super administrateurs actifs atteint : {0}	Super admin limit reached. Current max active: {0}
+{0} est requis.	{0} is required.
+nouveauPlanId est requis.	nouveauPlanId is required.
+Aucun abonnement actif trouvé pour l'utilisateur : {0}	No active subscription found for user: {0}
+Plan inconnu: {0}	Unknown plan: {0}
+Ce plan n'est plus disponible: {0}	This plan is no longer available: {0}
+Les super administrateurs n'ont pas d'abonnement.	Super administrators do not have a subscription.
+Plateforme introuvable.	Platform not found.
+Alerte introuvable.	Alert not found.
+estLue est requis.	estLue is required.
+Appareil introuvable.	Device not found.
+typeAppareil inconnu : '{0}'. Valeurs acceptées : mobile_app, hardware_sensor.	Unknown typeAppareil: '{0}'. Accepted values: mobile_app, hardware_sensor.
+transmissionIntervalSeconds doit être entre {0} et {1}.	transmissionIntervalSeconds must be between {0} and {1}.
+Les CGU doivent être acceptées.	You must accept the terms of use.
+Le prénom est requis.	First name is required.
+Le nom est requis.	Last name is required.
+JWT requis.	A JWT is required.
+Jeton invalide ou expiré : reconnectez-vous.	Invalid or expired token: please sign in again.
+Jeton invalide : sujet absent.	Invalid token: subject is missing.
+Session fermée : reconnectez-vous.	Session closed: please sign in again.
+Utilisateur introuvable.	User not found.
+Compte suspendu ou inactif.	Account suspended or inactive.
+JWT ou Clé API requis.	A JWT or an API key is required.
+JWT révoqué.	JWT revoked.
+Compte suspendu ou désactivé.	Account suspended or disabled.
+JWT invalide ou expiré.	Invalid or expired JWT.
+Clé API inactive ou expirée.	API key inactive or expired.
+Plateforme inactive.	Platform inactive.
+parametreIds est requis.	parametreIds is required.
+Paramètre introuvable: {0}	Parameter not found: {0}
+Objet hors périmètre: {0}	Object out of scope: {0}
+Objet inaccessible: {0}	Object not accessible: {0}
+Portée globale réservée au super administrateur.	The global scope is reserved for the super administrator.
+Portée "{0}" non autorisée pour le super administrateur.	Scope "{0}" is not allowed for the super administrator.
+Portée "{0}" non autorisée pour un administrateur de plateforme. Utilisez la portée "plateforme".	Scope "{0}" is not allowed for a platform administrator. Use the "plateforme" scope.
+Rôle non pris en charge pour les rapports.	This role is not supported for reports.
+Les super administrateurs ne peuvent pas exporter de mesures.	Super administrators cannot export measurements.
+Seules les plateformes peuvent appeler cet endpoint.	Only platforms can call this endpoint.
+typeObjetId invalide.	Invalid typeObjetId.
+Sévérité inconnue: {0}	Unknown severity: {0}
+Au moins une mesure est requise.	At least one measurement is required.
+Maximum {0} mesures par lot.	At most {0} measurements per batch.
+Paramètre non associé à l'objet {0}	Parameter not attached to object {0}
+Paramètre introuvable avec le nom: {0}	No parameter found with the name: {0}
+Le parametreId ou parametreNom doit être fourni	Either parametreId or parametreNom must be provided
+La valeur de la mesure est requise.	The measurement value is required.
+La valeur '{0}' n'est pas autorisée pour le paramètre '{1}'. Valeurs autorisées : {2}	The value '{0}' is not allowed for parameter '{1}'. Allowed values: {2}
+Clé API invalide.	Invalid API key.
+Appareil non associé à l'objet {0}	Device not attached to object {0}
+Appareil inactif.	Device inactive.
+Clé API requise.	API key required.
+typeAppareil inconnu : '{0}'.	Unknown typeAppareil: '{0}'.
+transmissionIntervalSeconds doit être un entier.	transmissionIntervalSeconds must be an integer.
+Le nom est requis pour la mise à jour.	A name is required for the update.
+Aucune position connue pour cet objet.	No known position for this object.
+Aucun trajet prédéfini actif pour ce paramètre.	No active predefined route for this parameter.
+Objet introuvable.	Object not found.
+Paramètre géospatial introuvable.	Geospatial parameter not found.
+Aucun paramètre géospatial pour cet objet.	No geospatial parameter for this object.
+Paramètre introuvable.	Parameter not found.
+Plan déjà existant: {0}	Plan already exists: {0}
+Plan introuvable: {0}	Plan not found: {0}
+Impossible d'enregistrer la liste des fonctionnalités	Failed to serialize fonctionnalites
+Aucun plan particulier actif en base. Créez au moins un plan via /v1/admin/plans.	No active individual plan in the database. Create at least one plan through /v1/admin/plans.
+Aucun plan plateforme actif en base. Créez au moins un plan via /v1/admin/plans.	No active platform plan in the database. Create at least one plan through /v1/admin/plans.
+La plateforme personnelle est réservée aux particuliers.	Personal platform is only for individual users.
+Aucune plateforme associée au compte.	No platform is linked to this account.
+Les mots de passe ne correspondent pas.	The passwords do not match.
+Le mot de passe doit contenir au moins 8 caractères.	The password must be at least 8 characters long.
+Le compte superAdmin ne peut pas être supprimé.	The superAdmin account cannot be deleted.
+Mot de passe incorrect.	Incorrect password.
+portee est requis.	portee is required.
+portee invalide: {0}	Invalid portee: {0}
+Portée non autorisée pour le super administrateur.	This scope is not allowed for the super administrator.
+{0} doit être une liste.	{0} must be a list.
+Accès réservé aux administrateurs plateforme.	Access reserved for platform administrators.
+Accès réservé au super administrateur.	Access reserved for the super administrator.
+Rapport planifié introuvable: {0}	Scheduled report not found: {0}
+Session Kernel expirée ou accès refusé.	Kernel session expired or access denied.
+Acteur non trouvé sur le Kernel.	Actor not found on the Kernel.
+Erreur Kernel ({0}): {1}	Kernel error ({0}): {1}
+Échec de la mise à jour de l'acteur ({0}): {1}	Actor update failed ({0}): {1}
+Le Kernel a renvoyé une réponse vide lors de la mise à jour.	The Kernel returned an empty response to the update.
+Échec de l'onboarding de l'acteur ({0}): {1}	Actor onboarding failed ({0}): {1}
+Le Kernel a renvoyé une réponse vide lors de l'onboarding.	The Kernel returned an empty response to the onboarding.
+Échec de la création de l'acteur ({0}): {1}	Actor creation failed ({0}): {1}
+Le Kernel a renvoyé une réponse vide lors de la création de l'acteur.	The Kernel returned an empty response to the actor creation.
+Échec de la réactivation de l'acteur ({0}): {1}	Actor reactivation failed ({0}): {1}
+Le Kernel a renvoyé une réponse vide lors de la réactivation.	The Kernel returned an empty response to the reactivation.
+Échec de la récupération de l'abonnement auprès du Kernel : {0}	Kernel subscription fetch failed: {0}
+Erreur de télémétrie de position du Kernel : {0}	Kernel location telemetry error: {0}
+Erreur de télémétrie réseau du Kernel : {0}	Kernel network telemetry error: {0}
+L'URL du webhook est obligatoire	Webhook URL cannot be null or empty
+Le nombre maximal de tentatives (nombreTentativesMax) doit être compris entre 1 et 10	nombreTentativesMax must be between 1 and 10
+L'identifiant de la livraison est obligatoire	Delivery ID cannot be null
+L'identifiant de la plateforme est obligatoire	Platform ID cannot be null
+Le statut de la livraison est obligatoire	Delivery status cannot be blank
+Les compteurs de tentatives doivent être positifs	Attempt counters must be positive
+La date de livraison est obligatoire	Delivery timestamp cannot be null
+Le type de contenu envoyé est obligatoire	Payload type cannot be blank
+Un email de vérification a été envoyé.	A verification email has been sent.
+Email vérifié avec succès.	Email verified successfully.
+Si le compte existe, un email a été envoyé.	If the account exists, an email has been sent.
+Erreur d'ingestion.	Ingestion error.
+Objet {0} : la valeur '{1}' reçue pour le paramètre '{2}' est configurée pour déclencher une alerte	Object {0}: the value '{1}' received for parameter '{2}' is configured to raise an alert
+Objet {0} : le paramètre '{1}' a varié de {2}% en {3} min (seuil de tendance {4} : {5}%), de {6} à {7}	Object {0}: parameter '{1}' changed by {2}% in {3} min (trend threshold {4}: {5}%), from {6} to {7}
+Objet {0} : la valeur {1} du paramètre '{2}' est inférieure au minimum {3}	Object {0}: value {1} of parameter '{2}' is below the minimum {3}
+Objet {0} : la valeur {1} du paramètre '{2}' est inférieure au minimum {3} pendant la plage {4}	Object {0}: value {1} of parameter '{2}' is below the minimum {3} during the {4} time slot
+Objet {0} : la valeur {1} du paramètre '{2}' dépasse le maximum {3}	Object {0}: value {1} of parameter '{2}' exceeds the maximum {3}
+Objet {0} : la valeur {1} du paramètre '{2}' dépasse le maximum {3} pendant la plage {4}	Object {0}: value {1} of parameter '{2}' exceeds the maximum {3} during the {4} time slot
+L'objet {0} a quitté la zone circulaire autorisée{1} ({2} m du centre, rayon {3} m)	Object {0} left the allowed circular zone{1} ({2} m from the centre, radius {3} m)
+L'objet {0} est entré dans la zone circulaire interdite{1} ({2} m du centre, rayon {3} m)	Object {0} entered the forbidden circular zone{1} ({2} m from the centre, radius {3} m)
+L'objet {0} a quitté la zone polygonale autorisée{1}	Object {0} left the allowed polygon zone{1}
+L'objet {0} est entré dans la zone polygonale interdite{1}	Object {0} entered the forbidden polygon zone{1}
+L'objet {0} s'est écarté du trajet '{1}' de {2} m (tolérance {3} m)	Object {0} strayed from route '{1}' by {2} m (tolerance {3} m)
+Débit d'ingestion élevé : {0} mesures/min (seuil {1}).	High ingestion rate: {0} measurements/min (threshold {1}).
+Volume d'alertes métier élevé : {0} alertes aujourd'hui (seuil {1}).	High alert volume: {0} alerts today (threshold {1}).
+Plan déduit de l'abonnement (aucun plan correspondant dans le catalogue).	Plan inferred from the subscription (no matching plan in the catalogue).
+Commencez gratuitement avec 2 objets et 2 paramètres par objet.	Start for free with 2 objects and 2 parameters per object.
+Idéal pour un usage personnel avancé avec 10 objets.	Ideal for advanced personal use, with 10 objects.
+Objets et paramètres illimités pour une surveillance totale.	Unlimited objects and parameters for complete monitoring.
+Démarrez gratuitement avec 3 objets et 2 paramètres par objet.	Get started for free with 3 objects and 2 parameters per object.
+Démarrez gratuitement avec 5 utilisateurs et 3 objets par utilisateur.	Get started for free with 5 users and 3 objects per user.
+Pour les équipes en croissance avec 20 objets.	For growing teams, with 20 objects.
+Pour les équipes en croissance avec 50 utilisateurs.	For growing teams, with 50 users.
+Capacités illimitées et support dédié.	Unlimited capacity and dedicated support.
+2 objets surveillés	2 monitored objects
+10 objets surveillés	10 monitored objects
+2 paramètres par objet	2 parameters per object
+5 paramètres par objet	5 parameters per object
+10 paramètres par objet	10 parameters per object
+3 objets par plateforme	3 objects per platform
+20 objets par plateforme	20 objects per platform
+Notifications par email	Email notifications
+Historique 30 jours	30-day history
+Historique 365 jours	365-day history
+Historique illimité	Unlimited history
+Export CSV/JSON	CSV/JSON export
+Support par email	Email support
+Support dédié	Dedicated support
+Support prioritaire	Priority support
+Support prioritaire dédié	Dedicated priority support
+SLA garanti	Guaranteed SLA
+Objets illimités	Unlimited objects
+Paramètres illimités	Unlimited parameters
+Plateformes illimitées	Unlimited platforms
+1 plateforme	1 platform
+3 plateformes	3 platforms
+Clés API plateforme	Platform API keys
+Gratuit	Free
+Le nom de l'objet ne peut pas être vide	Object name cannot be blank
+La surface (polygone GeoJSON) est obligatoire	area (GeoJSON Polygon) is required
+Le type de règle de zone (zone_rule_type) est obligatoire	zone_rule_type is required
+Le nom de l'appareil ne peut pas être vide	Device name cannot be blank
+L'identifiant du développeur est requis	Developer ID is required
+Le nom de la plateforme ne peut pas être vide	Platform name cannot be blank
+Le nom est obligatoire	name is required
+Le tracé (LineString GeoJSON) est obligatoire	path (GeoJSON LineString) is required
+La tolérance (tolerance_meters) est obligatoire	tolerance_meters is required
+Chemin JSON invalide : '{0}'.	Invalid JSON path: '{0}'.
+Les identifiants du fabricant ne sont plus lisibles. Ressaisissez-les dans le connecteur.	The manufacturer's credentials can no longer be read. Enter them again in the connector.
+Connexion acceptée, mais aucun jeton trouvé dans la réponse. Vérifiez le chemin du jeton.	Login accepted, but no token was found in the response. Check the token path.
+La réponse du fabricant est trop volumineuse (2 Mo maximum).	The manufacturer's response is too large (2 MB maximum).
+L'API du fabricant ne répond pas. Vérifiez son adresse ou réessayez plus tard.	The manufacturer's API is not responding. Check its address or try again later.
+Le fabricant refuse les identifiants ({0}).	The manufacturer rejects the credentials ({0}).
+L'API du fabricant ne connaît pas cette adresse ou ce capteur (404).	The manufacturer's API does not know this address or this sensor (404).
+Le fabricant limite le nombre d'appels (429).	The manufacturer limits the number of calls (429).
+L'API du fabricant a répondu avec une erreur ({0}).	The manufacturer's API returned an error ({0}).
+La réponse du fabricant n'est pas du JSON.	The manufacturer's response is not JSON.
+L'adresse de l'API n'est pas valide.	The API address is not valid.
+Cette adresse désigne un réseau interne : elle n'est pas autorisée.	This address points to an internal network: it is not allowed.
+Code d'activation inconnu. Vérifiez le code inscrit sur le boîtier.	Unknown activation code. Check the code printed on the device.
+Ce capteur est désactivé. Contactez le support.	This sensor is disabled. Contact support.
+Ce capteur est déjà associé à un autre objet.	This sensor is already linked to another object.
+Lecture interrompue par une erreur interne.	Reading interrupted by an internal error.
+Des données sont reçues, mais aucune mesure du modèle n'y a été trouvée.	Data is received, but none of the model's measures were found in it.
+L'objet associé est inactif : ses mesures ne sont pas enregistrées.	The linked object is inactive: its measurements are not recorded.
+Des modèles utilisent ce connecteur. Supprimez-les d'abord.	Some models use this connector. Delete them first.
+Connecteur introuvable.	Connector not found.
+Le secret d'authentification est requis.	The authentication secret is required.
+L'adresse ou le mode de connexion a changé : ressaisissez le secret d'authentification.	The address or the sign-in method has changed: enter the authentication secret again.
+Le nom du connecteur est requis.	The connector name is required.
+Indiquez où se trouve l'identifiant du capteur dans les données envoyées par le fabricant.	Specify where the sensor identifier is in the data sent by the manufacturer.
+L'adresse de lecture des mesures est requise.	The measurements endpoint is required.
+L'adresse de lecture des mesures doit contenir {id}, ou l'identifiant du capteur doit être indiqué dans chaque relevé.	The measurements endpoint must contain {id}, or the sensor identifier must be specified in each reading.
+La fréquence de lecture doit être comprise entre 30 secondes et 24 heures.	The reading frequency must be between 30 seconds and 24 hours.
+L'adresse de l'API est requise.	The API address is required.
+L'adresse de l'API doit commencer par https:// ou http://.	The API address must start with https:// or http://.
+Le nom de l'en-tête ou du paramètre est requis.	The header or parameter name is required.
+L'identifiant du compte fabricant est requis.	The manufacturer account identifier is required.
+L'adresse de connexion est requise.	The sign-in address is required.
+Le secret d'authentification contient un caractère interdit.	The authentication secret contains a forbidden character.
+L'adresse de la liste des capteurs est requise.	The sensor list endpoint is required.
+L'exemple collé n'est pas du JSON valide.	The pasted sample is not valid JSON.
+Indiquez l'identifiant d'un capteur pour faire l'essai.	Enter a sensor identifier to run the test.
+Des capteurs utilisent ce modèle : son connecteur ne peut plus changer.	Sensors use this model: its connector can no longer be changed.
+Des capteurs utilisent ce modèle. Supprimez-les d'abord.	Sensors use this model. Delete them first.
+Modèle introuvable.	Model not found.
+Le nom du modèle est requis.	The model name is required.
+Choisissez le connecteur utilisé par ce modèle.	Choose the connector used by this model.
+Un modèle comporte entre 1 et 30 mesures.	A model has between 1 and 30 measures.
+Chaque mesure doit avoir un nom.	Every measure must have a name.
+La mesure '{0}' est incomplète.	The measure '{0}' is incomplete.
+Deux mesures portent le nom '{0}'.	Two measures are named '{0}'.
+Ce connecteur ne fournit pas la liste des capteurs : saisissez leurs identifiants.	This connector does not provide the sensor list: enter their identifiers.
+Importez entre 1 et 1000 capteurs à la fois.	Import between 1 and 1000 sensors at a time.
+Identifiant de capteur invalide : '{0}'.	Invalid sensor identifier: '{0}'.
+Ce capteur est utilisé par un client. Libérez-le avant de le supprimer.	This sensor is used by a customer. Release it before deleting it.
+Capteur introuvable.	Sensor not found.
+Fuseau horaire inconnu : '{0}'.	Unknown time zone: '{0}'.
+Le connecteur à essayer est requis.	The connector to test is required.
+Valeur inconnue : '{0}'.	Unknown value: '{0}'.
+Adresse de réception inconnue.	Unknown reception address.
+Le corps de la requête n'est pas du JSON valide.	The request body is not valid JSON.
+Le code d'activation est requis.	The activation code is required.
+La photo dépasse la taille maximale de 5 Mo.	The photo is larger than the 5 MB limit.
+Choisissez une photo au format JPEG, PNG ou WebP.	Choose a JPEG, PNG or WebP photo.

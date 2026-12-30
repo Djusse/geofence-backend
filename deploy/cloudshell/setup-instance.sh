@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Bootstrap complet de l'instance EC2 Geofence.
+# Bootstrap complet de l'instance EC2 Yowfencer.
 #
 # Ce script s'exécute SUR l'instance, EN ROOT :
 #   sudo bash setup-instance.sh
@@ -273,7 +273,6 @@ API_ENV="$ETC_ROOT/api.env"
 if [[ ! -f "$API_ENV" ]]; then
     DB_PASS="$(openssl rand -base64 32 | tr -d '/+=' | head -c 32)"
     JWT_SECRET="$(openssl rand -base64 48 | tr -d '\n')"
-    ADMIN_LINK_SECRET="$(openssl rand -hex 32)"
     MAIL_USER="${GEOFENCE_MAIL_USERNAME:-}"
     MAIL_PASS="${GEOFENCE_MAIL_PASSWORD:-}"
 
@@ -301,7 +300,6 @@ GEOFENCE_DB_USERNAME=$DB_USER
 GEOFENCE_DB_PASSWORD=$DB_PASS
 
 GEOFENCE_JWT_SECRET=$JWT_SECRET
-GEOFENCE_ADMIN_LINK_SECRET=$ADMIN_LINK_SECRET
 
 GEOFENCE_CACHE_TYPE=redis
 GEOFENCE_REDIS_HOST=127.0.0.1
@@ -317,7 +315,6 @@ GEOFENCE_CORS_ALLOWED_ORIGINS=http://$PUBLIC_HOST
 GEOFENCE_FRONTEND_URL=http://$PUBLIC_HOST
 
 $MAIL_BLOCK
-GEOFENCE_ADMIN_LINK_TTL_MINUTES=-1
 EOF
     chown root:"$SERVICE_USER" "$API_ENV"
     chmod 640 "$API_ENV"

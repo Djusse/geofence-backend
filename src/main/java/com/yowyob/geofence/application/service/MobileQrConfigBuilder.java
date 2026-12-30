@@ -52,12 +52,20 @@ public final class MobileQrConfigBuilder {
             ParameterType type,
             String capteurMobileId,
             List<String> valeursPossibles,
-            String unite
+            String unite,
+            AlertLimits limites
     ) {
         public ParameterSource {
             capteurMobileId = capteurMobileId == null || capteurMobileId.isBlank() ? null : capteurMobileId.trim();
             valeursPossibles = valeursPossibles == null ? List.of() : List.copyOf(valeursPossibles);
             unite = unite == null || unite.isBlank() ? null : unite.trim();
+            limites = limites == null ? AlertLimits.NONE : limites;
+        }
+
+        public ParameterSource(
+                UUID id, String name, ParameterType type, String capteurMobileId, List<String> valeursPossibles, String unite
+        ) {
+            this(id, name, type, capteurMobileId, valeursPossibles, unite, AlertLimits.NONE);
         }
     }
 
@@ -328,6 +336,10 @@ public final class MobileQrConfigBuilder {
         }
         if (!source.valeursPossibles().isEmpty()) {
             entry.put("valeursPossibles", source.valeursPossibles());
+        }
+        Map<String, Object> limites = source.limites().toJson();
+        if (!limites.isEmpty()) {
+            entry.put("limites", limites);
         }
     }
 

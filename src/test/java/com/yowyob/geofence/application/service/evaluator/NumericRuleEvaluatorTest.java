@@ -25,6 +25,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -98,9 +99,8 @@ class NumericRuleEvaluatorTest {
                 TrendRule.create(parameterId, TrendType.HAUSSE, new BigDecimal("20"), 15)
         ));
         Instant now = Instant.now();
-        when(measurements.findByParameterIdSince(eq(parameterId), any())).thenReturn(List.of(
-                ParameterMeasurement.numeric(parameterId, new BigDecimal("100"), null, now.minus(Duration.ofMinutes(10))),
-                ParameterMeasurement.numeric(parameterId, new BigDecimal("130"), null, now)
+        when(measurements.findFirstBetween(eq(parameterId), any(), any(), anyInt())).thenReturn(List.of(
+                ParameterMeasurement.numeric(parameterId, new BigDecimal("100"), null, now.minus(Duration.ofMinutes(10)))
         ));
         List<RuleEvaluation> result = evaluator.evaluate(param, measure("130"));
         assertThat(result).hasSize(1);
@@ -114,10 +114,19 @@ class NumericRuleEvaluatorTest {
                 TrendRule.create(parameterId, TrendType.HAUSSE, new BigDecimal("20"), 15)
         ));
         Instant now = Instant.now();
-        when(measurements.findByParameterIdSince(eq(parameterId), any())).thenReturn(List.of(
-                ParameterMeasurement.numeric(parameterId, new BigDecimal("100"), null, now.minus(Duration.ofMinutes(10))),
-                ParameterMeasurement.numeric(parameterId, new BigDecimal("105"), null, now)
+        when(measurements.findFirstBetween(eq(parameterId), any(), any(), anyInt())).thenReturn(List.of(
+                ParameterMeasurement.numeric(parameterId, new BigDecimal("100"), null, now.minus(Duration.ofMinutes(10)))
         ));
         assertThat(evaluator.evaluate(param, measure("105")).get(0).isViolated()).isFalse();
+    }
+
+    @Test
+    void trendIsOkWhenTheReadingIsAloneInItsWindow() {
+        when(numericRules.findTrendByParameterId(parameterId)).thenReturn(Optional.of(
+                TrendRule.create(parameterId, TrendType.VARIATION, new BigDecimal("20"), 15)
+        ));
+        ParameterMeasurement alone = measure("130");
+        when(measurements.findFirstBetween(eq(parameterId), any(), any(), anyInt())).thenReturn(List.of(alone));
+        assertThat(evaluator.evaluate(param, alone).get(0).isViolated()).isFalse();
     }
 }

@@ -113,12 +113,13 @@ class DeviceServiceTest {
     @Test
     void shouldRejectSecondDeviceOnSameObject() {
         when(object_persistence.findById(object_id)).thenReturn(Optional.of(active_object));
-        when(device_persistence.countByObjectId(object_id)).thenReturn(1L);
+        // Seul un appareil ACTIF bloque l'enregistrement d'un second appareil.
+        when(device_persistence.countByObjectIdAndActive(object_id, true)).thenReturn(1L);
 
         assertThatThrownBy(() ->
                 service.registerDevice(platform_id, object_id, "GPS", DeviceType.MOBILE_APP, 30))
                 .isInstanceOf(DeviceAlreadyAssociatedException.class)
-                .hasMessageContaining("exactly one device");
+                .hasMessageContaining("exactly one active device");
     }
 
     @Test

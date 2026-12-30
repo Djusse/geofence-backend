@@ -38,6 +38,9 @@ public abstract class SubscriptionEntity {
     @Column(name = "price_per_month", nullable = false)
     private BigDecimal pricePerMonth;
 
+    @Column(name = "currency", length = 10)
+    private String currency;
+
     @Column(name = "active", nullable = false)
     private boolean active;
 
@@ -131,6 +134,14 @@ public abstract class SubscriptionEntity {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency;
     }
 
     public void setUpdatedAt(Instant updatedAt) {

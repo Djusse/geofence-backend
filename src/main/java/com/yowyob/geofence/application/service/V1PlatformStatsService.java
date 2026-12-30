@@ -1,5 +1,6 @@
 package com.yowyob.geofence.application.service;
 
+import java.util.Set;
 import com.yowyob.geofence.domain.model.AlertFilter;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformObject;
@@ -101,6 +102,16 @@ public class V1PlatformStatsService {
         long objets = platforms.stream()
                 .mapToLong(platform -> object_persistence_port.countByPlatformId(platform.id()))
                 .sum();
+        // Chaque particulier possède une plateforme technique « Espace personnel » : elle ne compte
+        // pas comme une plateforme cliente.
+        Set<UUID> developer_ids = developers.stream().map(UserAccount::id).collect(Collectors.toSet());
+        Set<UUID> suspended_developers = developers.stream()
+                .filter(user -> user.isSuspended() || !user.isActive())
+                .map(UserAccount::id)
+                .collect(Collectors.toSet());
+        List<Platform> business_platforms = platforms.stream()
+                .filter(platform -> developer_ids.contains(platform.developer_id()))
+                .toList();
         long suspendus = developers.stream().filter(UserAccount::isSuspended).count()
                 + individuals.stream().filter(UserAccount::isSuspended).count();
 
@@ -113,13 +124,15 @@ public class V1PlatformStatsService {
         long mesures_aujourdhui = measurement_persistence_port.sumOccurrenceCountBetween(start_of_day, end_of_day);
 
         return new StatistiquesGlobalesV1(
-                platforms.stream().filter(Platform::isActive).count(),
+                business_platforms.stream()
+                        .filter(p -> p.isActive() && !suspended_developers.contains(p.developer_id()))
+                        .count(),
                 individuals.stream().filter(user -> user.isActive() && !user.isSuspended()).count(),
                 objets,
                 mesures_aujourdhui,
                 alertes_aujourdhui,
                 suspendus,
-                buildRegistrationTrend30j(),
+                buildRegistrationTrend30j(business_platforms),
                 buildMeasurementTrend30j(),
                 buildPlanDistribution()
         );
@@ -151,14 +164,16 @@ public class V1PlatformStatsService {
         return trend;
     }
 
-    private List<CroissanceInscriptionV1> buildRegistrationTrend30j() {
+    private List<CroissanceInscriptionV1> buildRegistrationTrend30j(List<Platform> business_platforms) {
         List<CroissanceInscriptionV1> trend = new ArrayList<>(TREND_DAYS);
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         for (int offset = TREND_DAYS - 1; offset >= 0; offset--) {
             LocalDate day = today.minusDays(offset);
             Instant from = startOfUtcDay(day);
             Instant to = from.plusSeconds(86400);
-            long plateformes = platform_persistence_port.countCreatedBetween(from, to);
+            long plateformes = business_platforms.stream()
+                    .filter(p -> !p.created_at().isBefore(from) && p.created_at().isBefore(to))
+                    .count();
             long particuliers = user_persistence_port.countByRoleCreatedBetween(UserRole.INDIVIDUAL, from, to);
             trend.add(new CroissanceInscriptionV1(day.toString(), plateformes, particuliers));
         }

@@ -17,7 +17,6 @@ import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.MesureGeospatial
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PointGeoJsonV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PointHistoriqueV1;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PositionObjetV1;
-import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Point;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,7 +25,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,6 +39,8 @@ public class V1ObjetGeoService {
 
     private static final double DEFAULT_SPEED_KMH = 30.0;
     private static final Duration SPEED_WINDOW = Duration.ofMinutes(30);
+    /** Below this distance, two positions only differ by the GPS noise of a still object. */
+    private static final double MIN_MOVE_METERS = 10.0;
 
     private final ManagePlatformObjectUseCase manage_platform_object_use_case;
     private final ParameterPersistencePort parameter_persistence_port;
@@ -84,11 +84,7 @@ public class V1ObjetGeoService {
     ) {
         requireObject(platform_id, object_id);
         ObjectParameter parameter = requireGeospatialParameter(object_id, parametre_id);
-        List<ParameterMeasurement> measurements = measurement_persistence_port
-                .findByParameterIdBetween(parameter.id(), date_debut, date_fin).stream()
-                .filter(measurement -> measurement.geoPoint() != null)
-                .sorted(Comparator.comparing(ParameterMeasurement::recordedAt))
-                .toList();
+        List<ParameterMeasurement> measurements = moves(parameter.id(), date_debut, date_fin);
 
         List<PointHistoriqueV1> points = measurements.stream()
                 .map(measurement -> new PointHistoriqueV1(toPointGeoJson(measurement.geoPoint()), measurement.recordedAt()))
@@ -166,13 +162,20 @@ public class V1ObjetGeoService {
         return new PointGeoJsonV1("Point", List.of(point.getX(), point.getY()));
     }
 
+    /** Positions of a period, oldest first, without the ones recorded while the object stood still. */
+    private List<ParameterMeasurement> moves(UUID parameter_id, Instant from, Instant to) {
+        List<ParameterMeasurement> moves = new ArrayList<>();
+        for (ParameterMeasurement measurement : measurement_persistence_port.findByParameterIdBetween(parameter_id, from, to)) {
+            if (measurement.geoPoint() != null && (moves.isEmpty() || GeoMath.haversineMeters(
+                    moves.getLast().geoPoint(), measurement.geoPoint()) >= MIN_MOVE_METERS)) {
+                moves.add(measurement);
+            }
+        }
+        return moves;
+    }
+
     private SpeedEstimate estimateAverageSpeed(UUID parameter_id, Instant reference_time) {
-        Instant since = reference_time.minus(SPEED_WINDOW);
-        List<ParameterMeasurement> recent = measurement_persistence_port
-                .findByParameterIdBetween(parameter_id, since, reference_time).stream()
-                .filter(measurement -> measurement.geoPoint() != null)
-                .sorted(Comparator.comparing(ParameterMeasurement::recordedAt))
-                .toList();
+        List<ParameterMeasurement> recent = moves(parameter_id, reference_time.minus(SPEED_WINDOW), reference_time);
 
         if (recent.size() < 2) {
             return new SpeedEstimate(DEFAULT_SPEED_KMH, 0.3);

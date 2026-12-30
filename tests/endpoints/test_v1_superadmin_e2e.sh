@@ -6,7 +6,7 @@
 #  Defaut : http://localhost:8080
 #
 #  Compte SuperAdmin (par defaut, voir test_user_management.sh) :
-#    GEOFENCE_E2E_SUPERADMIN_EMAIL  (defaut: admin@geofence.com)
+#    GEOFENCE_E2E_SUPERADMIN_EMAIL  (defaut: admin@yowfencer.com)
 #    GEOFENCE_E2E_SUPERADMIN_PASSWORD (defaut: AdminPassword123!)
 #
 #  Pre-requis : curl, jq — API demarree (./start.sh)
@@ -18,7 +18,7 @@ BASE_URL="${1:-http://localhost:8080}"
 V1="${BASE_URL}/v1"
 API_USERS="${BASE_URL}/api/users"
 
-SUPERADMIN_EMAIL="${GEOFENCE_E2E_SUPERADMIN_EMAIL:-admin@geofence.com}"
+SUPERADMIN_EMAIL="${GEOFENCE_E2E_SUPERADMIN_EMAIL:-admin@yowfencer.com}"
 SUPERADMIN_PASSWORD="${GEOFENCE_E2E_SUPERADMIN_PASSWORD:-AdminPassword123!}"
 
 RED='\033[0;31m'
@@ -200,7 +200,7 @@ obtain_superadmin_jwt() {
 }
 
 echo ""
-echo -e "${WHITE}Geofence — E2E SuperAdmin /v1/admin${NC}"
+echo -e "${WHITE}Yowfencer — E2E SuperAdmin /v1/admin${NC}"
 echo -e "${DIM}URL : ${BASE_URL}${NC}"
 
 HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/api/health" 2>/dev/null || echo "000")

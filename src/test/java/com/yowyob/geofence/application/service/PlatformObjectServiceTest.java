@@ -10,7 +10,6 @@ import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.Platform;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.PlatformObjectSummary;
-import com.yowyob.geofence.domain.model.Subscription;
 import com.yowyob.geofence.domain.port.in.GetActiveSubscriptionUseCase;
 import com.yowyob.geofence.domain.port.in.ManageObjectImagesUseCase;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
@@ -296,8 +295,9 @@ class PlatformObjectServiceTest {
         assertThat(summary.total_objects()).isEqualTo(2);
         assertThat(summary.active_objects()).isEqualTo(1);
         assertThat(summary.inactive_objects()).isEqualTo(1);
-        assertThat(summary.max_objects_allowed()).isEqualTo(3);
-        assertThat(summary.remaining_slots()).isEqualTo(1);
+        // developer_sub : 2 objets max par plateforme, 2 déjà créés.
+        assertThat(summary.max_objects_allowed()).isEqualTo(2);
+        assertThat(summary.remaining_slots()).isEqualTo(0);
     }
 
     @Test

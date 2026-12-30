@@ -1,5 +1,6 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.application.i18n.Messages;
 import com.yowyob.geofence.domain.exception.UserNotFoundException;
 import com.yowyob.geofence.domain.model.UserAccount;
 import com.yowyob.geofence.domain.model.UserActionToken;
@@ -83,26 +84,30 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
         // Le jeton n'apparaît nulle part dans l'email : le bouton (et le lien
         // de repli texte) sont les seuls moyens de l'utiliser. Cela évite qu'un
         // code copié à la main soit transmis par erreur ou indexé.
-        String textFallback = "Bienvenue sur Geofence !\n\n"
-                + "Merci de vous être inscrit. Pour valider votre adresse e-mail et "
-                + "activer votre compte, ouvrez ce lien :\n\n"
-                + url + "\n\n"
-                + "Ce lien expire dans 48 heures. Si vous n'êtes pas à l'origine de "
-                + "cette inscription, ignorez cet e-mail.";
+        Messages.Lang lang = Messages.fromTag(user.getLocale());
+        String textFallback = Messages.pick(lang,
+                "Bienvenue sur Yowfencer !\n\nMerci de vous être inscrit. Pour valider votre adresse e-mail et "
+                        + "activer votre compte, ouvrez ce lien :\n\n" + url + "\n\nCe lien expire dans 48 heures. "
+                        + "Si vous n'êtes pas à l'origine de cette inscription, ignorez cet e-mail.",
+                "Welcome to Yowfencer!\n\nThank you for signing up. To confirm your email address and activate "
+                        + "your account, open this link:\n\n" + url + "\n\nThis link expires in 48 hours. "
+                        + "If you did not sign up, please ignore this email.");
 
         String htmlBody = EmailTemplateHelper.buildHtmlEmail(
-                "Activez votre compte Geofence",
-                "Bienvenue sur Geofence !",
-                "Merci de vous être inscrit. Cliquez sur le bouton ci-dessous pour "
-                        + "valider votre adresse e-mail et activer votre compte.",
+                lang,
+                Messages.pick(lang, "Activez votre compte Yowfencer", "Activate your Yowfencer account"),
+                Messages.pick(lang, "Bienvenue sur Yowfencer !", "Welcome to Yowfencer!"),
+                Messages.pick(lang,
+                        "Merci de vous être inscrit. Cliquez sur le bouton ci-dessous pour valider votre adresse e-mail et activer votre compte.",
+                        "Thank you for signing up. Click the button below to confirm your email address and activate your account."),
                 "",
-                "Activer mon compte",
+                Messages.pick(lang, "Activer mon compte", "Activate my account"),
                 url
         );
 
         email_sender_port.sendHtml(
                 user.email(),
-                "Vérification de votre compte Geofence",
+                Messages.pick(lang, "Vérification de votre compte Yowfencer", "Verify your Yowfencer account"),
                 htmlBody,
                 textFallback
         );
@@ -146,26 +151,30 @@ public class AuthTokenService implements ManageAuthTokensUseCase {
             String url = frontend_url + "/reset-password?token=" + encoded_token;
 
             // Même principe : aucun code affiché, uniquement le bouton.
-            String textFallback = "Bonjour,\n\n"
-                    + "Vous avez demandé la réinitialisation de votre mot de passe Geofence. "
-                    + "Pour choisir un nouveau mot de passe, ouvrez ce lien :\n\n"
-                    + url + "\n\n"
-                    + "Ce lien expire dans 2 heures. Si vous n'êtes pas à l'origine de "
-                    + "cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.";
+            Messages.Lang lang = Messages.fromTag(user.getLocale());
+            String textFallback = Messages.pick(lang,
+                    "Bonjour,\n\nVous avez demandé la réinitialisation de votre mot de passe Yowfencer. Pour choisir "
+                            + "un nouveau mot de passe, ouvrez ce lien :\n\n" + url + "\n\nCe lien expire dans 2 heures. "
+                            + "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.",
+                    "Hello,\n\nYou asked to reset your Yowfencer password. To choose a new password, open this link:\n\n"
+                            + url + "\n\nThis link expires in 2 hours. If you did not ask for this, ignore this email: "
+                            + "your password stays unchanged.");
 
             String htmlBody = EmailTemplateHelper.buildHtmlEmail(
-                    "Réinitialisation de votre mot de passe",
-                    "Demande de réinitialisation",
-                    "Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe. "
-                            + "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+                    lang,
+                    Messages.pick(lang, "Réinitialisation de votre mot de passe", "Reset your password"),
+                    Messages.pick(lang, "Demande de réinitialisation", "Password reset request"),
+                    Messages.pick(lang,
+                            "Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+                            "Click the button below to choose a new password. If you did not ask for this, ignore this email."),
                     "",
-                    "Réinitialiser le mot de passe",
+                    Messages.pick(lang, "Réinitialiser le mot de passe", "Reset password"),
                     url
             );
 
             email_sender_port.sendHtml(
                     user.email(),
-                    "Réinitialisation de mot de passe Geofence",
+                    Messages.pick(lang, "Réinitialisation de mot de passe Yowfencer", "Yowfencer password reset"),
                     htmlBody,
                     textFallback
             );

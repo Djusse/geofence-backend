@@ -1,4 +1,4 @@
-# Référence des endpoints — Geofence API (façade historique `/api`)
+# Référence des endpoints — Yowfencer API (façade historique `/api`)
 
 > ⚠️ **Ce document décrit la façade historique `/api`, pas le contrat public.**
 >
@@ -268,7 +268,7 @@ Préfixe : `/api/platforms/{platformId}/objects/{objectId}/parameters`
 ### `POST .../parameters/numeric` · `.../string` · `.../geospatial`
 - **Rôle** : créer un paramètre typé (objet actif requis).
 - **Entrée** :
-  - **numeric** : `{ "name", "last_value", "storage_precision" }` — `storage_precision` obligatoire (delta minimal pour persister une nouvelle mesure en historique).
+  - **numeric** : `{ "name", "last_value", "storage_precision" }` — `storage_precision` obligatoire mais sans effet : toutes les mesures reçues sont enregistrées dans l'historique.
   - **string** / **geospatial** : `{ "name", "last_value" }`.
 - **Sortie** : `200` `ParameterResponse` `{ id, object_id, name, last_value, parameter_type, storage_precision?, created_at, updated_at }` où `parameter_type` ∈ `NUMERIC | STRING | GEOSPATIAL` (`storage_precision` présent uniquement pour `NUMERIC`).
 

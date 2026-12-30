@@ -10,7 +10,6 @@ import com.yowyob.geofence.domain.model.ParameterType;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.model.StringParameter;
 import com.yowyob.geofence.domain.model.IndividualSubscription;
-import com.yowyob.geofence.domain.model.Subscription;
 import com.yowyob.geofence.domain.port.in.GetActiveSubscriptionUseCase;
 import com.yowyob.geofence.domain.port.out.ParameterPersistencePort;
 import com.yowyob.geofence.domain.port.out.PlatformObjectPersistencePort;
@@ -65,10 +64,13 @@ class ParameterServiceTest {
             ));
         });
         when(parameter_persistence.countByObjectId(any())).thenReturn(0L);
+        PlanLimitsResolver plans_catalog = new PlanLimitsResolver(
+                mock(V1PlansCatalog.class), mock(com.yowyob.geofence.domain.port.out.UserPersistencePort.class)
+        );
 
         service = new ParameterService(
                 object_persistence, parameter_persistence, parameter_cache,
-                platform_persistence, get_active_subscription
+                platform_persistence, get_active_subscription, plans_catalog
         );
 
         platform_id = UUID.randomUUID();

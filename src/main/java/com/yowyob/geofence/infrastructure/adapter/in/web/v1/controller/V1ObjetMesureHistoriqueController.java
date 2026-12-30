@@ -1,6 +1,7 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
 import com.yowyob.geofence.application.service.V1PlatformContextService;
+import com.yowyob.geofence.domain.model.ParameterMeasurement;
 import com.yowyob.geofence.domain.model.PlatformObject;
 import com.yowyob.geofence.domain.port.in.ManagePlatformObjectUseCase;
 import com.yowyob.geofence.domain.port.out.ParameterMeasurementPersistencePort;
@@ -22,6 +23,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -58,7 +60,8 @@ public class V1ObjetMesureHistoriqueController {
             @RequestParam UUID parametreId,
             @RequestParam String dateDebut,
             @RequestParam String dateFin,
-            @RequestParam(defaultValue = "1000") int limite
+            @RequestParam(defaultValue = "1000") int limite,
+            @RequestParam(defaultValue = "false") boolean echantillonnage
     ) {
         UUID platform_id = resolvePlatformId(exchange);
         requireObject(platform_id, objetId);
@@ -68,9 +71,24 @@ public class V1ObjetMesureHistoriqueController {
 
         Instant from = Instant.parse(dateDebut);
         Instant to = Instant.parse(dateFin);
-        List<MesureV1> mesures = measurement_persistence_port
-                .findByParameterIdBetween(parametreId, from, to).stream()
-                .limit(Math.min(limite, 1000))
+        int kept = Math.clamp(limite, 1, 1000);
+        // Too many readings for the limit: the most recent ones, or a sample of the whole period (charts).
+        List<ParameterMeasurement> period = echantillonnage
+                ? measurement_persistence_port.findSampledBetween(parametreId, from, to, kept)
+                : measurement_persistence_port.findLastBetween(parametreId, from, to, kept);
+        List<MesureV1> mesures = period.stream()
+                .map(measurement -> V1Mapper.toMesure(measurement, objetId, null))
+                .toList();
+        return Mono.just(ResponseEntity.ok(mesures));
+    }
+
+    /** Latest value of each parameter of the object; parameters never measured are absent. */
+    @GetMapping("/dernieres")
+    public Mono<ResponseEntity<List<MesureV1>>> latest(ServerWebExchange exchange, @PathVariable UUID objetId) {
+        requireObject(resolvePlatformId(exchange), objetId);
+        List<MesureV1> mesures = parameter_persistence_port.findAllByObjectId(objetId).stream()
+                .map(parameter -> measurement_persistence_port.findLatestByParameterId(parameter.id()))
+                .flatMap(Optional::stream)
                 .map(measurement -> V1Mapper.toMesure(measurement, objetId, null))
                 .toList();
         return Mono.just(ResponseEntity.ok(mesures));

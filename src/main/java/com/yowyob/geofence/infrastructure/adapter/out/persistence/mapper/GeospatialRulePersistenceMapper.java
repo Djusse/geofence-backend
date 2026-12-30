@@ -20,26 +20,27 @@ public class GeospatialRulePersistenceMapper {
     public CircleZoneRuleEntity toEntity(CircleZoneRule d) {
         return new CircleZoneRuleEntity(
                 d.id(), d.geospatialParameterId(), d.center(), d.radiusMeters(),
-                d.zoneRuleType(), d.createdAt(), d.updatedAt()
+                d.zoneRuleType(), d.name(), d.createdAt(), d.updatedAt()
         );
     }
 
     public CircleZoneRule toDomain(CircleZoneRuleEntity e) {
         return new CircleZoneRule(
                 e.getId(), e.getGeospatialParameterId(), e.getCenter(), e.getRadiusMeters(),
-                e.getZoneRuleType(), e.getCreatedAt(), e.getUpdatedAt()
+                e.getZoneRuleType(), e.getName(), e.getCreatedAt(), e.getUpdatedAt()
         );
     }
 
     public PolygonZoneRuleEntity toEntity(PolygonZoneRule d) {
         return new PolygonZoneRuleEntity(
-                d.id(), d.geospatialParameterId(), d.area(), d.zoneRuleType(), d.createdAt(), d.updatedAt()
+                d.id(), d.geospatialParameterId(), d.area(), d.zoneRuleType(), d.name(),
+                d.createdAt(), d.updatedAt()
         );
     }
 
     public PolygonZoneRule toDomain(PolygonZoneRuleEntity e) {
         return new PolygonZoneRule(
-                e.getId(), e.getGeospatialParameterId(), e.getArea(), e.getZoneRuleType(),
+                e.getId(), e.getGeospatialParameterId(), e.getArea(), e.getZoneRuleType(), e.getName(),
                 e.getCreatedAt(), e.getUpdatedAt()
         );
     }

@@ -101,8 +101,17 @@ public class V1DashboardQueryService {
         int effective_limit = normalizeLimit(limit);
         List<InscriptionRecenteV1> entries = new ArrayList<>();
 
-        for (Platform platform : platform_persistence_port.findRecent(effective_limit)) {
+        List<Platform> recent_platforms = platform_persistence_port.findAll().stream()
+                .sorted(Comparator.comparing(Platform::created_at).reversed())
+                .toList();
+        for (Platform platform : recent_platforms) {
+            if (entries.size() >= effective_limit) {
+                break;
+            }
             UserAccount developer = user_persistence_port.findById(platform.developer_id()).orElseThrow();
+            if (developer.role() != UserRole.DEVELOPER) {
+                continue; // « Espace personnel » d'un particulier, déjà listé plus bas
+            }
             String plan = get_active_subscription_use_case.getActiveSubscription(developer.id())
                     .map(Subscription::name)
                     .orElse("Gratuit");

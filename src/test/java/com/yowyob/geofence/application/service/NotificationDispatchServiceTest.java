@@ -1,5 +1,6 @@
 package com.yowyob.geofence.application.service;
 
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.NotificationChannel;
 import com.yowyob.geofence.domain.model.NotificationStatus;
@@ -40,7 +41,7 @@ class NotificationDispatchServiceTest {
         webhook = mock(WebhookDispatchPort.class);
         email = mock(EmailSenderPort.class);
         alerts = mock(AlertPersistencePort.class);
-        service = new NotificationDispatchService(webhook, email, alerts);
+        service = new NotificationDispatchService(webhook, email, alerts, mock(UserPersistencePort.class));
         when(alerts.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         UUID objectId = UUID.randomUUID();
@@ -68,7 +69,7 @@ class NotificationDispatchServiceTest {
     @Test
     void webhookFailureFallsBackToEmail() {
         when(webhook.deliver(any(), any(), anyInt())).thenReturn(false);
-        when(email.send(anyString(), anyString(), anyString())).thenReturn(true);
+        when(email.sendHtml(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
         ResolvedRecipient recipient = new ResolvedRecipient(
                 UUID.randomUUID(), UUID.randomUUID(), UserRole.DEVELOPER,
                 NotificationChannel.WEBHOOK, activeWebhook(), "dev@x.io"
@@ -80,7 +81,7 @@ class NotificationDispatchServiceTest {
 
     @Test
     void emailChannelMarksSent() {
-        when(email.send(anyString(), anyString(), anyString())).thenReturn(true);
+        when(email.sendHtml(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
         ResolvedRecipient recipient = new ResolvedRecipient(
                 UUID.randomUUID(), UUID.randomUUID(), UserRole.DEVELOPER,
                 NotificationChannel.EMAIL, null, "dev@x.io"

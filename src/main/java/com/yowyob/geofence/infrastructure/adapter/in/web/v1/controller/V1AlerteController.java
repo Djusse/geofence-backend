@@ -1,5 +1,6 @@
 package com.yowyob.geofence.infrastructure.adapter.in.web.v1.controller;
 
+import com.yowyob.geofence.infrastructure.adapter.in.web.v1.security.RequestLanguage;
 import com.yowyob.geofence.application.service.V1PlatformContextService;
 import com.yowyob.geofence.domain.model.Alert;
 import com.yowyob.geofence.domain.model.AlertFilter;
@@ -68,7 +69,7 @@ public class V1AlerteController {
         AlertFilter filter = buildFilter(exchange, objetId, parametreId, severite, estLue, dateDebut, dateFin);
         int zero_based_page = Math.max(0, page - 1);
         List<AlerteV1> alertes = manage_alerts_use_case.list(filter, zero_based_page, limite).stream()
-                .map(V1Mapper::toAlerte)
+                .map(alert -> toAlerte(exchange, alert))
                 .toList();
         long total = manage_alerts_use_case.summary(filter).total();
         ReponsePaginee<AlerteV1> response = new ReponsePaginee<>(
@@ -90,7 +91,7 @@ public class V1AlerteController {
     ) {
         Alert alert = manage_alerts_use_case.get(alerteId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Alerte introuvable."));
-        return Mono.just(ResponseEntity.ok(V1Mapper.toAlerte(alert)));
+        return Mono.just(ResponseEntity.ok(toAlerte(exchange, alert)));
     }
 
     @PatchMapping("/{alerteId}")
@@ -108,7 +109,7 @@ public class V1AlerteController {
         } else {
             throw new IllegalArgumentException("estLue est requis.");
         }
-        return Mono.just(ResponseEntity.ok(V1Mapper.toAlerte(alert)));
+        return Mono.just(ResponseEntity.ok(toAlerte(exchange, alert)));
     }
 
     @PostMapping("/{alerteId}/marquer-lue")
@@ -117,7 +118,7 @@ public class V1AlerteController {
             @PathVariable UUID alerteId
     ) {
         Alert alert = manage_alerts_use_case.markRead(alerteId);
-        return Mono.just(ResponseEntity.ok(V1Mapper.toAlerte(alert)));
+        return Mono.just(ResponseEntity.ok(toAlerte(exchange, alert)));
     }
 
     @PostMapping("/{alerteId}/marquer-non-lue")
@@ -126,7 +127,7 @@ public class V1AlerteController {
             @PathVariable UUID alerteId
     ) {
         Alert alert = manage_alerts_use_case.markUnread(alerteId);
-        return Mono.just(ResponseEntity.ok(V1Mapper.toAlerte(alert)));
+        return Mono.just(ResponseEntity.ok(toAlerte(exchange, alert)));
     }
 
     @PostMapping("/marquer-toutes-lues")
@@ -190,5 +191,11 @@ public class V1AlerteController {
 
     private static Instant parseInstant(String value) {
         return value == null || value.isBlank() ? null : Instant.parse(value);
+    }
+
+    /** Les messages sont enregistrés en français et traduits à la lecture. */
+    private static AlerteV1 toAlerte(ServerWebExchange exchange, Alert alert) {
+        AlerteV1 dto = V1Mapper.toAlerte(alert);
+        return dto.withMessage(RequestLanguage.translate(exchange, dto.message()));
     }
 }
