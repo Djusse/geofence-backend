@@ -69,7 +69,7 @@ public class GeospatialRuleEvaluator implements RuleEvaluator {
         boolean inside = distance <= rule.radiusMeters();
         boolean violated = rule.zoneRuleType() == ZoneRuleType.INTERDITE_SORTIE ? !inside : inside;
         if (!violated) {
-            return RuleEvaluation.ok(RuleType.CIRCLE_ZONE);
+            return RuleEvaluation.ok(RuleType.CIRCLE_ZONE, rule.id());
         }
         String zone_label = rule.name() != null ? " '" + rule.name() + "'" : "";
         String message = rule.zoneRuleType() == ZoneRuleType.INTERDITE_SORTIE
@@ -79,14 +79,14 @@ public class GeospatialRuleEvaluator implements RuleEvaluator {
                     zone_label, distance, rule.radiusMeters());
         return RuleEvaluation.violated(new RuleViolation(
                 RuleType.CIRCLE_ZONE, Severity.CRITICAL, formatPoint(point), message
-        ));
+        ), rule.id());
     }
 
     private RuleEvaluation evaluatePolygon(ObjectParameter parameter, Point point, PolygonZoneRule rule) {
         boolean inside = rule.area().covers(point);
         boolean violated = rule.zoneRuleType() == ZoneRuleType.INTERDITE_SORTIE ? !inside : inside;
         if (!violated) {
-            return RuleEvaluation.ok(RuleType.POLYGON_ZONE);
+            return RuleEvaluation.ok(RuleType.POLYGON_ZONE, rule.id());
         }
         String zone_label = rule.name() != null ? " '" + rule.name() + "'" : "";
         String message = rule.zoneRuleType() == ZoneRuleType.INTERDITE_SORTIE
@@ -94,7 +94,7 @@ public class GeospatialRuleEvaluator implements RuleEvaluator {
                 : String.format("L'objet {objet} est entré dans la zone polygonale interdite%s", zone_label);
         return RuleEvaluation.violated(new RuleViolation(
                 RuleType.POLYGON_ZONE, Severity.CRITICAL, formatPoint(point), message
-        ));
+        ), rule.id());
     }
 
     private RuleEvaluation evaluateRoute(ObjectParameter parameter, Point point, PredefinedRoute rule) {

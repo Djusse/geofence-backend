@@ -3,6 +3,7 @@ package com.yowyob.geofence.domain.model;
 import com.yowyob.geofence.domain.exception.InvalidRuleConfigurationException;
 import org.locationtech.jts.geom.Polygon;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -84,8 +85,21 @@ public final class PolygonZoneRule {
     ) {
         Instant now = Instant.now();
         return new PolygonZoneRule(
-                UUID.randomUUID(), geospatialParameterId, area, zoneRuleType, name, now, now
+                stableId(geospatialParameterId, area, zoneRuleType, name),
+                geospatialParameterId, area, zoneRuleType, name, now, now
         );
+    }
+
+    /**
+     * Same definition, same id: sending an unchanged configuration again keeps the alert state of
+     * the zone, instead of raising a second alert for an object that has not moved.
+     */
+    private static UUID stableId(
+            UUID geospatialParameterId, Polygon area, ZoneRuleType zoneRuleType, String name
+    ) {
+        String definition = "polygon|" + geospatialParameterId + '|' + area
+                + '|' + zoneRuleType + '|' + (name == null ? "" : name.trim());
+        return UUID.nameUUIDFromBytes(definition.getBytes(StandardCharsets.UTF_8));
     }
 
     public UUID id() { return id; }
