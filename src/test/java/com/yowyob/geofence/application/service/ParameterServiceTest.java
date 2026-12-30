@@ -64,7 +64,9 @@ class ParameterServiceTest {
             ));
         });
         when(parameter_persistence.countByObjectId(any())).thenReturn(0L);
-        PlanLimitsResolver plans_catalog = new PlanLimitsResolver(mock(V1PlansCatalog.class));
+        PlanLimitsResolver plans_catalog = new PlanLimitsResolver(
+                mock(V1PlansCatalog.class), mock(com.yowyob.geofence.domain.port.out.UserPersistencePort.class)
+        );
 
         service = new ParameterService(
                 object_persistence, parameter_persistence, parameter_cache,

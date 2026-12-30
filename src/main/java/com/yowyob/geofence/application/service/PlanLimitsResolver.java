@@ -3,6 +3,9 @@ package com.yowyob.geofence.application.service;
 import com.yowyob.geofence.domain.model.DeveloperSubscription;
 import com.yowyob.geofence.domain.model.IndividualSubscription;
 import com.yowyob.geofence.domain.model.Subscription;
+import com.yowyob.geofence.domain.model.UserAccount;
+import com.yowyob.geofence.domain.model.UserRole;
+import com.yowyob.geofence.domain.port.out.UserPersistencePort;
 import com.yowyob.geofence.infrastructure.adapter.in.web.v1.dto.PlanAbonnementV1;
 import org.springframework.stereotype.Component;
 
@@ -15,19 +18,29 @@ import java.util.Optional;
  * immédiatement à ses abonnés, sans attendre qu'ils se réabonnent. La copie des limites portée par
  * l'abonnement ne sert que de repli quand aucun plan ne correspond.</p>
  *
+ * <p>Le plan est cherché selon le rôle du compte, comme dans {@code GET /v1/abonnement}. Si le rôle
+ * a été changé en base, l'abonnement garde son ancien type : chercher selon ce type ne trouve pas
+ * le plan, et la copie des limites s'applique à la place de celles annoncées.</p>
+ *
  * <p>Convention : {@code -1} = illimité, {@code 0} = non renseigné (repli sur l'abonnement).</p>
  */
 @Component
 public class PlanLimitsResolver {
 
     private final V1PlansCatalog plans_catalog;
+    private final UserPersistencePort users;
 
-    public PlanLimitsResolver(V1PlansCatalog plans_catalog) {
+    public PlanLimitsResolver(V1PlansCatalog plans_catalog, UserPersistencePort users) {
         this.plans_catalog = plans_catalog;
+        this.users = users;
     }
 
-    public static String planType(Subscription subscription) {
-        return subscription instanceof DeveloperSubscription ? "plateforme" : "particulier";
+    private String planType(Subscription subscription) {
+        boolean platform = users.findById(subscription.userId())
+                .map(UserAccount::role)
+                .map(role -> role == UserRole.DEVELOPER)
+                .orElse(subscription instanceof DeveloperSubscription);
+        return platform ? "plateforme" : "particulier";
     }
 
     public Optional<PlanAbonnementV1> planOf(Subscription subscription) {

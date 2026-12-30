@@ -219,8 +219,8 @@ public class ParameterService implements ManageParameterUseCase {
             // Un IllegalStateException generique produisait un 500 INTERNAL_ERROR,
             // indiscernable d'un vrai incident serveur cote client.
             throw new ParameterLimitExceededException(
-                    "Parameter limit reached for object " + object_id
-                    + " (limit: " + max_parameters + "). Upgrade your subscription to add more parameters."
+                    "Limite de paramètres atteinte pour l'objet " + object_id
+                    + " (limite : " + max_parameters + "). Passez à une offre supérieure pour ajouter d'autres paramètres."
             );
         }
     }
